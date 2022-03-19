@@ -149,6 +149,15 @@ public interface ContextualModeManagerInternal {
     boolean shouldIntercept(NotificationRecord record);
 
     /**
+     * Returns whether and how a censored copy of this notification of a background user should be
+     * forwarded to the current user according to the modes of the background user.
+     *
+     * @see ZenModeHelper#getCensoredSendStateFromUserDndOnVisuals
+     */
+    NotificationManagerService.CensoredSendState getCensoredSendStateFromUserDndOnVisuals(
+            NotificationRecord record, @UserIdInt int userId);
+
+    /**
      * Sets whether there are any {@link android.app.NotificationChannel}s that are allowed to
      * bypass modes.
      */

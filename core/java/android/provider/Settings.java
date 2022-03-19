@@ -11564,6 +11564,17 @@ public final class Settings {
                 "lock_screen_notification_minimalism";
 
         /**
+         * Indicates whether the notifications for one user should be sent to the
+         * current user in censored form (app name, name of the user, time received are shown).
+         * <p>
+         * Type: int (0 for false, 1 for true)
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SEND_CENSORED_NOTIFICATIONS_TO_CURRENT_USER =
+                "send_censored_notifications_to_current_user";
+
+        /**
          * Indicates whether snooze options should be shown on notifications
          * <p>
          * Type: int (0 for false, 1 for true)

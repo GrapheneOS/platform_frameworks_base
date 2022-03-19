@@ -1569,6 +1569,12 @@ public final class ContextualModeManagerService extends SystemService {
         }
 
         @Override
+        public NotificationManagerService.CensoredSendState
+                getCensoredSendStateFromUserDndOnVisuals(NotificationRecord record, int userId) {
+            return mZenModeHelper.getCensoredSendStateFromUserDndOnVisuals(record, userId);
+        }
+
+        @Override
         public void setHasPriorityChannels(UserHandle user, boolean hasPriorityChannels) {
             mZenModeHelper.updateHasPriorityChannels(user, hasPriorityChannels);
         }

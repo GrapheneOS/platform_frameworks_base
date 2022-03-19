@@ -1531,7 +1531,7 @@ public final class NotificationAttentionHelper {
         return record.isUpdate && (notification.flags & FLAG_ONLY_ALERT_ONCE) != 0;
     }
 
-    private String matchesNotificationEffects(NotificationRecord record, int listenerHints) {
+    String matchesNotificationEffects(NotificationRecord record, int listenerHints) {
         if (mDisableNotificationEffects) {
             return "booleanState";
         }
