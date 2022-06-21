@@ -545,6 +545,7 @@ android_library {
         "SystemUI-tags",
         "SystemUI_tunable",
         "SystemUIClocks-CommonLib",
+        "ReverseWirelessCharging",
         "SystemUICommon",
         "SystemUICustomizationLib",
         "SystemUIFlagsLib",
@@ -891,6 +892,7 @@ android_library {
 }
 
 systemui_tests_common_static_libs = [
+    "ReverseWirelessCharging",
     "BiometricsSharedLib",
     "LowLightDreamLib",
     "PlatformAnimationLib",
