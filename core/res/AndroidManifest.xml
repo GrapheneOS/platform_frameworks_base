@@ -11038,6 +11038,8 @@
     <!-- Attribution for Device Policy Manager service. -->
     <attribution android:tag="DevicePolicyManagerService"
         android:label="@string/device_policy_manager_service"/>
+    <attribution android:tag="BluetoothAutoOff"
+        android:label="@string/bluetooth_auto_off_attribution_label"/>
 
     <!-- Permission needed to bind to storage policy filter service in MediaProvider.
          <p>Protection level: internal
