@@ -1542,4 +1542,6 @@ public abstract class ActivityManagerInternal {
      * @return the tracker for TimeoutRecord objects.
      */
     public abstract TimeoutRecordTracker getTimeoutRecordTracker();
+
+    public abstract void dispatchGosPackageStateCallbacks(int uid);
 }
