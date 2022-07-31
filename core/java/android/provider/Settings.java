@@ -14420,6 +14420,10 @@ public final class Settings {
         @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
         public static final String GNSS_PSDS_STANDARD = "psds_server"; // historical name
 
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String WIFI_AUTO_OFF = "wifi_off_timeout";
+
         // ExtSettings END
 
         // NOTE: If you add new settings here, be sure to add them to
