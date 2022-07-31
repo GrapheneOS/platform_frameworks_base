@@ -5969,6 +5969,46 @@ package android.content.pm {
     method @NonNull public final int getType();
   }
 
+  public final class GosPackageState implements android.os.Parcelable {
+    method @NonNull public android.content.pm.GosPackageState.Editor createEditor(@NonNull String, @NonNull android.os.UserHandle);
+    method @NonNull public android.content.pm.GosPackageState.Editor createEditor(@NonNull String, int);
+    method public int describeContents();
+    method @NonNull public static android.content.pm.GosPackageState.Editor edit(@NonNull String, @NonNull android.os.UserHandle);
+    method @NonNull public static android.content.pm.GosPackageState.Editor edit(@NonNull String, int);
+    method @NonNull public static android.content.pm.GosPackageState get(@NonNull String, @NonNull android.os.UserHandle);
+    method @NonNull public static android.content.pm.GosPackageState get(@NonNull String, int);
+    method @NonNull public static android.content.pm.GosPackageState getForSelf(@NonNull android.content.Context);
+    method public boolean hasDerivedFlag(int);
+    method public boolean hasDerivedFlags(int);
+    method public boolean hasFlag(int);
+    method public boolean hasPackageFlag(int);
+    method public boolean isNone();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.content.pm.GosPackageState> CREATOR;
+    field @Nullable public final byte[] contactScopes;
+    field @Nullable public final byte[] storageScopes;
+  }
+
+  public static class GosPackageState.Editor {
+    method @NonNull public android.content.pm.GosPackageState.Editor addFlag(int);
+    method @NonNull public android.content.pm.GosPackageState.Editor addPackageFlag(int);
+    method public boolean apply();
+    method @NonNull public android.content.pm.GosPackageState.Editor clearFlag(int);
+    method @NonNull public android.content.pm.GosPackageState.Editor clearPackageFlag(int);
+    method @NonNull public android.content.pm.GosPackageState.Editor killUidAfterApply();
+    method @NonNull public android.content.pm.GosPackageState.Editor setContactScopes(@Nullable byte[]);
+    method @NonNull public android.content.pm.GosPackageState.Editor setFlagState(int, boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setKillUidAfterApply(boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setNotifyUidAfterApply(boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setPackageFlagState(int, boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setStorageScopes(@Nullable byte[]);
+  }
+
+  public interface GosPackageStateFlag {
+    field public static final int CONTACT_SCOPES_ENABLED = 5; // 0x5
+    field public static final int STORAGE_SCOPES_ENABLED = 0; // 0x0
+  }
+
   public final class InstallationFile {
     method public long getLengthBytes();
     method public int getLocation();
@@ -6949,6 +6989,26 @@ package android.ext {
 
   public interface AppInfoExtFlag {
     field public static final int HAS_GMSCORE_CLIENT_LIBRARY = 0; // 0x0
+  }
+
+  public interface DerivedPackageFlag {
+    field public static final int DFLAGS_SET = 1; // 0x1
+    field public static final int EXPECTS_ACCESS_TO_MEDIA_FILES_ONLY = 4; // 0x4
+    field public static final int EXPECTS_ALL_FILES_ACCESS = 2; // 0x2
+    field public static final int EXPECTS_LEGACY_EXTERNAL_STORAGE = 8192; // 0x2000
+    field public static final int EXPECTS_STORAGE_WRITE_ACCESS = 8; // 0x8
+    field public static final int HAS_ACCESS_MEDIA_LOCATION_DECLARATION = 256; // 0x100
+    field public static final int HAS_GET_ACCOUNTS_DECLARATION = 4194304; // 0x400000
+    field public static final int HAS_MANAGE_EXTERNAL_STORAGE_DECLARATION = 64; // 0x40
+    field public static final int HAS_MANAGE_MEDIA_DECLARATION = 128; // 0x80
+    field public static final int HAS_READ_CONTACTS_DECLARATION = 1048576; // 0x100000
+    field public static final int HAS_READ_EXTERNAL_STORAGE_DECLARATION = 16; // 0x10
+    field public static final int HAS_READ_MEDIA_AUDIO_DECLARATION = 512; // 0x200
+    field public static final int HAS_READ_MEDIA_IMAGES_DECLARATION = 1024; // 0x400
+    field public static final int HAS_READ_MEDIA_VIDEO_DECLARATION = 2048; // 0x800
+    field public static final int HAS_READ_MEDIA_VISUAL_USER_SELECTED_DECLARATION = 4096; // 0x1000
+    field public static final int HAS_WRITE_CONTACTS_DECLARATION = 2097152; // 0x200000
+    field public static final int HAS_WRITE_EXTERNAL_STORAGE_DECLARATION = 32; // 0x20
   }
 
   public interface KnownSystemPackage {

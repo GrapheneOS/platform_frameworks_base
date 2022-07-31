@@ -20,6 +20,7 @@ import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.content.ComponentName;
+import android.content.pm.GosPackageState;
 import android.content.pm.PackageManager;
 import android.content.pm.UserPackage;
 import android.content.pm.overlay.OverlayPaths;
@@ -180,6 +181,12 @@ class PackageUserStateDefault implements PackageUserStateInternal {
     @Override
     public long getFirstInstallTimeMillis() {
         return 0;
+    }
+
+    @NonNull
+    @Override
+    public GosPackageState getGosPackageState() {
+        return GosPackageState.DEFAULT;
     }
 
     @Override
