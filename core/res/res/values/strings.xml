@@ -7476,6 +7476,9 @@
     <string name="missing_sensors_permission_message">Tap to ask for permission.</string>
     <java-symbol type="string" name="missing_sensors_permission_message" />
 
+    <!-- Button that opens the screen with details of an application error -->
+    <string name="aerr_show_details">Show details</string>
+    <java-symbol type="string" name="aerr_show_details" />
     <!-- Label describing no blinking for Settings.Secure.ACCESSIBILITY_TEXT_CURSOR_BLINK_INTERVAL_MS. -->
     <string name="no_blink_accessibility_text_cursor_blink_label">Don\'t blink</string>
 
