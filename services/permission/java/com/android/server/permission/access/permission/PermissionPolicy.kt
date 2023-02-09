@@ -24,6 +24,7 @@ import android.content.pm.PermissionGroupInfo
 import android.content.pm.PermissionInfo
 import android.content.pm.PermissionInfo.NO_TARGET_SDK_VERSION
 import android.content.pm.SigningDetails
+import android.content.pm.SpecialRuntimePermAppUtils
 import android.health.connect.HealthPermissions
 import android.os.Build
 import android.permission.flags.Flags
@@ -49,6 +50,8 @@ import com.android.server.pm.KnownPackages
 import com.android.server.pm.ext.PackageExt
 import com.android.server.pm.ext.PackageHooks
 import com.android.server.pm.parsing.PackageInfoUtils
+import com.android.server.pm.permission.SpecialRuntimePermUtils
+import com.android.server.pm.permission.SpecialRuntimePermUtils.isSpecialRuntimePermission
 import com.android.server.pm.pkg.AndroidPackage
 import com.android.server.pm.pkg.PackageState
 import libcore.util.EmptyArray
@@ -305,6 +308,14 @@ class PermissionPolicy : Policy() {
             if (oldFlags.hasAnyBit(SYSTEM_OR_POLICY_FIXED_MASK)) {
                 return@forEach
             }
+            if (isSpecialRuntimePermission(permissionName)) {
+                return@forEach
+            }
+
+            if (isImplicitSpecialRuntimeSplit(androidPackage, permissionName)) {
+                return@forEach
+            }
+
             var newFlags = oldFlags
             val isSystemOrInstalled =
                 packageState.isSystem || packageState.getUserStateOrDefault(userId).isInstalled
@@ -329,6 +340,24 @@ class PermissionPolicy : Policy() {
                 newFlags = newFlags or PermissionFlags.IMPLICIT
             }
             setPermissionFlags(appId, userId, permissionName, newFlags)
+        }
+    }
+
+    private fun MutateStateScope.isImplicitSpecialRuntimeSplit(
+        androidPackage: AndroidPackage,
+        permissionName: String,
+    ): Boolean {
+        if (permissionName !in androidPackage.implicitPermissions) {
+            return false
+        }
+
+        val sourcePermissions = newState
+            .externalState
+            .implicitToSourcePermissions[permissionName]
+            ?: return false
+
+        return sourcePermissions.anyIndexed { _, permission ->
+            isSpecialRuntimePermission(permission)
         }
     }
 
@@ -1223,7 +1252,7 @@ class PermissionPolicy : Policy() {
                     packageState ->
                     targetSdkVersion.coerceAtMost(packageState.androidPackage!!.targetSdkVersion)
                 }
-            if (targetSdkVersion < Build.VERSION_CODES.M) {
+            if (targetSdkVersion < Build.VERSION_CODES.M && !isSpecialRuntimePermission(permissionName)) {
                 if (permission.isRuntimeOnly) {
                     // Different from the old implementation, which simply skips a runtime-only
                     // permission, we now only allow holding on to the restriction related flags,
@@ -1375,6 +1404,13 @@ class PermissionPolicy : Policy() {
                 } else {
                     newFlags andInv PermissionFlags.SOFT_RESTRICTED
                 }
+
+
+            if (!newFlags.hasBits(PermissionFlags.USER_SET)
+                    && isSpecialRuntimePermission(permissionName)
+                    && requestingPackageStates.anyIndexed { _, it -> it.isSystem }) {
+                newFlags = newFlags or PermissionFlags.RUNTIME_GRANTED
+            }
         } else {
             Slog.e(
                 LOG_TAG,
@@ -1449,6 +1485,9 @@ class PermissionPolicy : Policy() {
                         newFlags = 0
                     }
                     newFlags = newFlags or (sourceFlags and PermissionFlags.MASK_RUNTIME)
+                }
+                if (isSpecialRuntimePermission(sourcePermissionName)) {
+                    newFlags = newFlags or PermissionFlags.RUNTIME_GRANTED
                 }
             }
             if (
