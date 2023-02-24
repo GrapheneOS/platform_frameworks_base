@@ -59,6 +59,7 @@ fun CredentialPinPad(
     onEnterClick: () -> Unit,
     isInputEnabled: Boolean,
     deleteButtonAppearance: ActionButtonAppearance,
+    digitMap: IntArray,
     verticalSpacing: Dp = 8.dp,
     horizontalSpacing: Dp = 14.dp,
     onButtonFocusChanged: (PinBouncerButton, Boolean) -> Unit = { _, _ -> },
@@ -74,7 +75,7 @@ fun CredentialPinPad(
                     for (i in 0 until 3) {
                         Row(horizontalArrangement = Arrangement.spacedBy(horizontalSpacing)) {
                             for (j in 1..3) {
-                                val digit = (i * 3) + j
+                                val digit = digitMap[(i * 3) + j]
                                 DigitButton(
                                     digit = digit,
                                     isInputEnabled = isInputEnabled,
@@ -133,9 +134,9 @@ fun CredentialPinPad(
                         )
 
                         DigitButton(
-                            digit = 0,
+                            digit = digitMap[0],
                             isInputEnabled = isInputEnabled,
-                            onClicked = { onDigitClick("0") },
+                            onClicked = { digit -> onDigitClick(digit.toString()) },
                             onPointerDown = {},
                             scaling = { 1f },
                             isAnimationEnabled = true,
