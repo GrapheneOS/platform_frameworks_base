@@ -64,6 +64,7 @@ fun CredentialPinView(
     onSuccess: (ByteArray) -> Unit,
     onPinPress: () -> Unit,
     isVisible: Boolean,
+    digitMap: IntArray,
     error: String = "",
     isKeyboardConnected: Boolean = false,
     focusRequester: FocusRequester = remember { FocusRequester() },
@@ -210,6 +211,7 @@ fun CredentialPinView(
             },
             isInputEnabled = isVisible && !isSubmitting,
             deleteButtonAppearance = ActionButtonAppearance.Shown,
+            digitMap = digitMap,
             onButtonFocusChanged = { button, isFocused ->
                 if (isFocused) {
                     focusedButton = button

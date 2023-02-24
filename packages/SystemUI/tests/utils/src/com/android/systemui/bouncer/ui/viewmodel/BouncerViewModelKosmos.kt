@@ -109,6 +109,7 @@ val Kosmos.pinBouncerViewModelFactory by Fixture {
         ): PinBouncerViewModel {
             return PinBouncerViewModel(
                 applicationContext = applicationContext,
+                selectedUserInteractor = selectedUserInteractor,
                 interactor = bouncerInteractor,
                 simBouncerInteractor = simBouncerInteractor,
                 keyguardKeyboardInteractor = keyguardKeyboardInteractor,

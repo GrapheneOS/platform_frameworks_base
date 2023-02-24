@@ -17,6 +17,7 @@
 package com.android.systemui.bouncer.ui.viewmodel
 
 import android.content.Context
+import android.ext.settings.PinScramblingSettings
 import android.view.KeyEvent.KEYCODE_0
 import android.view.KeyEvent.KEYCODE_9
 import android.view.KeyEvent.KEYCODE_DEL
@@ -59,6 +60,7 @@ class PinBouncerViewModel
 @AssistedInject
 constructor(
     applicationContext: Context,
+    selectedUserInteractor: com.android.systemui.user.domain.interactor.SelectedUserInteractor,
     interactor: BouncerInteractor,
     private val simBouncerInteractor: SimBouncerInteractor,
     keyguardKeyboardInteractor: KeyguardKeyboardInteractor,
@@ -117,6 +119,15 @@ constructor(
         } else {
             interactor.hintedPinLength
         }
+
+    val digitMap: IntArray = run {
+        val map = IntArray(10) { i -> i }
+        val userId = selectedUserInteractor.getSelectedUserId()
+        if (isPinScramblingEnabled(applicationContext, authenticationMethod, userId)) {
+            map.shuffle()
+        }
+        map
+    }
 
     private val mutablePinInput = MutableStateFlow(PinInputViewModel.empty())
 
@@ -476,6 +487,24 @@ constructor(
     private data object OnErrorDialogDismissed : Request
 
     private data object OnAuthenticateButtonClickedForSim : Request
+}
+
+private fun isPinScramblingEnabled(
+    context: Context,
+    authenticationMethod: AuthenticationMethodModel,
+    userId: Int,
+): Boolean {
+    val setting = when (authenticationMethod) {
+        AuthenticationMethodModel.Pin ->
+            PinScramblingSettings.PRIMARY_PIN
+        AuthenticationMethodModel.BiometricSecondFactorPin ->
+            PinScramblingSettings.SECONDARY_PIN
+        AuthenticationMethodModel.Sim ->
+            PinScramblingSettings.SIM_PIN
+        else ->
+            return false
+    }
+    return setting.get(context, userId)
 }
 
 /** Appearance of pin-pad action buttons. */
