@@ -22,6 +22,8 @@ import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
+import android.annotation.SuppressLint;
+import android.annotation.SystemApi;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.Intent;
 import android.security.Flags;
@@ -2032,5 +2034,24 @@ public class BaseBundle implements Parcel.ClassLoaderProvider {
             dumpStats(pw, map.keyAt(i), map.valueAt(i));
         }
         pw.decreaseIndent();
+    }
+
+    @SystemApi
+    @Nullable
+    public <T extends Number> T getNumber(@NonNull String key) {
+        // get{Boolean,Byte,Short,Int,Long,Float,Double}() methods do not distinguish between
+        // absence of value and value being invalid, and do not allow reliably detecting these cases
+        // at all
+        unparcel();
+        return (T) mMap.get(key);
+    }
+
+    @SystemApi
+    @Nullable
+    @SuppressLint("AutoBoxing")
+    public Boolean getBoolean2(@NonNull String key) {
+        // see getNumber()
+        unparcel();
+        return (Boolean) mMap.get(key);
     }
 }
