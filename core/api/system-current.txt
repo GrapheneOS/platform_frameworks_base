@@ -2591,6 +2591,30 @@ package android.app.compat {
 
 }
 
+package android.app.compat.gms {
+
+  public interface AndroidAutoPackageFlag {
+    field public static final int GRANT_AUDIO_ROUTING_PERM = 2; // 0x2
+    field public static final int GRANT_PERMS_FOR_ANDROID_AUTO_PHONE_CALLS = 3; // 0x3
+    field public static final int GRANT_PERMS_FOR_WIRED_ANDROID_AUTO = 0; // 0x0
+    field public static final int GRANT_PERMS_FOR_WIRELESS_ANDROID_AUTO = 1; // 0x1
+  }
+
+  public final class GmsCompat {
+    method public static void catchOrRethrow(@NonNull SecurityException);
+    method public static boolean hasPermission(@NonNull String);
+    method public static boolean isAndroidAuto();
+    method public static boolean isEnabled();
+    method public static boolean isEnabledFor(@NonNull android.content.pm.ApplicationInfo);
+    method public static boolean isEnabledFor(@NonNull String, int);
+  }
+
+  public class GmsUtils {
+    method @NonNull public static android.content.Intent createAppPlayStoreIntent(@NonNull String);
+  }
+
+}
+
 package android.app.contentsafety {
 
   @FlaggedApi("android.app.contentsafety.flags.content_safety_api_v2") public interface CheckContentCallback {

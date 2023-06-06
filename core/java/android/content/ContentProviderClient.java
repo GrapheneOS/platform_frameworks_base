@@ -26,6 +26,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.RequiresPermission;
 import android.annotation.SystemApi;
+import android.app.compat.gms.GmsCompat;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.res.AssetFileDescriptor;
 import android.database.CrossProcessCursorWrapper;
@@ -47,6 +48,7 @@ import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.gmscompat.GmsHooks;
 
 import dalvik.system.CloseGuard;
 
@@ -367,6 +369,13 @@ public class ContentProviderClient implements ContentInterface, AutoCloseable {
             final Cursor cursor = mContentProvider.query(
                     mAttributionSource, uri, projection, queryArgs,
                     remoteCancellationSignal);
+            if (GmsCompat.isEnabled()) {
+                Cursor override = GmsHooks.maybeModifyQueryResult(uri, projection, queryArgs, cursor);
+                if (override != null) {
+                    // original cursor is closed if it wasn't null
+                    return override;
+                }
+            }
             if (cursor == null) {
                 return null;
             }

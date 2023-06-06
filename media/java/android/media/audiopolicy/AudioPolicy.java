@@ -19,6 +19,7 @@ package android.media.audiopolicy;
 import static android.Manifest.permission.RECORD_AUDIO;
 import static android.media.audiopolicy.Flags.FLAG_ENABLE_FADE_MANAGER_CONFIGURATION;
 
+import android.Manifest;
 import android.annotation.FlaggedApi;
 import android.annotation.Hide;
 import android.annotation.IntDef;
@@ -30,6 +31,7 @@ import android.annotation.SystemApi;
 import android.annotation.TestApi;
 import android.annotation.UserIdInt;
 import android.app.ActivityManager;
+import android.app.compat.gms.GmsCompat;
 import android.companion.virtual.VirtualDeviceManager;
 import android.companion.virtual.VirtualDeviceParams;
 import android.content.AttributionSource;
@@ -388,6 +390,12 @@ public class AudioPolicy {
      *    otherwise.
      */
     public int attachMixes(@NonNull List<AudioMix> mixes) {
+        if (GmsCompat.isAndroidAuto()) {
+            if (!GmsCompat.hasPermission(Manifest.permission.MODIFY_AUDIO_ROUTING)) {
+                return AudioManager.ERROR;
+            }
+        }
+
         if (mixes == null) {
             throw new IllegalArgumentException("Illegal null list of AudioMix");
         }
@@ -998,6 +1006,11 @@ public class AudioPolicy {
      */
     @SuppressLint("AndroidFrameworkRequiresPermission")
     public AudioRecord createAudioRecordSink(AudioMix mix) throws IllegalArgumentException {
+        if (GmsCompat.isAndroidAuto()) {
+            if (!GmsCompat.hasPermission(Manifest.permission.MODIFY_AUDIO_ROUTING)) {
+                return null;
+            }
+        }
 
         // create an AudioFormat from the mix format compatible with recording, as the mix
         // was defined for playback

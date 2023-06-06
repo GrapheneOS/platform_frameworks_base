@@ -40,6 +40,7 @@ import android.annotation.SystemApi;
 import android.annotation.SystemService;
 import android.app.PendingIntent;
 import android.app.PropertyInvalidatedCache;
+import android.app.compat.gms.GmsCompat;
 import android.compat.Compatibility;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledAfter;
@@ -71,6 +72,7 @@ import android.util.Log;
 import android.util.LruCache;
 import android.util.Pair;
 
+import com.android.internal.gmscompat.gcarriersettings.GCarrierSettingsApp;
 import com.android.internal.telephony.ICarrierPresetSimPinCallback;
 import com.android.internal.telephony.ISetOpportunisticDataCallback;
 import com.android.internal.telephony.ISub;
@@ -2729,6 +2731,13 @@ public class SubscriptionManager {
      * subscriptionId doesn't have an associated slot index.
      */
     public static int getSlotIndex(int subscriptionId) {
+        if (GmsCompat.isGCarrierSettings()) {
+            int override = GCarrierSettingsApp.maybeOverrideSlotIndex(subscriptionId);
+            if (override >= 0) {
+                return override;
+            }
+        }
+
         return sGetSlotIndexCache.query(subscriptionId);
     }
 
@@ -2748,6 +2757,12 @@ public class SubscriptionManager {
     @Deprecated
     @Nullable
     public int[] getSubscriptionIds(int slotIndex) {
+        if (GmsCompat.isGCarrierSettings()) {
+            int[] override = GCarrierSettingsApp.maybeOverrideSubIds(slotIndex);
+            if (override != null) {
+                return override;
+            }
+        }
         if (!isValidOrRemoteSlotIndex(slotIndex)) {
             return null;
         }
