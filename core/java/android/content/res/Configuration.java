@@ -50,6 +50,7 @@ import android.annotation.Nullable;
 import android.annotation.TestApi;
 import android.app.GrammaticalInflectionManager;
 import android.app.WindowConfiguration;
+import android.app.compat.gms.GmsCompat;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ActivityInfo.Config;
@@ -68,6 +69,7 @@ import android.util.proto.ProtoOutputStream;
 import android.util.proto.WireTypeMismatchException;
 import android.view.View;
 
+import com.android.internal.gmscompat.PlayStoreHooks;
 import com.android.internal.tracing.winscope.protos.Locale.LocaleProto;
 import com.android.internal.util.XmlUtils;
 
@@ -2466,7 +2468,14 @@ public final class Configuration implements Parcelable, Comparable<Configuration
      */
     public @NonNull LocaleList getLocales() {
         fixUpLocaleList();
-        return mLocaleList;
+        LocaleList res = mLocaleList;
+        if (GmsCompat.isPlayStore()) {
+            LocaleList override = PlayStoreHooks.overrideApplicationLocales(res, null);
+            if (override != null) {
+                res = override;
+            }
+        }
+        return res;
     }
 
     /**

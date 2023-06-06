@@ -54,6 +54,7 @@ import android.app.ActivityThread;
 import android.app.AppGlobals;
 import android.app.StatusBarManager;
 import android.app.compat.CompatChanges;
+import android.app.compat.gms.GmsCompat;
 import android.bluetooth.BluetoothDevice;
 import android.compat.annotation.ChangeId;
 import android.compat.annotation.EnabledAfter;
@@ -93,6 +94,7 @@ import android.provider.DocumentsProvider;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 import android.service.chooser.AdditionalContentContract;
+import android.provider.Settings;
 import android.service.chooser.ChooserAction;
 import android.service.chooser.ChooserResult;
 import android.telecom.PhoneAccount;
@@ -10317,6 +10319,14 @@ public class Intent implements Parcelable, Cloneable {
      * @see #resolveActivityInfo
      */
     public ComponentName resolveActivity(@NonNull PackageManager pm) {
+        if (GmsCompat.isEnabled()) {
+            if (Settings.ACTION_SETTINGS_EMBED_DEEP_LINK_ACTIVITY.equals(getAction())) {
+                if (!GmsCompat.hasPermission(Manifest.permission.LAUNCH_MULTI_PANE_SETTINGS_DEEP_LINK)) {
+                    return null;
+                }
+            }
+        }
+
         if (mComponent != null) {
             return mComponent;
         }

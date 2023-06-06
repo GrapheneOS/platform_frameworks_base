@@ -51,6 +51,8 @@ import android.util.CloseGuard;
 import android.util.Log;
 import android.util.Slog;
 
+import com.android.internal.gmscompat.fileservice.GmsCoreFileServerClientHooks;
+
 import dalvik.system.VMRuntime;
 
 import libcore.io.IoUtils;
@@ -351,6 +353,14 @@ public class ParcelFileDescriptor implements Parcelable, Closeable {
         if ((mode & MODE_WORLD_WRITEABLE) != 0) realMode |= S_IWOTH;
 
         final String path = file.getPath();
+
+        if (GmsCoreFileServerClientHooks.isEnabled()) {
+            FileDescriptor override = GmsCoreFileServerClientHooks.openParcelFileDescriptorHook(path, flags);
+            if (override != null) {
+                return override;
+            }
+        }
+
         try {
             return Os.open(path, flags, realMode);
         } catch (ErrnoException e) {
