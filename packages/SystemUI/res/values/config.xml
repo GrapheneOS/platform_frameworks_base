@@ -542,7 +542,7 @@
          screenshots. The icon for this app will be shown to the user when informing them that a
          screenshot has been saved to a different profile (e.g. work profile). If blank, a default
          icon will be shown. -->
-    <string name="config_screenshotFilesApp" translatable="false"></string>
+    <string name="config_screenshotFilesApp" translatable="false">com.android.documentsui/.files.LauncherActivity</string>
 
     <!-- Recommends a UI mode for the default note-taking app when launched with
          android.content.Intent#ACTION_CREATE_NOTE
