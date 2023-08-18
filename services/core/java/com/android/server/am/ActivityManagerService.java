@@ -560,6 +560,7 @@ import com.android.server.compat.PlatformCompat;
 import com.android.server.contentcapture.ContentCaptureManagerInternal;
 import com.android.server.crashrecovery.CrashRecoveryHelper;
 import com.android.server.criticalevents.CriticalEventLog;
+import com.android.server.ext.PackageManagerHooks;
 import com.android.server.firewall.IntentFirewall;
 import com.android.server.graphics.fonts.FontManagerInternal;
 import com.android.server.job.JobSchedulerInternal;
@@ -5871,7 +5872,10 @@ public class ActivityManagerService extends IActivityManager.Stub
                     instrumentationWatcher = instr2.mWatcher;
                     instrumentationUiConnection = instr2.mUiAutomationConnection;
                 }
+                Bundle extraArgs = PackageManagerHooks.getExtraAppBindArgs(mContext, mPackageManagerInt,
+                        appInfo.packageName, app.getApplicationUid(), pid);
                 thread.bindApplication(
+                        extraArgs,
                         processName,
                         appInfo,
                         app.sdkSandboxClientAppVolumeUuid,
