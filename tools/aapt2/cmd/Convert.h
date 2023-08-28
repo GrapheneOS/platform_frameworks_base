@@ -79,6 +79,8 @@ class ConvertCommand : public Command {
     AddOptionalSwitch("-Othroughput",
                       "Use faster compression (level 1) for better build throughput.",
                       &throughput_compression_);
+    AddOptionalSwitch("--for-adevtool", "This flag exists to prevent using adevtool with "
+            "upstream aapt2 which lacks the Configuration.proto customization.", &for_adevtool_);
   }
 
   int Action(const std::vector<std::string>& args) override;
@@ -97,6 +99,7 @@ class ConvertCommand : public Command {
   bool enable_compact_entries_ = false;
   bool throughput_compression_ = false;
   std::optional<std::string> resources_config_path_;
+  bool for_adevtool_ = false;
 };
 
 int Convert(IAaptContext* context, LoadedApk* input, IArchiveWriter* output_writer,
