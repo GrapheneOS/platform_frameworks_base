@@ -1719,4 +1719,32 @@ public class Environment {
     public static File maybeTranslateEmulatedPathToInternal(File path) {
         return StorageManager.maybeTranslateEmulatedPathToInternal(path);
     }
+
+    @Hide
+    @UnsupportedAppUsage
+    public static boolean isExecmemBlocked() {
+        return com.android.internal.os.SELinuxFlags.isExecmemBlocked();
+    }
+
+    private static boolean checkDclAppBindFlag(int flag) {
+        return (android.ext.dcl.DynCodeLoading.getAppBindFlags() & flag) != 0;
+    }
+
+    @Hide
+    @UnsupportedAppUsage
+    public static boolean isMemoryDclRestricted() {
+        return checkDclAppBindFlag(android.ext.dcl.DynCodeLoading.RESTRICT_MEMORY_DCL);
+    }
+
+    @Hide
+    @UnsupportedAppUsage
+    public static boolean isStorageDclRestricted() {
+        return checkDclAppBindFlag(android.ext.dcl.DynCodeLoading.RESTRICT_STORAGE_DCL);
+    }
+
+    @Hide
+    @UnsupportedAppUsage
+    public static boolean isWebViewDclRestricted() {
+        return checkDclAppBindFlag(android.ext.dcl.DynCodeLoading.RESTRICT_WEBVIEW_DCL);
+    }
 }

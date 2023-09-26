@@ -561,6 +561,7 @@ import com.android.server.compat.PlatformCompat;
 import com.android.server.contentcapture.ContentCaptureManagerInternal;
 import com.android.server.crashrecovery.CrashRecoveryHelper;
 import com.android.server.criticalevents.CriticalEventLog;
+import com.android.server.ext.DynCodeLoadingUtils;
 import com.android.server.ext.PackageManagerHooks;
 import com.android.server.firewall.IntentFirewall;
 import com.android.server.graphics.fonts.FontManagerInternal;
@@ -22277,6 +22278,21 @@ public class ActivityManagerService extends IActivityManager.Stub
                     uid,
                     packageName,
                     ProfilingTrigger.TRIGGER_TYPE_KILL_EXCESSIVE_CPU_USAGE);
+        }
+    }
+
+    @Override
+    public void showDynCodeLoadingNotification(int type, String pkgName, @Nullable String path,
+                                            List<String> reportBody, String denialType) {
+        final int callerUid = Binder.getCallingUid();
+        enforceCallingPackage(pkgName, callerUid);
+
+        final long token = Binder.clearCallingIdentity();
+        try {
+            DynCodeLoadingUtils.handleAppReportedDcl(mContext, type, pkgName,
+                    UserHandle.getUserId(callerUid), path, reportBody, denialType);
+        } finally {
+            Binder.restoreCallingIdentity(token);
         }
     }
 
