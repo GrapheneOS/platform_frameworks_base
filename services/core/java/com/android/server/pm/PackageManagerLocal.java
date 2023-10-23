@@ -16,6 +16,7 @@
 
 package com.android.server.pm;
 
+import android.annotation.ElapsedRealtimeLong;
 import android.annotation.Hide;
 import android.annotation.IntDef;
 import android.annotation.NonNull;
@@ -274,4 +275,11 @@ public interface PackageManagerLocal {
         @Override
         void close();
     }
+
+    void onBgDexoptProgressUpdate(@ElapsedRealtimeLong long start, int percentage, int current, int total);
+
+    void onBgDexoptCompleted(
+            // Map<Integer, com.android.server.art.model.DexoptResult>
+            @Nullable Object dexOptResultByPass,
+            long durationMs);
 }
