@@ -2573,7 +2573,6 @@ public class ActivityTaskManagerServiceTests extends WindowTestsBase {
         doReturn(starter).when(starter).setStartFlags(anyInt());
         doReturn(starter).when(starter).setUserId(anyInt());
         doReturn(starter).when(starter).setIgnoreTargetSecurity(anyBoolean());
-        doReturn(starter).when(starter).setFilterCallingUid(anyInt());
 
         final ActivityRecord sourceRecord = new ActivityBuilder(mAtm)
                 .setCreateTask(true)
