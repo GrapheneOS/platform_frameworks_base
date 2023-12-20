@@ -438,6 +438,7 @@ system_java_library {
     },
 
     required: [
+        "AppCompatConfig",
         "libukey2_jni_shared",
         "submerge_java_shared",
         "libtrust_token_jni",
