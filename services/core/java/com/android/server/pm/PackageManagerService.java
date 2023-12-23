@@ -7584,6 +7584,24 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         public boolean updateListOfBusyPackages(boolean add, List<String> packageNames, IBinder callerBinder) {
             return privInstallerHelper.updateListOfBusyPackages(add, packageNames, callerBinder);
         }
+
+        @Override
+        public void sendBootCompletedBroadcastToPackage(String packageName, boolean includeStopped,
+                                                    int userId) {
+            mContext.enforceCallingPermission(Manifest.permission.GRANT_RUNTIME_PERMISSIONS, null);
+
+            if (userId != UserHandle.getUserId(Binder.getCallingUid())) {
+                throw new SecurityException("userId mismatch");
+            }
+
+            final long token = Binder.clearCallingIdentity();
+            try {
+                mBroadcastHelper.sendBootCompletedBroadcastToSystemApp(packageName, includeStopped,
+                        userId);
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+        }
     }
 
     boolean isQualifiedRegisteredAppStore(@NonNull String packageName, int userId) {
