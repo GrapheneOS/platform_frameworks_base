@@ -65,6 +65,13 @@ public class InputMethodManagerGlobal {
         IInputMethodManagerGlobalInvoker.stopImeTrace(exceptionHandler);
     }
 
+    @AnyThread
+    @Nullable
+    @RequiresPermission(value = Manifest.permission.INTERACT_ACROSS_USERS_FULL, conditional = true)
+    public static InputMethodSubtype getCurrentInputMethodSubtype(int userId) {
+        return IInputMethodManagerGlobalInvoker.getCurrentInputMethodSubtype(userId);
+    }
+
     /**
      * Invokes {@link IInputMethodManager#isImeTraceEnabled()}.
      *
