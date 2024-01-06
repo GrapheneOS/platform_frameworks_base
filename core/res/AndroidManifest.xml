@@ -6013,6 +6013,11 @@
         android:protectionLevel="signature|privileged|development"
         android:permissionFlags="allowedInPrivateComputeCore" />
 
+
+    <!-- @hide -->
+    <permission android:name="android.permission.READ_LOGS_FULL"
+        android:protectionLevel="signature|privileged" />
+
     <!-- Allows an application to read the update_engine logs
     <p>Not for use by third-party applications.
     @FlaggedApi(com.android.update_engine.Flags.FLAG_MINOR_CHANGES_2025Q4) -->
