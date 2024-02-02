@@ -16,6 +16,7 @@
 
 package com.android.systemui.deviceentry.domain.interactor
 
+import android.content.mockedContext
 import com.android.systemui.authentication.domain.interactor.authenticationInteractor
 import com.android.systemui.deviceentry.data.repository.deviceEntryRepository
 import com.android.systemui.flags.fakeSystemPropertiesHelper
@@ -39,6 +40,7 @@ import com.android.systemui.util.settings.data.repository.userAwareSecureSetting
 
 val Kosmos.deviceUnlockedInteractor by Fixture {
     DeviceUnlockedInteractor(
+            context = mockedContext,
             authenticationInteractor = authenticationInteractor,
             repository = deviceEntryRepository,
             trustInteractor = trustInteractor,

@@ -85,6 +85,7 @@ import android.view.WindowManagerGlobal;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.content.PackageMonitor;
+import com.android.internal.ext.KeyguardGc;
 import com.android.internal.infra.AndroidFuture;
 import com.android.internal.policy.IDeviceLockedStateListener;
 import com.android.internal.util.DumpUtils;
@@ -1160,6 +1161,9 @@ public class TrustManagerService extends SystemService {
                 if (mLockPatternUtils.isProfileWithUnifiedChallenge(profileHandle)) {
                     notifyKeystoreOfDeviceLockState(profileHandle, locked);
                 }
+            }
+            if (locked) {
+                KeyguardGc.schedule(mContext);
             }
         }
     }
