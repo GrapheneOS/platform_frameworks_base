@@ -16,9 +16,11 @@
 
 package com.android.systemui.deviceentry.domain.interactor
 
+import android.content.Context
 import android.security.Flags.secureLockDevice
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.android.internal.ext.KeyguardGc
 import com.android.systemui.CoreStartable
 import com.android.systemui.Flags
 import com.android.systemui.Flags.strongAuthRequiredAfterSignOutMessageFix
@@ -70,6 +72,7 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -79,6 +82,7 @@ import kotlinx.coroutines.launch
 class DeviceUnlockedInteractor
 @Inject
 constructor(
+    @Application private val context: Context,
     private val authenticationInteractor: AuthenticationInteractor,
     private val repository: DeviceEntryRepository,
     private val trustInteractor: TrustInteractor,
@@ -300,7 +304,7 @@ constructor(
                         if (authMethod == AuthenticationMethodModel.Sim) {
                             // Device remains locked while SIM is locked.
                             Log.d(TAG, "remaining locked because SIM locked")
-                            repository.deviceUnlockStatus.value = DeviceUnlockStatus(false, null)
+                            markLocked()
                         }
                         // Keyguard can be disabled externally (by an app, app pinning, etc.)
                         // even if a secure auth method is set.
@@ -456,13 +460,18 @@ constructor(
             .collectLatest(::onLockEvent)
     }
 
+    private fun markLocked(): Boolean {
+        val previous = repository.deviceUnlockStatus.getAndUpdate { DeviceUnlockStatus(false, null) }
+        if (previous.isUnlocked) KeyguardGc.schedule(context)
+        return previous.isUnlocked
+    }
+
     private suspend fun onLockEvent(event: LockEvent) {
         val debugReason = event.debugReason
         when (event) {
             is LockImmediately -> {
                 Log.i(TAG, "locking without delay due to \"$debugReason\"")
-                val wasUnlocked = repository.deviceUnlockStatus.value.isUnlocked
-                repository.deviceUnlockStatus.value = DeviceUnlockStatus(false, null)
+                val wasUnlocked = markLocked()
 
                 val authFlags = biometricSettingsInteractor.authenticationFlags.value
                 // Avoid playing the lock sound during the initial login.
