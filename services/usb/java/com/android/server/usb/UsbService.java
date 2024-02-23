@@ -455,6 +455,9 @@ public class UsbService extends IUsbManager.Stub {
         if (mAuthManager != null) {
             mAuthManager.bootCompleted();
         }
+
+        com.android.server.policy.keyguard.UsbPortSecurityHooks.init(mContext);
+
         new PackageUninstallMonitor()
                 .register(mContext, UserHandle.ALL, BackgroundThread.getHandler());
 
@@ -1395,6 +1398,11 @@ public class UsbService extends IUsbManager.Stub {
                                  IUsbOperationInternal callback) {
         return enableUsbDataInternal(portId, enable, operationId, callback,
             Binder.getCallingUid(), false);
+    }
+
+    @Override
+    public void updatePortSecuritySetting(int newValue) {
+        com.android.server.policy.keyguard.UsbPortSecurityHooks.updateSetting(newValue);
     }
 
     /**
