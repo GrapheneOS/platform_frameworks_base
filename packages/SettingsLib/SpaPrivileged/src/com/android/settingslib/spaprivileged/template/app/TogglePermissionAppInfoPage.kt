@@ -180,6 +180,9 @@ internal fun <T : AppRecord> TogglePermissionAppListModel<T>.TogglePermissionApp
                 extraSwitches.forEach { SwitchPreference(it) }
             }
         }
+        Category {
+            extContent(record, this@AppInfoPage)
+        }
     }
 }
 
