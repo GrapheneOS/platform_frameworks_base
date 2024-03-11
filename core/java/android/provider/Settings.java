@@ -12495,6 +12495,7 @@ public final class Settings {
          * (legacy), it doesn't require unlock.
          */
         @Hide
+        @Protected(immutableValue = "1")
         public static final String QS_TILES_DISALLOW_LOCKED = "sysui_qs_tiles_disallow_locked";
 
         /**

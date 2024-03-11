@@ -37,12 +37,16 @@ constructor(private val secureSettings: SecureSettings) {
     @WorkerThread
     fun isTileClickDisallowedWhenDeviceIsLocked(forUser: Int, tileSpec: TileSpec): Boolean {
         return !QSGlobalLock.isUnexpectedlyInLegacyMode() &&
-            tileSpec in blockedList &&
+            tileSpec !in allowedList &&
             secureSettings.getBoolForUser(Settings.Secure.QS_TILES_DISALLOW_LOCKED, false, forUser)
     }
 
     private companion object {
-        val blockedList =
+        val allowedList =
+            setOf<TileSpec>(
+            )
+
+        val blockedListUnused =
             setOf(
                 TileSpec.create(BluetoothTile.TILE_SPEC),
                 TileSpec.create(WifiTile.TILE_SPEC),
