@@ -157,6 +157,7 @@ public class WeaverConnection {
             Slog.e(TAG, "Invalid weaver config");
             return false;
         }
+        Slog.d(TAG, "WeaverConfig.slots = " + weaverConfig.slots);
 
         mConfig = weaverConfig;
         mWeaver.set(weaver);
