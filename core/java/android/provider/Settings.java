@@ -4208,6 +4208,12 @@ public final class Settings {
                 } catch (RemoteException e) {
                     // Fall through to query()
                 } catch (SecurityException e) {
+                    if (cr.getContext().getApplicationInfo().ext()
+                            .getPackageId() == android.ext.PackageId.G_TEXT_TO_SPEECH) {
+                        // Google's text-to-speech app expects to be a system app, which are exempted
+                        // from this restriction. Stub out the read to prevent it from crashing the app
+                        return null;
+                    }
                     GmsCompat.catchOrRethrow(e);
                     return null;
                 }
@@ -4238,6 +4244,12 @@ public final class Settings {
                 Log.w(TAG, "Can't get key " + name + " from " + mUri, e);
                 return null;
             } catch (SecurityException e) {
+                if (cr.getContext().getApplicationInfo().ext()
+                        .getPackageId() == android.ext.PackageId.G_TEXT_TO_SPEECH) {
+                    // Google's text-to-speech app expects to be a system app, which are exempted
+                    // from this restriction. Stub out the read to prevent it from crashing the app
+                    return null;
+                }
                 GmsCompat.catchOrRethrow(e);
                 return null;
             } finally {
