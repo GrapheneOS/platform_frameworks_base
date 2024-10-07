@@ -1585,6 +1585,16 @@ public final class Bundle extends BaseBundle implements Cloneable, Parcelable {
         return "Bundle[" + mMap.toString() + "]";
     }
 
+    /**
+     * Same as {@link #toString()}, but unparcels the internal map if it isn't unparcelled already,
+     * which ensures that the internal map contents are included in the result.
+     */
+    @Hide
+    public String toStringDeep() {
+        unparcel((mFlags & FLAG_DEFUSABLE) != 0);
+        return toString();
+    }
+
     @Hide
     public synchronized String toShortString() {
         if (mParcelledData != null) {
