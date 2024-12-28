@@ -589,6 +589,14 @@ public final class BinderProxy implements IBinder {
     @RavenwoodKeep
     public native @Nullable IBinder getExtension() throws RemoteException;
 
+    private static final String LOG_TAG_TXN = "BinderProxyTxn";
+    private static boolean LOG_TXNS = Log.isLoggable(LOG_TAG_TXN, Log.VERBOSE);
+
+    @Hide
+    public static void onZygotePostForkChild() {
+        LOG_TXNS = Log.isLoggable(LOG_TAG_TXN, Log.VERBOSE);
+    }
+
     /**
      *  Checks if the strict mode Thread policy Mask is up to date with the
      *  current Proc States and updates if needed.
@@ -650,6 +658,10 @@ public final class BinderProxy implements IBinder {
      */
     @RavenwoodKeep
     public boolean transact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+        if (LOG_TXNS) {
+            Log.v(LOG_TAG_TXN, getInterfaceDescriptor() + ", code " + code, new Throwable());
+        }
+
         Binder.checkParcel(this, code, data, "Unreasonably large binder buffer");
 
         boolean warnOnBlocking = mWarnOnBlocking; // Cache it to reduce volatile access.
@@ -893,6 +905,9 @@ public final class BinderProxy implements IBinder {
     @Hide
     @RavenwoodKeep
     public static void dump(IBinder b, FileDescriptor fd, String[] args) throws RemoteException {
+        if (LOG_TXNS) {
+            Log.v(LOG_TAG_TXN, "dump: " + b.getInterfaceDescriptor() + ", args " + Arrays.toString(args), new Throwable());
+        }
         IGmsCompatLib gmcLib = GmsCompatLib.get();
         if (gmcLib != null && b instanceof BinderProxy bp) {
             if (gmcLib.maybeInterceptBinderProxyDump(bp, fd, args, false)) {
@@ -919,6 +934,9 @@ public final class BinderProxy implements IBinder {
     @RavenwoodKeep
     public static void dumpAsync(IBinder b,
             FileDescriptor fd, String[] args) throws RemoteException {
+        if (LOG_TXNS) {
+            Log.v(LOG_TAG_TXN, "dumpAsync: " + b.getInterfaceDescriptor() + ", args " + Arrays.toString(args), new Throwable());
+        }
         IGmsCompatLib gmcLib = GmsCompatLib.get();
         if (gmcLib != null && b instanceof BinderProxy bp) {
             if (gmcLib.maybeInterceptBinderProxyDump(bp, fd, args, true)) {
