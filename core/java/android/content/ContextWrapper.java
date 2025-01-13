@@ -1207,8 +1207,8 @@ public class ContextWrapper extends Context {
         return mBase.getUserId();
     }
 
-    @TestApi
-    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
+    @SystemApi
+    @NonNull
     @Override
     public UserHandle getUser() {
         return mBase.getUser();

@@ -8239,8 +8239,7 @@ public abstract class Context {
      * @return the user associated with this context
      */
     @NonNull
-    @SystemApi(client = SystemApi.Client.MODULE_LIBRARIES)
-    @TestApi
+    @SystemApi
     @RavenwoodSupported(type = SupportType.SUBCLASS, subclass = "ContextImpl")
     public @CanBeALL @CanBeCURRENT UserHandle getUser() {
         return android.os.Process.myUserHandle();
