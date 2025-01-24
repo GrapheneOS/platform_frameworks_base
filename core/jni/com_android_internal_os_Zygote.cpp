@@ -1808,6 +1808,7 @@ static void ReloadBuildJavaConstant(JNIEnv* env, jclass build_class, const char*
   }
 }
 
+[[maybe_unused]]
 static void ReloadBuildJavaConstants(JNIEnv* env) {
   jclass build_cls = env->FindClass("android/os/Build");
   size_t arr_size = sizeof(build_constants) / sizeof(build_constants[0]);
@@ -1853,8 +1854,10 @@ static void ReloadBuildJavaConstants(JNIEnv* env) {
 static void BindMountSyspropOverride(fail_fn_t fail_fn, JNIEnv* env) {
     // Reload the system properties file, to ensure new values are read into memory
     __system_properties_zygote_reload();
-    // android.os.Build constants are pulled from system properties, so they must be reloaded, too
-    ReloadBuildJavaConstants(env);
+
+    // ReloadBuildJavaConstants() is not needed currently, only ro.boot.verifiedbootstate is overridden,
+    // which doesn't affect android.os.Build constants
+    // TODO: when ReloadBuildJavaConstants is needed, make it skip reloading of unaffected constants
 }
 
 static void MountInitOverride(fail_fn_t fail_fn, JNIEnv* env) {
