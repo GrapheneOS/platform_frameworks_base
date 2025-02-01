@@ -20,6 +20,7 @@ import android.app.ActivityManager;
 import android.app.ActivityManager.ProcessState;
 import android.app.ActivityManagerInternal;
 import android.content.ContentResolver;
+import android.content.pm.PackageManagerInternal;
 import android.database.IContentObserver;
 import android.net.Uri;
 import android.os.IBinder;
@@ -32,6 +33,8 @@ import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.os.BackgroundThread;
 import com.android.server.LocalServices;
 import com.android.server.flags.Flags;
+import com.android.server.pm.pkg.AndroidPackage;
+import com.android.server.pm.pkg.PackageState;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -170,14 +173,35 @@ public class ContentObserverCollector {
             final Key key = mCollected.keyAt(i);
             final List<Uri> value = mCollected.valueAt(i);
 
+
+
             // Immediately dispatch notifications to foreground apps that
-            // are important to the user; all other background observers are
-            // delayed to avoid stampeding
+            // are important to the user and to all system apps if there's at least one changed
+            // settings uri; all other background observers are delayed to avoid stampeding
             final boolean noDelay = (key.mFlags & ContentResolver.NOTIFY_NO_DELAY) != 0;
-            @ProcessState final int procState = LocalServices.getService(
-                            ActivityManagerInternal.class)
-                    .getUidProcessState(key.mUid);
-            if (procState <= ActivityManager.PROCESS_STATE_IMPORTANT_FOREGROUND || noDelay) {
+            boolean isImmediate = noDelay;
+            if (!isImmediate) {
+                @ProcessState final int procState =
+                        LocalServices.getService(ActivityManagerInternal.class)
+                                .getUidProcessState(key.mUid);
+                isImmediate = procState <= ActivityManager.PROCESS_STATE_IMPORTANT_FOREGROUND;
+            }
+            if (!isImmediate) {
+                for (Uri uri : value) {
+                    if (android.provider.Settings.AUTHORITY.equals(uri.getAuthority())) {
+                        var pm = LocalServices.getService(PackageManagerInternal.class);
+                        AndroidPackage pkg = pm.getPackage(key.mUid);
+                        if (pkg != null) {
+                            PackageState state = pm.getPackageStateInternal(pkg.getPackageName());
+                            if (state != null && state.isSystem()) {
+                                isImmediate = true;
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            if (isImmediate) {
                 dispatchImmediate(key, value);
             } else if (Flags.coalesceContentObserverNotifs()) {
                 dispatchCoalescedBackground(key, value);
