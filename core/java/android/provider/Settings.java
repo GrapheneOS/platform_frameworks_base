@@ -7466,6 +7466,10 @@ public final class Settings {
         @Protected(readWrite = KnownSystemPackage.SETTINGS)
         public static final String CROSS_PROFILE_CLIPBOARD_ACCESS = "cross_profile_clipboard_access";
 
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DISALLOW_DELAYED_LOCKING_ON_USER_STOP = "disallow_delayed_locking_on_user_stop";
+
         // ExtSettings END
 
         // NOTE: If you add new settings here, be sure to add them to
