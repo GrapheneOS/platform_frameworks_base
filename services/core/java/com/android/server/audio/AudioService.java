@@ -14157,44 +14157,7 @@ public class AudioService extends IAudioService.Stub
 
     //==========================================================================================
 
-    // camera sound is forced if any of the resources corresponding to one active SIM
-    // demands it.
     private boolean readCameraSoundForced() {
-        if (SystemProperties.getBoolean("audio.camerasound.force", false)) {
-            return true;
-        }
-
-        boolean hasActiveSims = false;
-        SubscriptionManager subscriptionManager = mContext.getSystemService(
-                SubscriptionManager.class);
-        if (subscriptionManager != null) {
-            int[] subscriptionIds = subscriptionManager.getActiveSubscriptionIdList(false);
-            if (subscriptionIds != null && subscriptionIds.length > 0) {
-                hasActiveSims = true;
-                for (int subId : subscriptionIds) {
-                    if (SubscriptionManager.getResourcesForSubId(mContext, subId).getBoolean(
-                            com.android.internal.R.bool.config_camera_sound_forced)) {
-                        return true;
-                    }
-                }
-            }
-        } else {
-            Slog.e(TAG, "fails to get SubscriptionManager.");
-        }
-
-        if (cameraShutterSound()) {
-            if (SystemProperties.getBoolean("audio.camerasound.locale.enabled", false)
-                    && !hasActiveSims) {
-                String language = Locale.getDefault().getLanguage();
-                String[] languageList = mContext.getResources()
-                        .getStringArray(
-                                com.android.internal.R.array.config_cameraSoundForcedLanguage);
-                if (Arrays.asList(languageList).contains(language)) {
-                    Slog.i(TAG, "force camera sound in case of no SIM");
-                    return true;
-                }
-            }
-        }
         return false;
     }
 
