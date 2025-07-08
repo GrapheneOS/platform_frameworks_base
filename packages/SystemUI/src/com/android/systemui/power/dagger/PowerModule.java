@@ -16,7 +16,18 @@
 
 package com.android.systemui.power.dagger;
 
+import android.content.Context;
+import android.ext.power.BatteryChargeLimit;
+import android.os.Handler;
+
+import com.android.internal.logging.UiEventLogger;
 import com.android.systemui.CoreStartable;
+import com.android.systemui.animation.DialogTransitionAnimator;
+import com.android.systemui.broadcast.BroadcastDispatcher;
+import com.android.systemui.broadcast.BroadcastSender;
+import com.android.systemui.dagger.SysUISingleton;
+import com.android.systemui.dagger.qualifiers.Main;
+import com.android.systemui.plugins.ActivityStarter;
 import com.android.systemui.power.EnhancedEstimates;
 import com.android.systemui.power.EnhancedEstimatesImpl;
 import com.android.systemui.power.PowerNotificationWarnings;
@@ -24,10 +35,17 @@ import com.android.systemui.power.PowerUI;
 import com.android.systemui.power.data.repository.PowerRepositoryModule;
 import com.android.systemui.power.domain.interactor.ControlScreenOffInteractor;
 import com.android.systemui.power.domain.interactor.PowerInteractor;
+import com.android.systemui.settings.UserTracker;
+import com.android.systemui.statusbar.phone.SystemUIDialog;
+import com.android.systemui.statusbar.policy.BatteryController;
 import com.android.systemui.statusbar.policy.ConfigurationController;
 
+import com.google.android.systemui.power.PowerNotificationWarningsGoogleImpl;
+
 import dagger.Binds;
+import dagger.Lazy;
 import dagger.Module;
+import dagger.Provides;
 import dagger.multibindings.ClassKey;
 import dagger.multibindings.IntoMap;
 import dagger.multibindings.IntoSet;
@@ -67,4 +85,48 @@ public interface PowerModule {
     /** */
     @Binds
     PowerUI.WarningsUI provideWarningsUi(PowerNotificationWarnings controllerImpl);
+
+    @Provides
+    @SysUISingleton
+    static PowerNotificationWarnings providePowerNotificationWarnings(
+            Context context,
+            ActivityStarter activityStarter,
+            BroadcastSender broadcastSender,
+            Lazy<BatteryController> batteryControllerLazy,
+            DialogTransitionAnimator dialogTransitionAnimator,
+            UiEventLogger uiEventLogger,
+            UserTracker userTracker,
+            SystemUIDialog.Factory systemUIDialogFactory,
+            BroadcastDispatcher broadcastDispatcher,
+            @Main Handler mainHandler) {
+        PowerNotificationWarnings pNW;
+        // maybe can refactor this check into more generic class instead of "BatteryChargeLimit",
+        // but doesn't matter
+        if (BatteryChargeLimit.isGoogleDevice()) {
+            pNW = new PowerNotificationWarningsGoogleImpl(
+                    context,
+                    activityStarter,
+                    broadcastSender,
+                    batteryControllerLazy,
+                    dialogTransitionAnimator,
+                    uiEventLogger,
+                    userTracker,
+                    systemUIDialogFactory,
+                    broadcastDispatcher,
+                    mainHandler
+            );
+        } else {
+            pNW = new PowerNotificationWarnings(
+                    context,
+                    activityStarter,
+                    broadcastSender,
+                    batteryControllerLazy,
+                    dialogTransitionAnimator,
+                    uiEventLogger,
+                    userTracker,
+                    systemUIDialogFactory
+            );
+        }
+        return pNW;
+    }
 }
