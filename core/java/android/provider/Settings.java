@@ -14489,6 +14489,11 @@ public final class Settings {
                 KnownSystemPackage.SETUP_WIZARD})
         public static final String NETWORK_LOCATION = "network_location";
 
+        @Hide
+        @Protected(restrictReads = false, readWrite = {KnownSystemPackage.SETTINGS,
+                KnownSystemPackage.SETUP_WIZARD})
+        public static final String GEOCODER = "geocoder";
+
         // ExtSettings END
 
         // NOTE: If you add new settings here, be sure to add them to
