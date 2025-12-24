@@ -14387,6 +14387,7 @@ package android.os {
   }
 
   public class Process {
+    method public static boolean isMemoryTaggingSupported();
     method @FlaggedApi("android.os.expose_set_process_thread_group") public static void setProcessThreadGroup(int, int);
     field @FlaggedApi("android.os.expose_set_process_thread_group") public static final int THREAD_GROUP_BACKGROUND = 0; // 0x0
     field @FlaggedApi("android.os.expose_set_process_thread_group") public static final int THREAD_GROUP_DEFAULT = -1; // 0xffffffff
