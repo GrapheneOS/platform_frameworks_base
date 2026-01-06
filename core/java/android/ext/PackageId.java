@@ -54,4 +54,6 @@ public interface PackageId {
 
     @Hide String BUGLE_NAME = "com.google.android.apps.messaging";
     @Hide int BUGLE = 14;
+
+    @Hide String SYSTEM_KEYBOARD = "com.android.inputmethod.latin";
 }
