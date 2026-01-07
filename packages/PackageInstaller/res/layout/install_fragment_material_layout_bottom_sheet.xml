@@ -199,6 +199,16 @@
 
             </LinearLayout>
 
+            <CheckBox
+                android:id="@+id/install_allow_INTERNET_permission"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textAppearance="?attr/textAppearanceInstallerCustomMessage"
+                android:text="@string/allow_network_permission_checkbox"
+                android:checked="true"
+                android:visibility="gone" />
+
             <FrameLayout
                 android:id="@+id/progress_bar_container"
                 android:layout_width="match_parent"

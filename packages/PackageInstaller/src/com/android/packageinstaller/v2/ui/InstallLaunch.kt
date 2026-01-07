@@ -360,7 +360,7 @@ class InstallLaunch : FragmentActivity(), InstallActionListener {
     }
 
     @RequiresApi(Build.VERSION_CODES_FULL.BAKLAVA_1)
-    override fun onPositiveResponse(reasonCode: Int) {
+    override fun onPositiveResponse(reasonCode: Int, specialPermissionStates: List<SpecialPermissionState>) {
         if (localLogv) {
             Log.d(LOG_TAG, "Positive button clicked. ReasonCode: $reasonCode")
         }
@@ -368,7 +368,7 @@ class InstallLaunch : FragmentActivity(), InstallActionListener {
             InstallUserActionRequired.USER_ACTION_REASON_ANONYMOUS_SOURCE ->
                 installViewModel!!.forcedSkipSourceCheck()
             InstallUserActionRequired.USER_ACTION_REASON_INSTALL_CONFIRMATION ->
-                installViewModel!!.initiateInstall()
+                installViewModel!!.initiateInstall(specialPermissionStates)
             InstallUserActionRequired.USER_ACTION_REASON_VERIFICATION_CONFIRMATION ->
                 installViewModel!!.onPositiveVerificationUserResponse()
         }
