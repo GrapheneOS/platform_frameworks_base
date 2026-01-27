@@ -10698,6 +10698,16 @@ public class AppOpsManager {
         }
     }
 
+    @Hide
+    @SystemApi
+    public void checkHistoricalRegistryConfig(@NonNull String[] extraPermissions) {
+        try {
+            mService.checkHistoricalRegistryConfig(extraPermissions);
+        } catch (RemoteException e) {
+            e.rethrowFromSystemServer();
+        }
+    }
+
     /**
      * @deprecated Use {@link PackageManager#getPackageUid} instead
      */
