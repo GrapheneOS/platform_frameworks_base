@@ -158,7 +158,15 @@ constructor(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     if (!shouldDateWeatherBeBelowLargeClock) {
-                        LockscreenElement(Smartspace.DWA.LargeClock.Above)
+                        LockscreenElement(
+                            Smartspace.DWA.LargeClock.Above,
+                            // Aligns the date with the content of the smartspace cards below it,
+                            // like the date that's below the small clock.
+                            Modifier.padding(
+                                horizontal =
+                                    dimensionResource(R.dimen.smartspace_padding_horizontal)
+                            ),
+                        )
                     }
 
                     if (keyguardSmartspaceViewModel.isSmartspaceEnabled) {

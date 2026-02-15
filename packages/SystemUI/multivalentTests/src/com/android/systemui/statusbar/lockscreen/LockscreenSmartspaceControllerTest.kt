@@ -70,6 +70,7 @@ import com.android.systemui.util.mockito.argThat
 import com.android.systemui.util.mockito.capture
 import com.android.systemui.util.settings.SecureSettings
 import com.android.systemui.util.time.FakeSystemClock
+import com.google.common.truth.Truth.assertThat
 import java.util.Optional
 import java.util.concurrent.Executor
 import org.junit.Assert.assertNotNull
@@ -1039,6 +1040,179 @@ class LockscreenSmartspaceControllerTest : SysuiTestCase() {
         settingsObserver.onChange(true, fakeMediaControlsSettingUri)
 
         verify(smartspaceView).setMediaTarget(target)
+    }
+
+    @Test
+    fun mediaTargetChanges_hasMediaTargetIsUpdated() {
+        connectSession()
+        val mediaComponent = ComponentName("testpackage", "media")
+        val target =
+            SmartspaceTarget.Builder("deviceMedia", mediaComponent, userHandlePrimary)
+                .setFeatureType(41) // MEDIA_CURRENT_PLAYING
+                .build()
+
+        controller.setMediaTarget(target)
+        assertThat(controller.hasMediaTarget.value).isTrue()
+
+        // Media controls setting changes to disabled
+        setShowMediaControls(userHandlePrimary, false)
+        settingsObserver.onChange(true, fakeMediaControlsSettingUri)
+        assertThat(controller.hasMediaTarget.value).isFalse()
+
+        // Media controls setting changes back to enabled
+        setShowMediaControls(userHandlePrimary, true)
+        settingsObserver.onChange(true, fakeMediaControlsSettingUri)
+        assertThat(controller.hasMediaTarget.value).isTrue()
+
+        controller.setMediaTarget(null)
+        assertThat(controller.hasMediaTarget.value).isFalse()
+    }
+
+    @Test
+    fun mediaTargetChanges_ViewDetached_viewGetsLatestTargetWhenAttached() {
+        connectSession()
+        controller.stateChangeListener.onViewDetachedFromWindow(smartspaceView as View)
+
+        // The targets are equal, since SmartspaceAction equality only compares the IDs.
+        val mediaComponent = ComponentName("testpackage", "media")
+        val firstTarget =
+            SmartspaceTarget.Builder("deviceMedia", mediaComponent, userHandlePrimary)
+                .setFeatureType(41) // MEDIA_CURRENT_PLAYING
+                .setHeaderAction(SmartspaceAction.Builder("deviceMediaTitle", "FIRST").build())
+                .build()
+        val secondTarget =
+            SmartspaceTarget.Builder("deviceMedia", mediaComponent, userHandlePrimary)
+                .setFeatureType(41) // MEDIA_CURRENT_PLAYING
+                .setHeaderAction(SmartspaceAction.Builder("deviceMediaTitle", "SECOND").build())
+                .build()
+        controller.setMediaTarget(firstTarget)
+        controller.setMediaTarget(secondTarget)
+
+        controller.stateChangeListener.onViewAttachedToWindow(smartspaceView as View)
+
+        val targetCaptor = ArgumentCaptor.forClass(SmartspaceTarget::class.java)
+        verify(smartspaceView).setMediaTarget(capture(targetCaptor))
+        assertThat(targetCaptor.value).isSameInstanceAs(secondTarget)
+    }
+
+    @Test
+    fun testConnectWithoutSmartspaceService_updatesViews() {
+        // GIVEN views that are connected without a smartspace service
+        connectWithoutSmartspaceService()
+
+        // THEN no session is created
+        verify(smartspaceManager, never()).createSmartspaceSession(any())
+
+        // WHEN the doze amount changes
+        statusBarStateListener.onDozeAmountChanged(0.1f, 0.7f)
+
+        // THEN the views are updated
+        verify(dateSmartspaceView).setDozeAmount(0.7f)
+        verify(smartspaceView).setDozeAmount(0.7f)
+
+        // WHEN the theme changes
+        configChangeListener.onThemeChanged()
+
+        // THEN the text color of the views is updated
+        verify(dateSmartspaceView).setPrimaryTextColor(anyInt())
+        verify(smartspaceView).setPrimaryTextColor(anyInt())
+
+        // WHEN keyguard bypass is enabled
+        `when`(keyguardBypassController.bypassEnabled).thenReturn(true)
+        bypassStateChangeListener.onBypassStateChanged(true)
+
+        // THEN the view is updated
+        verify(smartspaceView).setKeyguardBypassEnabled(true)
+    }
+
+    @Test
+    fun testMediaSettingChange_withoutSmartspaceService_updatesMediaTarget() {
+        // GIVEN views that are connected without a smartspace service while media controls are
+        // disabled on the lockscreen
+        setShowMediaControls(userHandlePrimary, false)
+        connectWithoutSmartspaceService()
+        val target =
+            SmartspaceTarget.Builder(
+                    "deviceMedia",
+                    ComponentName("testpackage", "media"),
+                    userHandlePrimary,
+                )
+                .setFeatureType(SmartspaceTarget.FEATURE_MEDIA)
+                .build()
+
+        // WHEN a media target is set
+        controller.setMediaTarget(target)
+
+        // THEN it isn't shown
+        verify(smartspaceView).setMediaTarget(null)
+        verify(smartspaceView, never()).setMediaTarget(target)
+
+        // WHEN media controls are enabled on the lockscreen
+        setShowMediaControls(userHandlePrimary, true)
+        settingsObserver.onChange(true, fakeMediaControlsSettingUri)
+
+        // THEN the media target is shown
+        verify(smartspaceView).setMediaTarget(target)
+    }
+
+    @Test
+    fun testDisconnectWithoutSmartspaceService_unregistersListeners() {
+        // GIVEN views that are connected without a smartspace service
+        connectWithoutSmartspaceService()
+
+        // WHEN the views are detached
+        controller.stateChangeListener.onViewDetachedFromWindow(dateSmartspaceView as View)
+        controller.stateChangeListener.onViewDetachedFromWindow(smartspaceView as View)
+
+        // THEN the listeners are unregistered
+        verify(userTracker).removeCallback(userListener)
+        verify(secureSettings).unregisterContentObserverAsync(settingsObserver)
+        verify(sysuiColorExtractor).removeOnColorsChangedListener(onColorsChangedListener)
+        verify(configurationController).removeCallback(configChangeListener)
+        verify(statusBarStateController).removeCallback(statusBarStateListener)
+        verify(keyguardBypassController)
+            .unregisterOnBypassStateChangedListener(bypassStateChangeListener)
+    }
+
+    private fun connectWithoutSmartspaceService() {
+        `when`(userContextPrimary.getSystemService(SmartspaceManager::class.java)).thenReturn(null)
+
+        val dateView = controller.buildAndConnectDateView(context, false)
+        dateSmartspaceView = dateView as SmartspaceView
+        controller.stateChangeListener.onViewAttachedToWindow(dateView)
+
+        val view = controller.buildAndConnectView(context)
+        smartspaceView = view as SmartspaceView
+        controller.stateChangeListener.onViewAttachedToWindow(view)
+
+        verify(userTracker).addCallback(capture(userTrackerCaptor), any())
+        userListener = userTrackerCaptor.value
+
+        verify(secureSettings)
+            .registerContentObserverForUserAsync(
+                eq(fakeMediaControlsSettingUri),
+                eq(true),
+                capture(settingsObserverCaptor),
+                eq(UserHandle.USER_ALL),
+            )
+        settingsObserver = settingsObserverCaptor.value
+
+        verify(sysuiColorExtractor)
+            .addOnColorsChangedListener(onColorsChangedListenerCaptor.capture())
+        onColorsChangedListener = onColorsChangedListenerCaptor.value
+
+        verify(configurationController).addCallback(configChangeListenerCaptor.capture())
+        configChangeListener = configChangeListenerCaptor.value
+
+        verify(statusBarStateController).addCallback(statusBarStateListenerCaptor.capture())
+        statusBarStateListener = statusBarStateListenerCaptor.value
+
+        verify(keyguardBypassController)
+            .registerOnBypassStateChangedListener(capture(bypassStateChangedListenerCaptor))
+        bypassStateChangeListener = bypassStateChangedListenerCaptor.value
+
+        clearInvocations(dateSmartspaceView)
+        clearInvocations(smartspaceView)
     }
 
     private fun connectSession() {
