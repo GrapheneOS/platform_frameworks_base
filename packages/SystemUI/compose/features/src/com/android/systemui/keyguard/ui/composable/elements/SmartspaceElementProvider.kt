@@ -238,7 +238,9 @@ constructor(
             }
 
             val isDozing by keyguardSmartspaceViewModel.isDozing.collectAsStateWithLifecycle()
-            val hasMediaTarget = smartspaceController.mediaTarget != null && isDozing
+            val isMediaTargetSet by
+                smartspaceController.hasMediaTarget.collectAsStateWithLifecycle()
+            val hasMediaTarget = isMediaTargetSet && isDozing
 
             AnimatedVisibility(
                 visible = hasTargets || hasMediaTarget,

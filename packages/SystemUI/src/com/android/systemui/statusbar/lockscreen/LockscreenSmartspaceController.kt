@@ -86,6 +86,9 @@ import java.util.Optional
 import java.util.concurrent.Executor
 import javax.inject.Inject
 import javax.inject.Named
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** Controller for managing the smartspace view on the lockscreen */
 @SysUISingleton
@@ -125,6 +128,9 @@ constructor(
 
     private var userSmartspaceManager: SmartspaceManager? = null
     private var session: SmartspaceSession? = null
+    // Whether the views are kept up to date. This doesn't depend on there being a session, since
+    // the plugins can show content that doesn't come from a smartspace service.
+    private var isConnected = false
     private val datePlugin: BcSmartspaceDataPlugin? = optionalDatePlugin.orElse(null)
     private val weatherPlugin: BcSmartspaceDataPlugin? = optionalWeatherPlugin.orElse(null)
     private val plugin: BcSmartspaceDataPlugin? = optionalPlugin.orElse(null)
@@ -148,6 +154,12 @@ constructor(
     private var storedMediaTarget: SmartspaceTarget? = null
     var mediaTarget: SmartspaceTarget? = null
         private set
+
+    // SmartspaceTarget equality ignores most of the content, so a flow of the media target itself
+    // could keep an outdated one.
+    private val _hasMediaTarget = MutableStateFlow(false)
+    /** Whether the smartspace views show a media target. */
+    val hasMediaTarget: StateFlow<Boolean> = _hasMediaTarget.asStateFlow()
 
     private val refreshInvoker: () -> Unit = { session?.requestSmartspaceUpdate() }
 
@@ -277,7 +289,7 @@ constructor(
         object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 execution.assertIsMainThread()
-                if (session == null) {
+                if (!isConnected) {
                     return
                 }
                 reloadSmartspace()
@@ -492,9 +504,8 @@ constructor(
             userSmartspaceManager =
                 userTracker.userContext.getSystemService(SmartspaceManager::class.java)
         }
-        if (userSmartspaceManager == null) return
         if (datePlugin == null && weatherPlugin == null && plugin == null) return
-        if (session != null || (smartspaceViews.isEmpty() && dataListeners.isEmpty())) {
+        if (isConnected || (smartspaceViews.isEmpty() && dataListeners.isEmpty())) {
             return
         }
 
@@ -521,6 +532,7 @@ constructor(
         )
         newSession?.addOnTargetsAvailableListener(uiExecutor, sessionListener)
         this.session = newSession
+        isConnected = true
 
         deviceProvisionedController.removeCallback(deviceProvisionedListener)
         userTracker.addCallback(userTrackerCallback, uiExecutor)
@@ -574,6 +586,7 @@ constructor(
     private fun updateMediaTarget() {
         val filteredTarget = if (showMediaControls) storedMediaTarget else null
         mediaTarget = filteredTarget
+        _hasMediaTarget.value = filteredTarget != null
         smartspaceViews.forEach { it.setMediaTarget(filteredTarget) }
     }
 
@@ -584,7 +597,7 @@ constructor(
 
         execution.assertIsMainThread()
 
-        if (session == null) {
+        if (!isConnected) {
             return
         }
 
@@ -599,6 +612,7 @@ constructor(
         statusBarStateController.removeCallback(statusBarStateListener)
         bypassController.unregisterOnBypassStateChangedListener(bypassStateChangedListener)
         session = null
+        isConnected = false
 
         datePlugin?.setEventDispatcher(null)
 

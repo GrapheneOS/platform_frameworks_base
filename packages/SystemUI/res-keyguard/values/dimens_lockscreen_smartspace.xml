@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The subtitle of the lockscreen smartspace media, like in SystemUIGoogle. -->
+    <dimen name="lockscreen_smartspace_subtitle_margin_top">9dp</dimen>
+    <dimen name="lockscreen_smartspace_subtitle_icon_size">20dp</dimen>
+    <dimen name="lockscreen_smartspace_subtitle_icon_padding">4dp</dimen>
+</resources>
