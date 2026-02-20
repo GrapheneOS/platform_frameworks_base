@@ -589,6 +589,7 @@ class PreCaptureViewModelTest : SysuiTestCase() {
                         any(),
                         eq(regionBox),
                         eq(EXCLUSION_FLAGS),
+                        eq(true),
                     )
                 )
                 .thenReturn(mockBitmap)
@@ -628,6 +629,7 @@ class PreCaptureViewModelTest : SysuiTestCase() {
                         any(),
                         eq(regionBox),
                         eq(EXCLUSION_FLAGS),
+                        eq(true),
                     )
                 )
                 .thenReturn(mockBitmap)

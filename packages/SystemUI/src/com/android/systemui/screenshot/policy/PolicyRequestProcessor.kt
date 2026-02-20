@@ -204,7 +204,11 @@ class PolicyRequestProcessor(
                 0
             }
         return withContext(background) {
-            capture.captureDisplay(displayId, exclusionMask = exclusionMask)
+            capture.captureDisplay(
+                displayId,
+                exclusionMask = exclusionMask,
+                allowSecureLayers = true,
+            )
         }
     }
 }

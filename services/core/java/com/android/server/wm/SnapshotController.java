@@ -30,12 +30,14 @@ import static com.android.server.wm.RootWindowContainer.MATCH_ATTACHED_TASK_OR_R
 
 import android.app.admin.dataleakprevention.DataLeakPreventionVerdict;
 import android.app.admin.dataleakprevention.DataLeakPreventionVerdictBlock;
+import android.ext.KnownSystemPackages;
 import android.hardware.HardwareBuffer;
 import android.os.Binder;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
 import android.os.Trace;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.ArrayMap;
 import android.util.Slog;
 import android.view.WindowManager;
@@ -473,7 +475,10 @@ class SnapshotController {
                             Trace.traceEnd(TRACE_TAG_WINDOW_MANAGER);
                         }
                     } else {
-                        freshSnapshot = mTaskSnapshotController.snapshot(task, includeDecors);
+                        final boolean captureSecureLayers =
+                                shouldCaptureSecureTaskSnapshot(callingUid);
+                        freshSnapshot = mTaskSnapshotController.snapshot(
+                                task, includeDecors, captureSecureLayers);
                     }
                 }
                 // Don't call supplier.get while holding the lock.
@@ -496,6 +501,24 @@ class SnapshotController {
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
+        }
+
+        private boolean shouldCaptureSecureTaskSnapshot(int callingUid) {
+            // Only allow SystemUI's uncached task screenshots (e.g. Work Profile / Private Space
+            // isolated task screenshots) to capture FLAG_SECURE layers when the toggle is enabled.
+            if (mService.mPmInternal == null) {
+                return false;
+            }
+            if (!mService.mPmInternal.isSameApp(
+                    KnownSystemPackages.get(mService.mContext).systemUi,
+                    callingUid,
+                    UserHandle.getUserId(callingUid))) {
+                return false;
+            }
+            return Settings.Global.getInt(
+                    mService.mContext.getContentResolver(),
+                    Settings.Global.FORCE_SCREENSHOT_SECURE_WINDOWS,
+                    0) != 0;
         }
 
         /** Sets the task snapshot listener that gets callbacks when a task changes. */

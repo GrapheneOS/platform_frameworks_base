@@ -14519,6 +14519,19 @@ public final class Settings {
         @Protected(readWrite = KnownSystemPackage.SETTINGS)
         public static final String ALLOW_CLIPBOARD_READ_BY_DEFAULT = "allow_clipboard_read";
 
+        /**
+         * Whether user-initiated screenshots should capture secure windows.
+         *
+         * <p>When this setting is set to a non-zero value, user-initiated screenshots capture
+         * content in windows with {@link android.view.WindowManager.LayoutParams#FLAG_SECURE}.
+         * Every other FLAG_SECURE behaviour, such as recents thumbnails, accessibility
+         * screenshots, and casting, is left unchanged.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String FORCE_SCREENSHOT_SECURE_WINDOWS =
+                "force_screenshot_secure_windows";
+
         // ExtSettings END
 
         // NOTE: If you add new settings here, be sure to add them to
