@@ -1049,7 +1049,7 @@ class PermissionPolicy : Policy() {
         }
     }
 
-    private fun MutateStateScope.evaluateAllPermissionStatesForPackageAndUser(
+    fun MutateStateScope.evaluateAllPermissionStatesForPackageAndUser(
         packageState: PackageState,
         userId: Int,
         installedPackageState: PackageState?,
