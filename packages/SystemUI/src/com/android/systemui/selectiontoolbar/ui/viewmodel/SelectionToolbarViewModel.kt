@@ -16,6 +16,7 @@
 
 package com.android.systemui.selectiontoolbar.ui.viewmodel
 
+import android.os.IBinder
 import android.view.selectiontoolbar.ShowInfo
 import android.view.selectiontoolbar.ToolbarMenuItem
 import com.android.systemui.selectiontoolbar.domain.interactor.SelectionToolbarInteractor
@@ -41,7 +42,7 @@ constructor(private val interactor: SelectionToolbarInteractor, @Assisted privat
 
     val showInfo: Flow<ShowInfo?> = interactor.getToolbarState(uid).map { it?.toShowInfo() }
 
-    fun onPasteAction(uid: Int) {
+    fun onPasteAction(uid: Int, hostInputToken: IBinder) {
         // Forward input to interactor if needed
     }
 

@@ -26,6 +26,7 @@ import android.annotation.SystemService;
 import android.annotation.TestApi;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.ServiceManager.ServiceNotFoundException;
@@ -395,6 +396,16 @@ public class ClipboardManager extends android.text.ClipboardManager {
     public void notifyUserAuthorizedClipAccess(int uid) {
         try {
             mService.notifyUserAuthorizedClipAccess(uid);
+        } catch (RemoteException e) {
+            e.rethrowFromSystemServer();
+        }
+    }
+
+    @Hide
+    @RequiresPermission(Manifest.permission.MANAGE_CLIPBOARD_ACCESS_NOTIFICATION)
+    public void createPasteGrantForDisplay(int uid, IBinder focusedToken) {
+        try {
+            mService.createPasteGrantForDisplay(uid, focusedToken);
         } catch (RemoteException e) {
             e.rethrowFromSystemServer();
         }

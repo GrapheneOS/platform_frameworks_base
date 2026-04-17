@@ -197,6 +197,9 @@ public interface AccessibilitySystemSupport {
             ScreenCaptureInternal.LayerCaptureArgs captureArgs,
             ScreenCaptureInternal.ScreenCaptureListener captureListener);
 
+    void onPasteAction(AbstractAccessibilityServiceConnection connection, int callingUid,
+            int userId, int windowId);
+
     /**
      * Gets the user assigned to the given display.
      */

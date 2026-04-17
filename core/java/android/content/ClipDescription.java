@@ -435,7 +435,8 @@ public class ClipDescription implements Parcelable {
      * should be called when this description is associated with clip data or when the first item
      * is added to the associated clip data.
      */
-    void setIsStyledText(boolean isStyledText) {
+    @Hide
+    public void setIsStyledText(boolean isStyledText) {
         mIsStyledText = isStyledText;
     }
 

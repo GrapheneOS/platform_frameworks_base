@@ -18,6 +18,7 @@ package com.android.systemui.selectiontoolbar.ui.session
 
 import android.content.Context
 import android.os.Handler
+import android.os.IBinder
 import android.os.LocaleList
 import android.service.selectiontoolbar.SelectionToolbarRenderCallback
 import android.view.selectiontoolbar.ShowInfo
@@ -44,7 +45,7 @@ class SelectionToolbarSession(
     val hostUid: Int,
     showInfo: ShowInfo,
     callbackWrapper: SelectionToolbarRenderCallback,
-    onPasteAction: (uid: Int) -> Unit,
+    onPasteAction: (uid: Int, focusedToken: IBinder) -> Unit,
     private val interactor: SelectionToolbarInteractor,
     viewModelFactory: SelectionToolbarViewModel.Factory,
     private val selectionToolbarActionInflater: SelectionToolbarActionInflater,
@@ -71,9 +72,9 @@ class SelectionToolbarSession(
                     context,
                     showInfo,
                     callbackWrapper,
-                    { uid ->
-                        viewModel.onPasteAction(uid)
-                        onPasteAction.invoke(uid)
+                    { uid, hostInputToken ->
+                        viewModel.onPasteAction(uid, hostInputToken)
+                        onPasteAction.invoke(uid, hostInputToken)
                     },
                     selectionToolbarActionInflater,
                 )
@@ -83,9 +84,9 @@ class SelectionToolbarSession(
                     context,
                     showInfo,
                     callbackWrapper,
-                    { uid ->
-                        viewModel.onPasteAction(uid)
-                        onPasteAction.invoke(uid)
+                    { uid, hostInputToken ->
+                        viewModel.onPasteAction(uid, hostInputToken)
+                        onPasteAction.invoke(uid, hostInputToken)
                     },
                 )
             }

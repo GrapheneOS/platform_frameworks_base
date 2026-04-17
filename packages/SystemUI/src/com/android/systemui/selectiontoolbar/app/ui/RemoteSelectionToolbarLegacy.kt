@@ -236,17 +236,7 @@ class RemoteSelectionToolbarLegacy(
     /* Menu items and click listeners */
     private val menuItemButtonOnClickListener =
         View.OnClickListener { v: View ->
-            // Post the callback to fg thread because the onPasteAction() callback
-            // needs to be synchronous but it shouldn't block the main thread.
-            handler.post {
-                val tag = v.tag
-                if (tag is ToolbarMenuItem) {
-                    if (tag.itemId == R.id.paste || tag.itemId == R.id.pasteAsPlainText) {
-                        onPasteActionCallback.onPasteAction(hostUid)
-                    }
-                    callback.onMenuItemClicked(tag.itemIndex)
-                }
-            }
+            error("unexpected usage of RemoteSelectionToolbarLegacy")
         }
 
     private val viewPortOnScreen = Rect() // portion of screen we can draw in.

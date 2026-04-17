@@ -34,6 +34,7 @@ import static android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBIL
 import static android.view.accessibility.AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS;
 import static android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK;
 import static android.view.accessibility.AccessibilityNodeInfo.ACTION_LONG_CLICK;
+import static android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE;
 
 import static com.android.server.pm.UserManagerService.enforceCurrentUserIfVisibleBackgroundEnabled;
 
@@ -2318,6 +2319,7 @@ abstract class AbstractAccessibilityServiceConnection extends IAccessibilityServ
                         .getPictureInPictureActionReplacingConnection(userId);
             }
         }
+        final int callingUid = Binder.getCallingUid();
         final int interrogatingPid = Binder.getCallingPid();
         final long identityToken = Binder.clearCallingIdentity();
         try {
@@ -2339,6 +2341,9 @@ abstract class AbstractAccessibilityServiceConnection extends IAccessibilityServ
             }
             if (windowToken != null) {
                 mWindowManagerService.requestWindowFocus(windowToken);
+            }
+            if (action == ACTION_PASTE) {
+                mSystemSupport.onPasteAction(this, callingUid, userId, resolvedWindowId);
             }
             if (intConnTracingEnabled()) {
                 logTraceIntConn("performAccessibilityAction",

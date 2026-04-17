@@ -253,8 +253,10 @@ public abstract class SelectionToolbarRenderService2 extends Service {
         return null;
     }
 
-    protected void onPasteAction(int uid) {
-        getSystemService(ClipboardManager.class).notifyUserAuthorizedClipAccess(uid);
+    protected void onPasteAction(int uid, IBinder hostInputToken) {
+        var cm = getSystemService(ClipboardManager.class);
+        cm.notifyUserAuthorizedClipAccess(uid);
+        cm.createPasteGrantForDisplay(uid, hostInputToken);
     }
 
     /**
