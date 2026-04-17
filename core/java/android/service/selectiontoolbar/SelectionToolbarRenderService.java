@@ -57,6 +57,9 @@ public abstract class SelectionToolbarRenderService extends Service {
     private final Executor mThreadExecutor;
 
     public SelectionToolbarRenderService() {
+        if (true) {
+            throw new IllegalStateException("unexpected usage of legacy SelectionToolbarRenderService");
+        }
         mThread.start();
         mThreadExecutor = mThread.getThreadExecutor();
     }
@@ -141,17 +144,8 @@ public abstract class SelectionToolbarRenderService extends Service {
         return null;
     }
 
-    protected void onPasteAction(int uid) {
-        final ISelectionToolbarRenderServiceCallback callback = mServiceCallback;
-        if (callback == null) {
-            Log.e(TAG, "onPasteAction(): no server callback");
-            return;
-        }
-        try {
-            callback.onPasteAction(uid);
-        } catch (RemoteException e) {
-            Log.e(TAG, "Failed to notify onPasteAction", e);
-        }
+    protected void onPasteAction(int uid, @NonNull IBinder hostInputToken) {
+        throw new IllegalStateException("unexpected usage of legacy SelectionToolbarRenderService");
     }
 
     /**
@@ -239,6 +233,6 @@ public abstract class SelectionToolbarRenderService extends Service {
         /**
          * Notify the service to the paste action.
          */
-        void onPasteAction(int uid);
+        void onPasteAction(int uid, IBinder hostInputToken);
     }
 }

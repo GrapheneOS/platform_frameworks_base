@@ -90,7 +90,7 @@ class RemoteSelectionToolbar(
     baseContext: Context,
     showInfo: ShowInfo,
     private val callback: SelectionToolbarRenderCallback,
-    onPasteActionCallback: OnPasteActionCallback,
+    private val onPasteActionCallback: OnPasteActionCallback,
     private val selectionToolbarActionInflater: SelectionToolbarActionInflater,
 ) : SelectionToolbar {
     private val context = wrapContext(baseContext, showInfo)
@@ -296,7 +296,7 @@ class RemoteSelectionToolbar(
                     return@post
                 }
                 if (tag.itemId == R.id.paste || tag.itemId == R.id.pasteAsPlainText) {
-                    onPasteActionCallback.onPasteAction(hostUid)
+                    onPasteActionCallback.onPasteAction(hostUid, hostInputToken.token)
                 }
                 callback.onMenuItemClicked(tag.itemIndex)
             }
@@ -1417,6 +1417,10 @@ class RemoteSelectionToolbar(
         overflowPanel.adapter = adapter
         overflowPanel.setOnItemClickListener { _, _, position: Int, _ ->
             val menuItem = overflowPanel.adapter.getItem(position) as ToolbarMenuItem
+            val itemId = menuItem.itemId
+            if (itemId == R.id.paste || itemId == R.id.pasteAsPlainText) {
+                onPasteActionCallback.onPasteAction(hostUid, hostInputToken.token)
+            }
             callback.onMenuItemClicked(menuItem.itemIndex)
         }
         return overflowPanel

@@ -21,6 +21,7 @@ import android.content.ClipDescription;
 import android.content.Context;
 import android.content.IClipboard;
 import android.content.IOnPrimaryClipChangedListener;
+import android.os.IBinder;
 import android.os.PermissionEnforcer;
 import android.os.RemoteCallbackList;
 import android.os.RemoteException;
@@ -167,6 +168,13 @@ public class FakeClipboardService extends IClipboard.Stub {
     @android.annotation.EnforcePermission(android.Manifest.permission.MANAGE_CLIPBOARD_ACCESS_NOTIFICATION)
     public void notifyUserAuthorizedClipAccess(int uid) {
         notifyUserAuthorizedClipAccess_enforcePermission();
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    @android.annotation.EnforcePermission(android.Manifest.permission.MANAGE_CLIPBOARD_ACCESS_NOTIFICATION)
+    public void createPasteGrantForDisplay(int uid, IBinder focusedToken) {
+        createPasteGrantForDisplay_enforcePermission();
         throw new UnsupportedOperationException();
     }
 }

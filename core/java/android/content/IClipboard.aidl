@@ -57,4 +57,7 @@ interface IClipboard {
 
     @EnforcePermission("MANAGE_CLIPBOARD_ACCESS_NOTIFICATION")
     void notifyUserAuthorizedClipAccess(int uid);
+
+    @EnforcePermission("MANAGE_CLIPBOARD_ACCESS_NOTIFICATION")
+    void createPasteGrantForDisplay(int uid, IBinder focusedToken);
 }
