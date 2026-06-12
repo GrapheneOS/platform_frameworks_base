@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.grapheneos.goscompat.securespawn">
+
+    <application
+        android:debuggable="false"
+        android:label="GOS Secure Spawn Checks"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight"
+        android:zygotePreloadNativeLib="libgoscompat_native_signal_probe.so">
+        <uses-library android:name="android.test.runner" />
+
+        <activity
+            android:name=".SecureSpawnActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".WebViewRendererActivity"
+            android:exported="false" />
+
+        <service
+            android:name=".ManagedAppZygoteProbeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":managed_app_zygote_probe"
+            android:useAppZygote="true" />
+
+        <service
+            android:name=".ManagedIsolatedProbeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":managed_isolated_probe" />
+
+        <service
+            android:name=".NativeSignalProbeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:nativeService="true"
+            android:process=":native_signal_probe">
+            <property
+                android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                android:value="libgoscompat_native_signal_probe.so" />
+        </service>
+
+        <service
+            android:name=".NativeAppZygoteSignalProbeService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:nativeService="true"
+            android:process=":native_app_zygote_signal_probe"
+            android:useAppZygote="true">
+            <property
+                android:name="android.app.PROPERTY_NATIVE_SERVICE_LIBRARY_NAME"
+                android:value="libgoscompat_native_signal_probe.so" />
+        </service>
+    </application>
+
+    <instrumentation
+        android:name="androidx.test.runner.AndroidJUnitRunner"
+        android:targetPackage="app.grapheneos.goscompat.securespawn" />
+</manifest>
