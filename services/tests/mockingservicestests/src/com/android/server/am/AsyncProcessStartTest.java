@@ -479,7 +479,7 @@ public class AsyncProcessStartTest {
         r.setPid(0); // must be 0 for process start
 
         // Set hosting record to use App Zygote
-        r.setHostingRecord(HostingRecord.byAppZygote(
+        r.setHostingRecord(HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(PACKAGE, SERVICE_NAME),
                 PACKAGE, zygoteUid, SERVICE_NAME, false, 0, null));
@@ -491,7 +491,7 @@ public class AsyncProcessStartTest {
         doAnswer(invocation -> {
             r.mSkipProcessGroupCreation = true;
             return startResult;
-        }).when(mockAppZygote).startProcess(any(), any(), anyInt(),
+        }).when(mockAppZygote).startProcess(any(), any(), any(), anyInt(),
                 any(), anyInt(), anyInt(), anyInt(), any(), any(), any(), any(), any(),
                 anyBoolean(), any(), any(), anyBoolean(), any(), any(), anyLong(), any());
 

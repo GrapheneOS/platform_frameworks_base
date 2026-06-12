@@ -33,6 +33,7 @@ import android.util.Slog;
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.os.Zygote;
 import com.android.internal.os.ZygoteConfig;
+import com.android.internal.os.ZygoteExtraArgs;
 
 import java.io.BufferedWriter;
 import java.io.DataInputStream;
@@ -302,7 +303,8 @@ public class ZygoteProcess implements IZygoteProcess {
      * of <var>processClass</var> called there.</p>
      */
     @Override
-    public final Process.ProcessStartResult start(@NonNull final String processClass,
+    public final Process.ProcessStartResult start(@NonNull final ZygoteExtraArgs zygoteExtArgs,
+                                                  @NonNull final String processClass,
                                                   final String niceName,
                                                   int uid, int cgroupUid, int gid,
                                                   @Nullable int[] gids,
@@ -334,7 +336,7 @@ public class ZygoteProcess implements IZygoteProcess {
         }
 
         try {
-            return startViaZygote(processClass, niceName, uid, cgroupUid, gid, gids,
+            return startViaZygote(zygoteExtArgs, processClass, niceName, uid, cgroupUid, gid, gids,
                     runtimeFlags, mountExternal, targetSdkVersion, seInfo,
                     abi, instructionSet, appDataDir, invokeWith, /*startChildZygote=*/ false,
                     packageName, zygotePolicyFlags, isTopApp, disabledCompatChanges,
@@ -426,6 +428,26 @@ public class ZygoteProcess implements IZygoteProcess {
         }
 
         return attemptZygoteSendArgsAndGetResult(zygoteState, msgStr);
+    }
+
+    public Process.ProcessStartResult execSpawnNativeAppProcess(ZygoteExtraArgs args) {
+        var argList = new ArrayList<String>();
+        args.toZygoteArgList(argList);
+        String msgStr = argList.size() + "\n" + String.join("\n", argList) + '\n';
+
+        try {
+            synchronized (mLock) {
+                ZygoteState zygoteState;
+                try {
+                    zygoteState = attemptConnectionToPrimaryZygote();
+                } catch (IOException e) {
+                    throw new ZygoteStartFailedEx("Error connecting to zygote", e);
+                }
+                return attemptZygoteSendArgsAndGetResult(zygoteState, msgStr);
+            }
+        } catch (ZygoteStartFailedEx e) {
+            throw new RuntimeException("Exec spawning native app process failed", e);
+        }
     }
 
     private Process.ProcessStartResult attemptZygoteSendArgsAndGetResult(
@@ -524,6 +546,7 @@ public class ZygoteProcess implements IZygoteProcess {
      * arguments.
      */
     private static final String[] INVALID_USAP_FLAGS = {
+        ZygoteExtraArgs.ARG_COMPLEX_COMMAND_MARKER, // USAPs are pointless when exec spawning is used
         "--query-abi-list",
         "--get-pid",
         "--preload-default",
@@ -591,7 +614,8 @@ public class ZygoteProcess implements IZygoteProcess {
      * @return An object that describes the result of the attempt to start the process.
      * @throws ZygoteStartFailedEx if process start failed for any reason
      */
-    private Process.ProcessStartResult startViaZygote(@NonNull final String processClass,
+    private Process.ProcessStartResult startViaZygote(@NonNull final ZygoteExtraArgs zygoteExtArgs,
+                                                      @NonNull final String processClass,
                                                       @Nullable final String niceName,
                                                       final int uid, final int cgroupUid,
                                                       final int gid, @Nullable final int[] gids,
@@ -620,6 +644,7 @@ public class ZygoteProcess implements IZygoteProcess {
                                                       @Nullable String[] extraArgs)
                                                       throws ZygoteStartFailedEx {
         ArrayList<String> argsForZygote = new ArrayList<>();
+        zygoteExtArgs.toZygoteArgList(argsForZygote);
 
         // --runtime-args, --setuid=, --setgid=,
         // and --setgroups= must go first
@@ -1290,7 +1315,7 @@ public class ZygoteProcess implements IZygoteProcess {
     }
 
     @Override
-    public ChildZygoteProcess startChildZygote(final String processClass,
+    public ChildZygoteProcess startChildZygote(final ZygoteExtraArgs zygoteExtArgs, final String processClass,
                                                final String niceName,
                                                int uid, int gid, int[] gids,
                                                int runtimeFlags,
@@ -1319,7 +1344,7 @@ public class ZygoteProcess implements IZygoteProcess {
         try {
             // We will bind mount app data dirs so app zygote can't access /data/data, while
             // we don't need to bind mount storage dirs as /storage won't be mounted.
-            result = startViaZygote(processClass, niceName, uid, uid, gid,
+            result = startViaZygote(zygoteExtArgs, processClass, niceName, uid, uid, gid,
                     gids, runtimeFlags, 0 /* mountExternal */, 0 /* targetSdkVersion */, seInfo,
                     abi, instructionSet, null /* appDataDir */, null /* invokeWith */,
                     true /* startChildZygote */, null /* packageName */,

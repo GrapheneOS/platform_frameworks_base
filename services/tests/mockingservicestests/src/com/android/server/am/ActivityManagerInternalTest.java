@@ -456,7 +456,7 @@ public class ActivityManagerInternalTest {
         final long stateChangeTime = SystemClock.uptimeMillis() - 2000;
 
         ProcessRecord app = createProcessRecord(pid, uid, processName);
-        HostingRecord legacyHostingRecord = HostingRecord.byAppZygote(
+        HostingRecord legacyHostingRecord = HostingRecord.byAppZygote_(
                 "service", new ComponentName("pkg", "cls"), "pkg", uid, processName,
                 false /* isNativeService */, uid, "caller"
         );
@@ -510,7 +510,7 @@ public class ActivityManagerInternalTest {
         final long stateChangeTime = SystemClock.uptimeMillis() - 2000;
 
         ProcessRecord app = createProcessRecord(pid, uid, processName);
-        HostingRecord nativeHostingRecord = HostingRecord.byAppZygote(
+        HostingRecord nativeHostingRecord = HostingRecord.byAppZygote_(
                 "service", new ComponentName("pkg", "cls"), "pkg", uid, processName,
                 true /* isNativeService */, uid, "caller"
         );

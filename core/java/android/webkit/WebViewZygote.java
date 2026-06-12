@@ -30,6 +30,7 @@ import android.util.Log;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.os.Zygote;
+import com.android.internal.os.ZygoteExtraArgs;
 
 @Hide
 public class WebViewZygote {
@@ -161,7 +162,7 @@ public class WebViewZygote {
             final String nativeLibraryRelroPath = useNativeWebViewZygote
                     ? WebViewLibraryLoader.getRelroPath() : null;
 
-            sZygote = zygoteProcess.startChildZygote(
+            sZygote = zygoteProcess.startChildZygote(ZygoteExtraArgs.createForWebviewZygote(),
                     "com.android.internal.os.WebViewZygoteInit",
                     zygoteName,
                     Process.WEBVIEW_ZYGOTE_UID,

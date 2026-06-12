@@ -28,6 +28,7 @@ import android.util.Pair;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.os.Zygote;
+import com.android.internal.os.ZygoteExtraArgs;
 
 import dalvik.system.VMRuntime;
 
@@ -85,11 +86,11 @@ public class AppZygote {
      * Returns the zygote process associated with this app zygote.
      * Creates the process if it's not already running.
      */
-    public ChildZygoteProcess getProcess() {
+    public ChildZygoteProcess getProcess(ZygoteExtraArgs zygoteExtArgs) {
         synchronized (mLock) {
             if (mZygote != null) return mZygote;
 
-            connectToZygoteIfNeededLocked();
+            connectToZygoteIfNeededLocked(zygoteExtArgs);
             return mZygote;
         }
     }
@@ -149,7 +150,9 @@ public class AppZygote {
      * @return An object that describes the result of the attempt to start the process.
      * @throws RuntimeException on fatal start failure
      */
-    public final Process.ProcessStartResult startProcess(@NonNull final String processClass,
+    public final Process.ProcessStartResult startProcess(
+            @NonNull ZygoteExtraArgs zygoteExtArgs,
+            @NonNull final String processClass,
             final String niceName,
             int uid, @Nullable int[] gids,
             int runtimeFlags, int mountExternal,
@@ -174,12 +177,12 @@ public class AppZygote {
                 Log.w(LOG_TAG, "retry starting process " + niceName);
                 stopZygote();
             }
-            final ChildZygoteProcess zygote = getProcess();
+            final ChildZygoteProcess zygote = getProcess(zygoteExtArgs);
             if (zygote == null) {
                 break;
             }
             try {
-                final Process.ProcessStartResult result = zygote.getZygoteProcess().start(
+                final Process.ProcessStartResult result = zygote.getZygoteProcess().start(zygoteExtArgs,
                         processClass, niceName, uid, uid, uid, gids, runtimeFlags, mountExternal,
                         targetSdkVersion, seInfo, abi, instructionSet,
                         appDataDir, null, packageName,
@@ -199,7 +202,7 @@ public class AppZygote {
         Log.wtf(LOG_TAG, "App zygote is not initialized, falling back to regular zygote");
         final IZygoteProcess fallbackZygote =
                 mIsNativeService ? Process.NATIVE_ZYGOTE_PROCESS : Process.ZYGOTE_PROCESS;
-        return fallbackZygote.start(
+        return fallbackZygote.start(zygoteExtArgs,
                 processClass, niceName, uid, uid, uid, gids, runtimeFlags, mountExternal,
                 targetSdkVersion, seInfo, abi, instructionSet,
                 appDataDir, null, packageName,
@@ -223,7 +226,7 @@ public class AppZygote {
     }
 
     @GuardedBy("mLock")
-    private void connectToZygoteIfNeededLocked() {
+    private void connectToZygoteIfNeededLocked(ZygoteExtraArgs zygoteExtArgs) {
         String abi = mAppInfo.primaryCpuAbi != null ? mAppInfo.primaryCpuAbi :
                 Build.SUPPORTED_ABIS[0];
         try {
@@ -236,6 +239,7 @@ public class AppZygote {
                     mIsNativeService ? Process.NATIVE_ZYGOTE_PROCESS : Process.ZYGOTE_PROCESS;
             String seInfo = mIsNativeService ? "native_app_zygote" : "app_zygote";
             mZygote = process.startChildZygote(
+                    zygoteExtArgs,
                     "com.android.internal.os.AppZygoteInit",
                     mProcessName,
                     mZygoteUid,

@@ -152,13 +152,13 @@ public final class ProcessListTest {
         mCapturedRuntimeFlags = 0;
 
         doAnswer(invocation -> {
-            mCapturedRuntimeFlags = invocation.getArgument(6);
+            mCapturedRuntimeFlags = invocation.getArgument(7);
             final Process.ProcessStartResult res = new Process.ProcessStartResult();
             res.pid = TEST_PID;
             res.usingWrapper = false;
             return res;
         }).when(() -> Process.start(
-                anyString(), anyString(), anyInt(), anyInt(), anyInt(), any(),
+                any(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), any(),
                 anyInt(), anyInt(), anyInt(), any(), any(), any(),
                 any(), any(), any(), anyInt(), anyBoolean(),
                 any(), any(), anyBoolean(), any(), any(), anyBoolean(), anyBoolean(),
@@ -239,7 +239,7 @@ public final class ProcessListTest {
             res.isChildZygote = true;
             return res;
         }).when(() -> Process.startWebView(
-                anyString(), anyString(), anyInt(), anyInt(), any(),
+                any(), any(), anyString(), anyString(), anyInt(), anyInt(), any(),
                 anyInt(), anyInt(), anyInt(), any(), anyString(),
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
@@ -264,7 +264,7 @@ public final class ProcessListTest {
             res.isChildZygote = false;
             return res;
         }).when(() -> Process.startWebView(
-                anyString(), anyString(), anyInt(), anyInt(), any(),
+                any(), any(), anyString(), anyString(), anyInt(), anyInt(), any(),
                 anyInt(), anyInt(), anyInt(), any(), anyString(),
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
@@ -288,12 +288,12 @@ public final class ProcessListTest {
         res.usingWrapper = false;
         res.isChildZygote = true;
         doReturn(res).when(mockAppZygote).startProcess(
-                any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
+                any(), any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
                 any(), any(), any(), any(), any(), anyBoolean(),
                 any(), any(), anyBoolean(), any(), any(), anyLong(), any());
 
         final ProcessRecord app = createMockProcessRecord(false);
-        final HostingRecord hostingRecord = HostingRecord.byAppZygote(
+        final HostingRecord hostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(TEST_PACKAGE, "service"),
                 TEST_PACKAGE, TEST_UID, "app_proc", false, 0, null);
@@ -317,12 +317,12 @@ public final class ProcessListTest {
         res.usingWrapper = false;
         res.isChildZygote = true;
         doReturn(res).when(mockAppZygote).startProcess(
-                any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
+                any(), any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
                 any(), any(), any(), any(), any(), anyBoolean(),
                 any(), any(), anyBoolean(), any(), any(), anyLong(), any());
 
         final ProcessRecord app = createMockProcessRecord(false);
-        final HostingRecord hostingRecord = HostingRecord.byAppZygote(
+        final HostingRecord hostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(TEST_PACKAGE, "service"),
                 TEST_PACKAGE, TEST_UID, "app_proc",
@@ -347,12 +347,12 @@ public final class ProcessListTest {
         res.usingWrapper = false;
         res.isChildZygote = false;
         doReturn(res).when(mockAppZygote).startProcess(
-                any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
+                any(), any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
                 any(), any(), any(), any(), any(), anyBoolean(),
                 any(), any(), anyBoolean(), any(), any(), anyLong(), any());
 
         final ProcessRecord app = createMockProcessRecord(false);
-        final HostingRecord hostingRecord = HostingRecord.byAppZygote(
+        final HostingRecord hostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(TEST_PACKAGE, "service"),
                 TEST_PACKAGE, TEST_UID, "app_proc", false, 0, null);
