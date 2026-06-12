@@ -25,6 +25,7 @@ import android.os.NativeZygoteProcess;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.ZygoteProcess;
+import android.os.ZygoteSelectionMode;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -188,7 +189,7 @@ public class WebViewZygote {
             } else {
                 ZygoteProcess.waitForConnectionToZygote(
                         sZygote.getZygoteProcess().getPrimarySocketAddress());
-                sZygote.getZygoteProcess().preloadApp(sPackage.applicationInfo, abi);
+                sZygote.getZygoteProcess().preloadApp(sPackage.applicationInfo, abi, ZygoteSelectionMode.Regular);
             }
         } catch (Exception e) {
             Log.e(LOGTAG, "Error connecting to webview zygote", e);
