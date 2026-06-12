@@ -225,7 +225,7 @@ public class ProcessStartTimeTest {
     private void testProcessStartTimeLoggedForAppZygoteService(boolean isNativeService,
             int expectedZygoteVariant) throws Exception {
         final ProcessRecord app = makeProcessRecord(PACKAGE, APP_UID, APP_PID);
-        final HostingRecord hostingRecord = HostingRecord.byAppZygote(
+        final HostingRecord hostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(PACKAGE, "Service"),
                 PACKAGE, APP_UID, PACKAGE, isNativeService, CALLER_UID,

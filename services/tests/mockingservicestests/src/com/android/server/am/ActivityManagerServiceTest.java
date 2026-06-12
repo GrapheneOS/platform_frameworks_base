@@ -2990,7 +2990,7 @@ public class ActivityManagerServiceTest {
         mAms.mProcessList.mAppIsolatedUidRangeAllocator.getOrCreateIsolatedUidRangeLocked(
                 processName, appUid);
 
-        HostingRecord managedHostingRecord = HostingRecord.byAppZygote(
+        HostingRecord managedHostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(packageName, "ManagedService"),
                 packageName, appUid, processName, false /* isNativeService */,
@@ -2998,7 +2998,7 @@ public class ActivityManagerServiceTest {
         ProcessRecord managedApp = new ProcessRecord(mAms, info, processName, appUid);
         managedApp.setHostingRecord(managedHostingRecord);
 
-        HostingRecord nativeHostingRecord = HostingRecord.byAppZygote(
+        HostingRecord nativeHostingRecord = HostingRecord.byAppZygote_(
                 HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                 new ComponentName(packageName, "NativeService"),
                 packageName, appUid, processName, true /* isNativeService */,
@@ -3086,8 +3086,8 @@ public class ActivityManagerServiceTest {
         doReturn(true)
                 .when(mAms.mProcessList)
                 .startProcessLocked(
-                        any(), any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(), any(),
-                        any(), any(), any(), anyLong(), anyLong());
+                        any(), any(), any(), any(), anyInt(), any(), anyInt(), anyInt(), anyInt(),
+                        any(), any(), any(), any(), anyLong(), anyLong());
 
         ApplicationInfo info = new ApplicationInfo();
         info.packageName = "com.android.pcc";
@@ -3102,6 +3102,7 @@ public class ActivityManagerServiceTest {
         ArgumentCaptor<Integer> uidCaptor = ArgumentCaptor.forClass(Integer.class);
         verify(mAms.mProcessList)
                 .startProcessLocked(
+                        any(),
                         any(),
                         any(),
                         any(),
@@ -5190,7 +5191,7 @@ public class ActivityManagerServiceTest {
         info.uid = 12345;
         ProcessRecord app = new ProcessRecord(mAms, info, info.packageName, info.uid);
 
-        HostingRecord hr = HostingRecord.byAppZygote(
+        HostingRecord hr = HostingRecord.byAppZygote_(
                 "test", new ComponentName("com.android.test", "TestClass"),
                 "com.android.test", 12345, info.packageName, /* isNativeService= */ true,
                 Process.INVALID_UID, /* callerProcessName= */ null);

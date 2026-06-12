@@ -985,7 +985,7 @@ public class ApplicationStartInfoTest {
         app.info.uid = packageUid;
         app.setStartSeq(sStartSeqCounter++);
         if (definingUid != null) {
-            app.setHostingRecord(HostingRecord.byAppZygote(
+            app.setHostingRecord(HostingRecord.byAppZygote_(
                     HostingRecord.HOSTING_TYPE_BOUND_SERVICE,
                     COMPONENT, "", definingUid, "", isNativeService,
                     Process.INVALID_UID /* callerUid */, null /* callerProcessName */));

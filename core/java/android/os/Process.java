@@ -66,6 +66,7 @@ import android.util.Pair;
 import android.webkit.WebViewZygote;
 
 import com.android.internal.dev.perfetto.sdk.PerfettoTrace;
+import com.android.internal.os.ZygoteExtraArgs;
 import com.android.sdksandbox.flags.Flags;
 
 import dalvik.annotation.optimization.CriticalNative;
@@ -807,7 +808,8 @@ public class Process {
      * @throws RuntimeException on fatal start failure
      */
     @Hide
-    public static ProcessStartResult start(@NonNull final String processClass,
+    public static ProcessStartResult start(@NonNull final ZygoteExtraArgs zygoteExtArgs,
+                                           @NonNull final String processClass,
                                            @Nullable final String niceName,
                                            int uid, int cgroupUid, int gid, @Nullable int[] gids,
                                            int runtimeFlags,
@@ -835,7 +837,7 @@ public class Process {
                                            @Nullable String[] zygoteArgs) {
         IZygoteProcess process = (zygotePolicyFlags & ZYGOTE_POLICY_FLAG_NATIVE_PROCESS) != 0
                 ? NATIVE_ZYGOTE_PROCESS : ZYGOTE_PROCESS;
-        return process.start(processClass, niceName, uid, cgroupUid, gid, gids,
+        return process.start(zygoteExtArgs, processClass, niceName, uid, cgroupUid, gid, gids,
                     runtimeFlags, mountExternal, targetSdkVersion, seInfo,
                     abi, instructionSet, appDataDir, invokeWith, packageName,
                     zygotePolicyFlags, isTopApp, disabledCompatChanges,
@@ -845,7 +847,9 @@ public class Process {
     }
 
     @Hide
-    public static ProcessStartResult startWebView(@NonNull final String processClass,
+    public static ProcessStartResult startWebView(IZygoteProcess webviewZygoteProcess,
+                                                  @NonNull ZygoteExtraArgs zygoteExtArgs,
+                                                  @NonNull final String processClass,
                                                   @Nullable final String niceName,
                                                   int uid, int gid, @Nullable int[] gids,
                                                   int runtimeFlags,
@@ -862,10 +866,10 @@ public class Process {
                                                   boolean useDeliQueue,
                                                   long startSeq,
                                                   @Nullable String[] zygoteArgs) {
-        IZygoteProcess webviewZygoteProcess = WebViewZygote.getProcess();
         if (webviewZygoteProcess == null) {
             Log.wtf(LOG_TAG, "WebView zygote is not initialized, falling back to regular zygote");
             return start(
+                    zygoteExtArgs,
                     processClass,
                     niceName,
                     uid,
@@ -898,7 +902,7 @@ public class Process {
         // info.
         ProcessStartResult result = webviewZygoteProcess
                 .start(
-                        processClass,
+                        zygoteExtArgs, processClass,
                         niceName,
                         uid,
                         uid, // cgroupUid

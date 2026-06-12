@@ -23,6 +23,8 @@ import android.content.pm.ApplicationInfo;
 import android.net.LocalSocketAddress;
 import android.util.Pair;
 
+import com.android.internal.os.ZygoteExtraArgs;
+
 import java.io.IOException;
 import java.util.Map;
 
@@ -71,7 +73,8 @@ public interface IZygoteProcess {
      * @return An object that describes the result of the attempt to start the process.
      * @throws RuntimeException on fatal start failure
      */
-    Process.ProcessStartResult start(@NonNull String processClass,
+    Process.ProcessStartResult start(@NonNull final ZygoteExtraArgs zygoteExtArgs,
+                                     @NonNull String processClass,
                                      String niceName,
                                      int uid, int cgroupUid, int gid, @Nullable int[] gids,
                                      int runtimeFlags, int mountExternal,
@@ -125,7 +128,7 @@ public interface IZygoteProcess {
      * @param nativePreloadInit The name of the function to call in the preloaded native library.
      *                          Only used for native-only services.
      */
-    default ChildZygoteProcess startChildZygote(String processClass,
+    default ChildZygoteProcess startChildZygote(ZygoteExtraArgs zygoteExtArgs, String processClass,
                                         String niceName,
                                         int uid, int gid, int[] gids,
                                         int runtimeFlags,
@@ -138,7 +141,7 @@ public interface IZygoteProcess {
                                         ApplicationInfo appInfo,
                                         String nativePreloadLibrary,
                                         String nativePreloadInit) {
-        return startChildZygote(processClass, niceName, uid, gid, gids, runtimeFlags, seInfo,
+        return startChildZygote(zygoteExtArgs, processClass, niceName, uid, gid, gids, runtimeFlags, seInfo,
                 abi, acceptedAbiList, instructionSet, uidRangeStart, uidRangeEnd, appInfo,
                 nativePreloadLibrary, nativePreloadInit,
                 /*nativeReservedAddress=*/ 0, /*nativeReservedSize=*/ 0,
@@ -158,7 +161,7 @@ public interface IZygoteProcess {
      * @param nativeLibraryRelroPath The path to the RELRO file to use for the preloaded native
      *                               library. Only used for native-only services.
      */
-    ChildZygoteProcess startChildZygote(String processClass,
+    ChildZygoteProcess startChildZygote(ZygoteExtraArgs zygoteExtArgs, String processClass,
                                         String niceName,
                                         int uid, int gid, int[] gids,
                                         int runtimeFlags,
