@@ -80,7 +80,7 @@ fun CredentialPinView(
     val accessibilityManager = remember(context) { AccessibilityManager.getInstance(context) }
 
     val addDigit = { digit: String, playHaptic: Boolean ->
-        if (pinText.length < 16) {
+        if (pinText.length < android.app.admin.DevicePolicyManager.MAX_PASSWORD_LENGTH) {
             view.notifyPinTextChanged(
                 accessibilityManager = accessibilityManager,
                 previousLength = pinText.length,
