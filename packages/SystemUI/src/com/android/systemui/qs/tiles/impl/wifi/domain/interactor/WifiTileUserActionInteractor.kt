@@ -111,24 +111,15 @@ constructor(
                                 }
                             }
                         return@coroutineScope
-                    } else if (
-                        !wifiRepository.isWifiConnectedWithValidSsid() &&
-                            (model?.isRestricted ?: wifiRepository.isWifiRestricted.value)
-                    ) {
-                        wifiRepository.scanForWifi()
                     } else {
-                        wifiRepository.pauseWifi()
+                        wifiRepository.disableWifi()
                     }
                 }
                 WifiToggleState.Pausing -> {
-                    // The user clicked again while it was in the middle of pausing.
-                    // This cancels the disconnect action and starts scanning for wifi again.
-                    wifiRepository.scanForWifi()
+                    wifiRepository.disableWifi()
                 }
                 WifiToggleState.Scanning -> {
-                    // The user clicked again while it was in the middle of Scanning.
-                    // This cancels the scanning action and pauses wifi.
-                    wifiRepository.pauseWifi()
+                    wifiRepository.disableWifi()
                 }
             }
         }
