@@ -3201,14 +3201,15 @@ class ContextImpl extends Context {
      * <p>The "AsUser" variants allow us to properly enforce the user's restrictions.
      */
     private void warnIfCallingFromSystemProcess() {
-        if (Process.myUid() != Process.SYSTEM_UID
+        int myUid = Process.myUid();
+        if ((myUid != Process.SYSTEM_UID && myUid != Process.BLUETOOTH_UID)
                 || (android.app.Flags.improveMessageOnInvalidContextStorageAccess()
                         && mExplicitUser != null)) {
             return;
         }
 
         if (!android.app.Flags.improveMessageOnInvalidContextStorageAccess()) {
-            Slog.w(TAG, "Calling a method in the system process without a qualified user: "
+            Slog.w(TAG, "Calling a method in a system process without a qualified user: "
                     + Debug.getCallers(5));
             return;
         }
