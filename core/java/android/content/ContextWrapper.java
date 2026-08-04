@@ -556,6 +556,12 @@ public class ContextWrapper extends Context {
         mBase.sendBroadcastAsUserMultiplePermissions(intent, user, receiverPermissions);
     }
 
+    @SystemApi
+    @Override
+    public void sendBroadcastAsUserMultiplePermissions(@NonNull Intent intent, @NonNull UserHandle user, @NonNull String[] receiverPermissions, @Nullable BroadcastOptions options) {
+        mBase.sendBroadcastAsUserMultiplePermissions(intent, user, receiverPermissions, options);
+    }
+
     @Override
     public void sendBroadcast(@NonNull Intent intent, @Nullable String receiverPermission,
             @Nullable Bundle options) {
@@ -657,9 +663,9 @@ public class ContextWrapper extends Context {
                 scheduler, initialCode, initialData, initialExtras);
     }
 
-    @Hide
+    @SystemApi
     @Override
-    public void sendOrderedBroadcastAsUser(Intent intent, UserHandle user,
+    public void sendOrderedBroadcastAsUser(@NonNull Intent intent, @NonNull UserHandle user,
             @Nullable String receiverPermission, int appOp, @Nullable Bundle options,
             @Nullable BroadcastReceiver resultReceiver, @Nullable Handler scheduler,
             int initialCode, @Nullable String initialData, @Nullable Bundle initialExtras) {

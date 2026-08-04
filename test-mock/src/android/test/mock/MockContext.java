@@ -470,7 +470,7 @@ public class MockContext extends Context {
         throw new UnsupportedOperationException();
     }
 
-    @Hide
+    @SystemApi
     @Override
     public void sendOrderedBroadcastAsUser(Intent intent, UserHandle user,
             String receiverPermission, int appOp, Bundle options, BroadcastReceiver resultReceiver,
