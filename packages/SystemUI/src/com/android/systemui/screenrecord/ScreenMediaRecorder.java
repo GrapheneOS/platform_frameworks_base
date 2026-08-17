@@ -49,6 +49,7 @@ import android.os.IBinder;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.util.DisplayMetrics;
 import android.util.Size;
@@ -199,12 +200,16 @@ public class ScreenMediaRecorder {
         mMediaRecorder.prepare();
         // Create surface
         mInputSurface = mMediaRecorder.getSurface();
+        int displayFlags = DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR;
+        if (shouldCaptureSecureWindows()) {
+            displayFlags |= DisplayManager.VIRTUAL_DISPLAY_FLAG_SECURE;
+        }
         mVirtualDisplay = mMediaProjection.createVirtualDisplay(
                 "Recording Display",
                 videoParameters.mWidth,
                 videoParameters.mHeight,
                 metrics.densityDpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                displayFlags,
                 mInputSurface,
                 new VirtualDisplay.Callback() {
                     @Override
@@ -235,6 +240,11 @@ public class ScreenMediaRecorder {
                     mAudioHelper);
         }
 
+    }
+
+    private boolean shouldCaptureSecureWindows() {
+        return Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.FORCE_SCREEN_RECORD_SECURE_WINDOWS, 0) != 0;
     }
 
     /**

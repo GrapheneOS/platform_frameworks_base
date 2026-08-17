@@ -14532,6 +14532,20 @@ public final class Settings {
         public static final String FORCE_SCREENSHOT_SECURE_WINDOWS =
                 "force_screenshot_secure_windows";
 
+        /**
+         * Whether the built-in screen recorder should capture secure windows.
+         *
+         * <p>When this setting is set to a non-zero value, recordings started from the system
+         * screen recorder capture content in windows with
+         * {@link android.view.WindowManager.LayoutParams#FLAG_SECURE}. Recordings made by other
+         * apps through {@link android.media.projection.MediaProjection} are left unchanged, as is
+         * every other FLAG_SECURE behaviour.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String FORCE_SCREEN_RECORD_SECURE_WINDOWS =
+                "force_screen_record_secure_windows";
+
         // ExtSettings END
 
         // NOTE: If you add new settings here, be sure to add them to
