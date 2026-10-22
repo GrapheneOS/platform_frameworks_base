@@ -11962,7 +11962,15 @@ public class ActivityManagerService extends IActivityManager.Stub
     */
     @NeverCompile // Avoid size overhead of debugging code.
     private void doDump(FileDescriptor fd, PrintWriter pw, String[] args, boolean useProto) {
-        if (!DumpUtils.checkDumpAndUsageStatsPermission(mContext, TAG, pw)) return;
+        // GmsCompat: GmsCore attempts to run 'dumpsys activity --proto broadcasts history' from
+        // IThirdPartyPayService.notifyCardTapEvent to find when
+        // android.nfc.action.TRANSACTION_DETECTED was delivered to the calling app.
+        // ActivityManagerService dump requires the privileged DUMP permission.
+        // Printing a permission error text when protobuf output is requested produces an invalid
+        // protobuf message, which then crashes the GmsCore's parser.
+        // See https://github.com/GrapheneOS/os-issue-tracker/issues/5451
+        if (!DumpUtils.checkDumpAndUsageStatsPermission(mContext, TAG, useProto ?
+                new PrintWriter(new java.io.StringWriter()) : pw)) return;
 
         // TODO: b/492052422 - Use IndentingPrintWriter for all the dump methods.
         final IndentingPrintWriter ipw = (pw instanceof IndentingPrintWriter)
