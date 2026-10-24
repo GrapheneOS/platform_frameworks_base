@@ -151,7 +151,7 @@ class PipTouchHandlerTest : ShellTestCase() {
         whenever(pipTouchState.lastTouchDelta).thenReturn(mockTouchPosition)
         whenever(pipTouchState.isUserInteracting).thenReturn(true)
         whenever(pipTouchState.allowInputEvents).thenReturn(true)
-        whenever(pipTouchState.latestMotionEvent).thenReturn(mockMotionEvent)
+        whenever(pipTouchState.latestMotionEventSource).thenAnswer { mockMotionEvent.source }
         whenever(pipTransitionState.pinnedTaskLeash).thenReturn(mockLeash)
         whenever(mockPipBoundsState.movementBounds).thenReturn(PIP_BOUNDS)
         whenever(mockPipBoundsState.displayLayout).thenReturn(mockDisplayLayout)
