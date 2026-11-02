@@ -1871,6 +1871,22 @@ bool BootAnimation::playAnimation(const Animation& animation) {
                     GLint uvLocation = glGetAttribLocation(mImageShader, A_UV);
                     glEnableVertexAttribArray(uvLocation);
                     glVertexAttribPointer(uvLocation, 2, GL_FLOAT, GL_FALSE, 0, quadUVs);
+
+                    // Keep the canvas at its original size on larger displays,
+                    // including a Fold's inner display. Shrink uniformly if needed.
+                    const float canvasScale = std::min({
+                            1.0f, static_cast<float>(display.width) / animation.width,
+                            static_cast<float>(display.height) / animation.height});
+                    const GLfloat canvasX = animation.width * canvasScale / display.width;
+                    const GLfloat canvasY = animation.height * canvasScale / display.height;
+                    const GLfloat canvasPositions[] = {
+                            -canvasX, -canvasY, canvasX, -canvasY, canvasX, canvasY,
+                            canvasX, canvasY, -canvasX, canvasY, -canvasX, -canvasY};
+                    // Override aPosition after QPR2's full-screen attributes are set.
+                    // Keep uDisplaySize and uImageBoundingBox in canvas coordinates.
+                    glVertexAttribPointer(glGetAttribLocation(mImageShader, "aPosition"),
+                                          2, GL_FLOAT, GL_FALSE, 0, canvasPositions);
+
                     glEnable(GL_BLEND);
                     glDrawArrays(GL_TRIANGLES, 0, 6);
                     glDisable(GL_BLEND);
