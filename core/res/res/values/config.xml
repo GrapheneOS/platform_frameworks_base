@@ -3470,7 +3470,7 @@
          Note that, for now, creation of managed profiles for non-MainUsers also requires setting
          config_supportManagedProfileOnNonMainUser to true.
     -->
-    <bool name="config_supportProfilesOnNonMainUser">false</bool>
+    <bool name="config_supportProfilesOnNonMainUser">true</bool>
 
     <!-- Whether all secondary users (and a full system user) are eligible to have managed profiles.
          If false, only the MainUser is eligible to have managed profiles.
