@@ -57,6 +57,7 @@ val Kosmos.deviceUnlockedInteractor by Fixture {
             lockAfterDelayInteractor = lockAfterDelayInteractor,
             userSwitcherRepository = userSwitcherRepository,
             keyguardSoundInteractor = { keyguardSoundInteractor },
+            biometricSecondFactorInteractor = biometricSecondFactorInteractor,
         )
         .apply {
             if (SceneContainerFlag.isEnabled) {

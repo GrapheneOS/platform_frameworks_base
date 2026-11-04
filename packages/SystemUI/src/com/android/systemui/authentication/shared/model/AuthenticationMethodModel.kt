@@ -46,6 +46,14 @@ sealed class AuthenticationMethodModel(
 
     data object Sim : AuthenticationMethodModel(isSecure = true)
 
+    /**
+     * The PIN of the biometric second factor, which the bouncer asks for instead of the
+     * authentication method of the user after a fingerprint match that requires it (see
+     * [com.android.systemui.bouncer.domain.interactor.BouncerInteractor.authenticationMethod]).
+     * It's never the authentication method of a user.
+     */
+    data object BiometricSecondFactorPin : AuthenticationMethodModel(isSecure = true)
+
     override fun logDiffs(prevVal: AuthenticationMethodModel, row: TableRowLogger) {
         row.logChange(columnName = "authenticationMethod", value = toString())
     }

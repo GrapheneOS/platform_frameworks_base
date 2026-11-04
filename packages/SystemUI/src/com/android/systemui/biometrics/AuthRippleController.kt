@@ -232,6 +232,14 @@ constructor(
                 }
             }
 
+            override fun onBiometricSecondFactorRequired(userId: Int, isStrongBiometric: Boolean) {
+                // Handled like a failed attempt: the match doesn't unlock, the bouncer takes over
+                // to ask for the second factor.
+                authRippleInteractor.sendAuthRippleEvent(
+                    AuthRippleInteractor.AuthRippleEvent.Retract
+                )
+            }
+
             override fun onBiometricAcquired(
                 biometricSourceType: BiometricSourceType,
                 acquireInfo: Int,

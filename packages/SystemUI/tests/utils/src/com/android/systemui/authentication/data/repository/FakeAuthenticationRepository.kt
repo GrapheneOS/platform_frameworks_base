@@ -336,6 +336,8 @@ class FakeAuthenticationRepository(
                 is AuthenticationMethodModel.None -> SecurityMode.None
                 is AuthenticationMethodModel.Sim -> SecurityMode.SimPin
                 is AuthenticationMethodModel.Biometric -> SecurityMode.SecureLockDeviceBiometricAuth
+                is AuthenticationMethodModel.BiometricSecondFactorPin ->
+                    error("The second factor PIN isn't the authentication method of a user")
             }
         }
 

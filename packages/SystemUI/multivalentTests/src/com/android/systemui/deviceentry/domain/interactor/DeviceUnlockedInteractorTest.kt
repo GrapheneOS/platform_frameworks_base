@@ -26,6 +26,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.internal.widget.LockPatternUtils
 import com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_NOT_REQUIRED
+import com.android.internal.widget.lockPatternUtils
+import com.android.keyguard.keyguardUpdateMonitor
 import com.android.systemui.Flags
 import com.android.systemui.Flags.FLAG_PLAY_KEYGUARD_SOUNDS_IN_FLEXIGLASS
 import com.android.systemui.Flags.FLAG_STRONG_AUTH_REQUIRED_AFTER_SIGN_OUT_MESSAGE_FIX
@@ -77,9 +79,12 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
+import org.mockito.kotlin.eq
 import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @SmallTest
@@ -126,6 +131,106 @@ class DeviceUnlockedInteractorTest : SysuiTestCase() {
         assertThat(deviceUnlockStatus?.deviceUnlockSource)
             .isEqualTo(DeviceUnlockSource.Fingerprint(primaryUserId))
     }
+
+    @Test
+    fun deviceUnlockStatus_fingerprintWithBiometricSecondFactor_isFalse() =
+        testScope.runTest {
+            val deviceUnlockStatus by collectLastValue(underTest.deviceUnlockStatus)
+            whenever(kosmos.lockPatternUtils.isBiometricSecondFactorEnabled(any())).thenReturn(true)
+
+            authenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            kosmos.biometricUnlockInteractor.setBiometricUnlockState(
+                unlockStateInt = BiometricUnlockController.MODE_DISMISS,
+                biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
+            )
+            runCurrent()
+
+            assertThat(deviceUnlockStatus?.isUnlocked).isFalse()
+        }
+
+    @Test
+    fun deviceUnlockStatus_fingerprintWithBiometricSecondFactor_whenUnlocked_isFingerprint() =
+        testScope.runTest {
+            val deviceUnlockStatus by collectLastValue(underTest.deviceUnlockStatus)
+            whenever(kosmos.lockPatternUtils.isBiometricSecondFactorEnabled(any())).thenReturn(true)
+            authenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            kosmos.fakeUserRepository.setSelectedUserInfo(
+                primaryUser,
+                SelectionStatus.SELECTION_COMPLETE,
+            )
+            kosmos.fakeTrustRepository.setCurrentUserTrusted(true)
+            runCurrent()
+            assertThat(deviceUnlockStatus?.deviceUnlockSource)
+                .isEqualTo(DeviceUnlockSource.TrustAgent)
+
+            kosmos.biometricUnlockInteractor.setBiometricUnlockState(
+                unlockStateInt = BiometricUnlockController.MODE_DISMISS,
+                biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
+            )
+            runCurrent()
+
+            assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
+            assertThat(deviceUnlockStatus?.deviceUnlockSource)
+                .isEqualTo(DeviceUnlockSource.Fingerprint(primaryUserId))
+        }
+
+    @Test
+    fun deviceUnlockStatus_fingerprintWithBiometricSecondFactor_whenLockedWhileTrusted_isFalse() =
+        testScope.runTest {
+            val deviceUnlockStatus by collectLastValue(underTest.deviceUnlockStatus)
+            whenever(kosmos.lockPatternUtils.isBiometricSecondFactorEnabled(any())).thenReturn(true)
+            authenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            kosmos.fakeUserRepository.setSelectedUserInfo(
+                primaryUser,
+                SelectionStatus.SELECTION_COMPLETE,
+            )
+            kosmos.fakeTrustRepository.setCurrentUserTrusted(true)
+            runCurrent()
+            assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
+            // The user stays trusted, which doesn't unlock the device again.
+            underTest.tryLockNow("test")
+            runCurrent()
+            assertThat(deviceUnlockStatus?.isUnlocked).isFalse()
+
+            kosmos.biometricUnlockInteractor.setBiometricUnlockState(
+                unlockStateInt = BiometricUnlockController.MODE_DISMISS,
+                biometricUnlockSource = BiometricUnlockSource.FINGERPRINT_SENSOR,
+                userId = primaryUserId,
+            )
+            runCurrent()
+
+            assertThat(deviceUnlockStatus?.isUnlocked).isFalse()
+        }
+
+    @Test
+    fun deviceUnlockStatus_biometricSecondFactorVerified_isTrue() =
+        testScope.runTest {
+            val deviceUnlockStatus by collectLastValue(underTest.deviceUnlockStatus)
+            val userId = kosmos.selectedUserInteractor.getSelectedUserId()
+            whenever(kosmos.keyguardUpdateMonitor.onBiometricSecondFactorVerified(userId))
+                .thenReturn(true)
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), eq(userId)))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_OK)
+            authenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+            assertThat(deviceUnlockStatus?.isUnlocked).isFalse()
+
+            assertThat(
+                    kosmos.biometricSecondFactorInteractor.authenticate(
+                        listOf(1, 2, 3, 4),
+                        tryAutoConfirm = false,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.SUCCEEDED)
+            runCurrent()
+
+            assertThat(deviceUnlockStatus?.isUnlocked).isTrue()
+            assertThat(deviceUnlockStatus?.deviceUnlockSource)
+                .isEqualTo(DeviceUnlockSource.BiometricSecondFactor)
+        }
 
     @Test
     fun deviceUnlockStatus_whenUnlockedAndAuthMethodIsPinAndInLockdown_isFalse() =

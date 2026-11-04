@@ -25,6 +25,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
 import com.android.compose.animation.scene.ObservableTransitionState
 import com.android.internal.logging.uiEventLoggerFake
+import com.android.internal.widget.LockPatternUtils
+import com.android.internal.widget.lockPatternUtils
+import com.android.keyguard.KeyguardUpdateMonitor
+import com.android.keyguard.keyguardUpdateMonitor
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.authentication.data.repository.FakeAuthenticationRepository
 import com.android.systemui.authentication.data.repository.fakeAuthenticationRepository
@@ -41,6 +45,7 @@ import com.android.systemui.coroutines.collectLastValue
 import com.android.systemui.coroutines.collectValues
 import com.android.systemui.deviceentry.domain.interactor.canTriggerActiveUnlock
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryFaceAuthInteractor
+import com.android.systemui.deviceentry.domain.interactor.requireBiometricSecondFactor
 import com.android.systemui.flags.EnableSceneContainer
 import com.android.systemui.flags.Flags.FULL_SCREEN_USER_SWITCHER
 import com.android.systemui.flags.fakeFeatureFlagsClassic
@@ -71,6 +76,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.MockitoAnnotations
+import org.mockito.kotlin.any
+import org.mockito.kotlin.mock
+import org.mockito.kotlin.never
+import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
@@ -141,6 +151,157 @@ class BouncerInteractorTest : SysuiTestCase() {
             .isEqualTo(AuthenticationResult.SKIPPED)
         assertThat(uiEventLoggerFake.numLogs()).isEqualTo(0)
     }
+
+    @Test
+    fun authenticationMethod_biometricSecondFactorRequired() =
+        kosmos.runTest {
+            val authMethod by collectLastValue(underTest.authenticationMethod)
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Password
+            )
+            runCurrent()
+            assertThat(authMethod).isEqualTo(AuthenticationMethodModel.Password)
+
+            kosmos.requireBiometricSecondFactor()
+            assertThat(authMethod).isEqualTo(AuthenticationMethodModel.BiometricSecondFactorPin)
+
+            // A locked SIM still has to be unlocked first.
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Sim
+            )
+            runCurrent()
+            assertThat(authMethod).isEqualTo(AuthenticationMethodModel.Sim)
+
+            // Pattern unlock isn't supported, so the second factor PIN isn't asked for instead of
+            // a pattern.
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pattern
+            )
+            runCurrent()
+            assertThat(authMethod).isEqualTo(AuthenticationMethodModel.Pattern)
+        }
+
+    @Test
+    fun biometricSecondFactorPin_isNotCheckedAsPrimaryCredential() =
+        kosmos.runTest {
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pin
+            )
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG)
+
+            // The primary PIN, entered on the second factor PIN pad.
+            assertThat(
+                    underTest.authenticate(
+                        FakeAuthenticationRepository.DEFAULT_PIN,
+                        authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.FAILED)
+            verify(kosmos.lockPatternUtils).checkBiometricSecondFactorPin(any(), any())
+        }
+
+    @Test
+    fun primaryPin_whileBiometricSecondFactorRequired_isCheckedAsPrimaryCredential() =
+        kosmos.runTest {
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pin
+            )
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+
+            assertThat(
+                    underTest.authenticate(
+                        FakeAuthenticationRepository.DEFAULT_PIN,
+                        authenticationMethod = AuthenticationMethodModel.Pin,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.SUCCEEDED)
+            verify(kosmos.lockPatternUtils, never()).checkBiometricSecondFactorPin(any(), any())
+        }
+
+    @Test
+    fun biometricSecondFactorPin_wrong_emitsOnIncorrectBouncerInput() =
+        kosmos.runTest {
+            val incorrectInputs by collectValues(underTest.onIncorrectBouncerInput)
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pin
+            )
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG)
+            assertThat(incorrectInputs).isEmpty()
+
+            assertThat(
+                    underTest.authenticate(
+                        listOf(1, 2, 3, 4),
+                        authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.FAILED)
+
+            assertThat(incorrectInputs).hasSize(1)
+        }
+
+    @Test
+    fun biometricSecondFactorPin_lockedOut_doesNotEmitOnIncorrectBouncerInput() =
+        kosmos.runTest {
+            val incorrectInputs by collectValues(underTest.onIncorrectBouncerInput)
+            val lockouts by collectValues(underTest.onBiometricSecondFactorLockedOut)
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pin
+            )
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+            // Used to check whether the primary credential is already required.
+            whenever(kosmos.keyguardUpdateMonitor.strongAuthTracker)
+                .thenReturn(mock<KeyguardUpdateMonitor.StrongAuthTracker>())
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT)
+            assertThat(lockouts).isEmpty()
+
+            assertThat(
+                    underTest.authenticate(
+                        listOf(1, 2, 3, 4),
+                        authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.FAILED)
+
+            // The bouncer asks for the primary authentication method instead and shows a dialog.
+            assertThat(lockouts).hasSize(1)
+            assertThat(incorrectInputs).isEmpty()
+        }
+
+    @Test
+    fun biometricSecondFactorPin_matchExpired_doesNotEmitOnIncorrectBouncerInput() =
+        kosmos.runTest {
+            val incorrectInputs by collectValues(underTest.onIncorrectBouncerInput)
+            val expiredMatches by collectValues(underTest.onBiometricSecondFactorMatchExpired)
+            kosmos.fakeAuthenticationRepository.setAuthenticationMethod(
+                AuthenticationMethodModel.Pin
+            )
+            runCurrent()
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED)
+            assertThat(expiredMatches).isEmpty()
+
+            assertThat(
+                    underTest.authenticate(
+                        listOf(1, 2, 3, 4),
+                        authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    )
+                )
+                .isEqualTo(AuthenticationResult.FAILED)
+
+            // The bouncer asks for the primary authentication method instead and shows a dialog.
+            assertThat(expiredMatches).hasSize(1)
+            assertThat(incorrectInputs).isEmpty()
+        }
 
     @Test
     fun pinAuthMethod_tryAutoConfirm_withAutoConfirmPin() = kosmos.runTest {

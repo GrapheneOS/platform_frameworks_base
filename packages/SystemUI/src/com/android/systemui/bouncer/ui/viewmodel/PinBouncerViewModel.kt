@@ -92,6 +92,32 @@ constructor(
 
     val isSimUnlockingDialogVisible: MutableStateFlow<Boolean> = MutableStateFlow(false)
     val pinShapes = PinShapeAdapter(applicationContext)
+
+    /** Whether this is the PIN pad of the biometric second factor. */
+    private val isBiometricSecondFactor =
+        authenticationMethod == AuthenticationMethodModel.BiometricSecondFactorPin
+
+    private val isAutoConfirmEnabled: StateFlow<Boolean> =
+        if (isBiometricSecondFactor) {
+            interactor.isBiometricSecondFactorAutoConfirmEnabled
+        } else {
+            interactor.isAutoConfirmEnabled
+        }
+
+    private val isPinEnhancedPrivacyEnabled: StateFlow<Boolean> =
+        if (isBiometricSecondFactor) {
+            interactor.isBiometricSecondFactorPinEnhancedPrivacyEnabled
+        } else {
+            interactor.isPinEnhancedPrivacyEnabled
+        }
+
+    private val hintedPinLengthSetting: StateFlow<Int?> =
+        if (isBiometricSecondFactor) {
+            interactor.biometricSecondFactorHintedPinLength
+        } else {
+            interactor.hintedPinLength
+        }
+
     private val mutablePinInput = MutableStateFlow(PinInputViewModel.empty())
 
     /** Currently entered pin keys. */
@@ -153,26 +179,22 @@ constructor(
 
     /** Appearance of the backspace button. */
     val backspaceButtonAppearance: ActionButtonAppearance by
-        combine(
-                mutablePinInput,
-                interactor.isAutoConfirmEnabled,
-                ::computeBackspaceButtonAppearance,
-            )
+        combine(mutablePinInput, isAutoConfirmEnabled, ::computeBackspaceButtonAppearance)
             .hydratedStateOf(
                 initialValue =
                     computeBackspaceButtonAppearance(
                         mutablePinInput.value,
-                        interactor.isAutoConfirmEnabled.value,
+                        isAutoConfirmEnabled.value,
                     )
             )
 
     /** Appearance of the confirm button. */
     val confirmButtonAppearance: ActionButtonAppearance by
-        interactor.isAutoConfirmEnabled
+        isAutoConfirmEnabled
             .map { confirmButtonAppearance(it) }
             .hydratedStateOf(
                 traceName = "confirmButtonAppearance",
-                initialValue = confirmButtonAppearance(interactor.isAutoConfirmEnabled.value),
+                initialValue = confirmButtonAppearance(isAutoConfirmEnabled.value),
             )
 
     override val lockoutMessageId = R.string.kg_too_many_failed_pin_attempts_dialog_message
@@ -204,17 +226,23 @@ constructor(
                 if (isSimAreaVisible) {
                         flowOf(null)
                     } else {
-                        interactor.hintedPinLength
+                        hintedPinLengthSetting
                     }
                     .collect { _hintedPinLength.value = it }
             }
             launch { mutablePinInput.collect { readyToTryAuthenticate = !it.isEmpty() } }
             launch {
-                interactor.isPinEnhancedPrivacyEnabled
+                isPinEnhancedPrivacyEnabled
                     .map { !it }
                     .collect { _isDigitButtonAnimationEnabled.value = it }
             }
             awaitCancellation()
+        }
+    }
+
+    override suspend fun onDeactivated() {
+        if (isBiometricSecondFactor) {
+            interactor.onBiometricSecondFactorUiHidden()
         }
     }
 
@@ -224,7 +252,7 @@ constructor(
     }
 
     private val _isDigitButtonAnimationEnabled =
-        MutableStateFlow(!interactor.isPinEnhancedPrivacyEnabled.value)
+        MutableStateFlow(!isPinEnhancedPrivacyEnabled.value)
     /**
      * Whether the digit buttons should be animated when touched. Note that this doesn't affect the
      * delete or enter buttons; those should always animate.

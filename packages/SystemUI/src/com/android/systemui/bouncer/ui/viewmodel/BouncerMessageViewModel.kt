@@ -65,6 +65,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /** Holds UI state for the 2-line status message shown on the bouncer. */
@@ -142,7 +143,7 @@ constructor(
     private var lockoutCountdownJob: Job? = null
 
     private fun defaultMessage(): MessageViewModel {
-        val authMethod = authenticationInteractor.authenticationMethod.value
+        val authMethod = bouncerInteractor.authenticationMethod.value
         return if (authMethod == AuthenticationMethodModel.Sim) {
             MessageViewModel(simBouncerInteractor.getDefaultMessage())
         } else {
@@ -157,7 +158,7 @@ constructor(
 
     private suspend fun defaultBouncerMessageInitializer() {
         resetToDefault.emit(Unit)
-        authenticationInteractor.authenticationMethod
+        bouncerInteractor.authenticationMethod
             .flatMapLatest { authMethod ->
                 if (authMethod == AuthenticationMethodModel.Sim) {
                     resetToDefault.map {
@@ -166,7 +167,13 @@ constructor(
                 } else if (authMethod.isSecure) {
                     combine(
                         deviceUnlockedInteractor.deviceEntryRestrictionReason,
-                        lockoutMessage,
+                        if (authMethod == AuthenticationMethodModel.BiometricSecondFactorPin) {
+                            // The lockout is the one of the primary authentication method, which
+                            // doesn't apply to the second factor PIN.
+                            flowOf<MessageViewModel?>(null)
+                        } else {
+                            lockoutMessage
+                        },
                         deviceEntryBiometricsAllowedInteractor
                             .isFingerprintCurrentlyAllowedOnBouncer,
                         deviceEntryBiometricsAllowedInteractor.isFaceCurrentlyAllowedOnBouncer,
@@ -243,7 +250,7 @@ constructor(
         // bouncer.
         biometricMessageInteractor.faceMessage
             .sample(
-                authenticationInteractor.authenticationMethod,
+                bouncerInteractor.authenticationMethod,
                 deviceEntryBiometricsAllowedInteractor.isFingerprintCurrentlyAllowedOnBouncer,
                 deviceEntryBiometricsAllowedInteractor.isFaceCurrentlyAllowedOnBouncer,
                 secureLockDeviceInteractor.isSecureLockDeviceEnabled,
@@ -341,7 +348,7 @@ constructor(
         // on the bouncer.
         biometricMessageInteractor.fingerprintMessage
             .sample(
-                authenticationInteractor.authenticationMethod,
+                bouncerInteractor.authenticationMethod,
                 deviceEntryBiometricsAllowedInteractor.isFingerprintCurrentlyAllowedOnBouncer,
                 deviceEntryBiometricsAllowedInteractor.isFaceCurrentlyAllowedOnBouncer,
                 secureLockDeviceInteractor.isSecureLockDeviceEnabled,
@@ -412,8 +419,11 @@ constructor(
 
     private suspend fun listenForBouncerEvents() {
         coroutineScope {
-            // Keeps the lockout message up-to-date.
-            launch { bouncerInteractor.onLockoutStarted.collect { startLockoutCountdown() } }
+            // Keeps the lockout message up-to-date. startLockoutCountdown() doesn't return, so
+            // collectLatest is needed to start a countdown for each lockout: the one that's started
+            // for incorrect input below is cancelled by the next input, which can be a wrong second
+            // factor PIN during the lockout.
+            launch { bouncerInteractor.onLockoutStarted.collectLatest { startLockoutCountdown() } }
 
             // Start already active lockdown if it exists
             launch { startLockoutCountdown() }
@@ -422,7 +432,7 @@ constructor(
             launch {
                 bouncerInteractor.onIncorrectBouncerInput
                     .sample(
-                        authenticationInteractor.authenticationMethod,
+                        bouncerInteractor.authenticationMethod,
                         deviceEntryBiometricsAllowedInteractor
                             .isFingerprintCurrentlyAllowedOnBouncer,
                         secureLockDeviceInteractor.isSecureLockDeviceEnabled,
@@ -436,7 +446,12 @@ constructor(
                             isSecureLockDeviceEnabled,
                             isDuplicate) ->
                         authenticationInteractor.lockoutEndTime?.let {
-                            if (it < clock.elapsedRealtime().milliseconds) {
+                            if (
+                                it < clock.elapsedRealtime().milliseconds ||
+                                    // The lockout of the primary authentication method doesn't
+                                    // apply to the second factor PIN.
+                                    authMethod == AuthenticationMethodModel.BiometricSecondFactorPin
+                            ) {
                                 // Skip setting the message only when there is an active lockout,
                                 // since the countdown job should be handling it.
                                 return@let
@@ -449,7 +464,10 @@ constructor(
                                     authMethod,
                                     isFingerprintAllowed,
                                     isSecureLockDeviceEnabled,
-                                    isDuplicate,
+                                    // Only tracked for the primary authentication method.
+                                    isDuplicate &&
+                                        authMethod !=
+                                            AuthenticationMethodModel.BiometricSecondFactorPin,
                                 )
                                 .toMessage()
                         )
@@ -465,6 +483,12 @@ constructor(
         isFingerprintAllowedOnBouncer: Boolean,
         enrolledStrongBiometricModalities: BiometricModalities,
     ): MessageViewModel {
+        if (authMethod == AuthenticationMethodModel.BiometricSecondFactorPin) {
+            // The second factor PIN is only asked for while fingerprint unlock is allowed. The
+            // restriction messages are about the other ways to unlock the device.
+            return BouncerMessageStrings.defaultMessage(authMethod, fpAuthIsAllowed = false)
+                .toMessage()
+        }
         return when (this) {
             DeviceEntryRestrictionReason.SecureLockDevicePrimaryAuth ->
                 BouncerMessageStrings.authRequiredForSecureLockDevicePrimaryAuth(authMethod)

@@ -33,6 +33,7 @@ import static android.telephony.SubscriptionManager.PROFILE_CLASS_DEFAULT;
 import static android.telephony.SubscriptionManager.PROFILE_CLASS_PROVISIONING;
 
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.SOME_AUTH_REQUIRED_AFTER_USER_REQUEST;
+import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_REQUIRED_AFTER_LOCKOUT;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_AUTH_REQUIRED_AFTER_USER_LOCKDOWN;
 import static com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_BIOMETRIC_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE;
 import static com.android.keyguard.KeyguardUpdateMonitor.BIOMETRIC_STATE_CANCELLING_RESTARTING;
@@ -154,6 +155,8 @@ import com.android.systemui.deviceentry.shared.model.FaceDetectionStatus;
 import com.android.systemui.deviceentry.shared.model.FailedFaceAuthenticationStatus;
 import com.android.systemui.dreams.DreamOverlayCallbackController;
 import com.android.systemui.dump.DumpManager;
+import com.android.systemui.flags.DisableSceneContainer;
+import com.android.systemui.flags.EnableSceneContainer;
 import com.android.systemui.flags.SceneContainerFlagParameterizationKt;
 import com.android.systemui.keyguard.domain.interactor.KeyguardServiceShowLockscreenInteractor;
 import com.android.systemui.kosmos.KosmosJavaAdapter;
@@ -1317,6 +1320,258 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
         int user = mSelectedUserInteractor.getSelectedUserId();
         mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
         assertThat(mKeyguardUpdateMonitor.getUserCanSkipBouncer(user)).isTrue();
+    }
+
+    @Test
+    public void testGetUserCanSkipBouncer_whenFingerprintAndSecondFactorEnabled_returnsFalse() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        assertThat(mKeyguardUpdateMonitor.getUserHasTrust(user)).isFalse();
+        assertThat(mKeyguardUpdateMonitor.isUnlockingWithBiometricAllowed(true)).isTrue();
+
+        assertThat(mKeyguardUpdateMonitor.getUserCanSkipBouncer(user)).isFalse();
+    }
+
+    @Test
+    public void onFingerprintAuthenticated_secondFactorEnabled_onlyReportsSecondFactorRequired() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        verify(mTestCallback).onBiometricSecondFactorRequired(user, true);
+        verify(mTestCallback, never()).onBiometricAuthenticated(anyInt(), any(), anyBoolean());
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+        assertThat(mKeyguardUpdateMonitor.getUserAuthenticatedWithFingerprint(user)).isTrue();
+    }
+
+    @Test
+    public void onFingerprintAuthenticated_secondFactorDisabled_reportsUnlockOnce() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        verify(mTestCallback).onBiometricAuthenticated(user, BiometricSourceType.FINGERPRINT, true);
+        verify(mTestCallback, never()).onBiometricSecondFactorRequired(anyInt(), anyBoolean());
+        verify(mLockPatternUtils).reportSuccessfulBiometricUnlock(true, user);
+    }
+
+    @Test
+    public void onFingerprintAuthenticated_secondFactorEnabledAndTrusted_isNotReportedAsUnlock() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.onTrustChanged(true /* enabled */, true /* newlyUnlocked */,
+                user, 0 /* flags */, new ArrayList<>());
+        if (SceneContainerFlag.isEnabled()) {
+            // The scene container only lets the match dismiss the keyguard of an unlocked device.
+            when(mDeviceUnlockedInteractor.isUnlocked()).thenReturn(true);
+        }
+
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        // The trust lets the match dismiss the keyguard without the second factor.
+        verify(mTestCallback).onBiometricAuthenticated(user, BiometricSourceType.FINGERPRINT, true);
+        verify(mTestCallback, never()).onBiometricSecondFactorRequired(anyInt(), anyBoolean());
+        // But the match doesn't keep the device unlocked once the trust is gone.
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+    }
+
+    @Test
+    @EnableSceneContainer
+    public void onFingerprintAuthenticated_secondFactorEnabledAndTrustedButLocked_needsPin() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.onTrustChanged(true /* enabled */, true /* newlyUnlocked */,
+                user, 0 /* flags */, new ArrayList<>());
+        assertThat(mKeyguardUpdateMonitor.getUserCanSkipBouncer(user)).isTrue();
+        // E.g. the device was asked to lock while the trust agent keeps trusting the user.
+        when(mDeviceUnlockedInteractor.isUnlocked()).thenReturn(false);
+
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        // The match couldn't unlock the device as an authentication, so it needs the second factor.
+        verify(mTestCallback).onBiometricSecondFactorRequired(user, true);
+        verify(mTestCallback, never()).onBiometricAuthenticated(anyInt(), any(), anyBoolean());
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+
+        // The unlock is reported once the second factor has been verified.
+        assertThat(mKeyguardUpdateMonitor.onBiometricSecondFactorVerified(user)).isTrue();
+        verify(mTrustManager).unlockedByBiometricForUser(user, BiometricSourceType.FINGERPRINT);
+        verify(mLockPatternUtils).reportSuccessfulBiometricUnlock(true, user);
+    }
+
+    @Test
+    @EnableSceneContainer
+    public void onFingerprintAuthenticated_secondFactorEnabledAndDismissibleButLocked_needsPin() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        primaryAuthNotRequiredByStrongAuthTracker();
+        setIsLockedOrKeyguardShowing(false);
+        mKeyguardUpdateMonitor.tryForceIsDismissibleKeyguard();
+        assertThat(mKeyguardUpdateMonitor.getUserCanSkipBouncer(user)).isTrue();
+        // E.g. the device was asked to lock, which doesn't end the forced dismissible state.
+        setIsLockedOrKeyguardShowing(true);
+
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        verify(mTestCallback).onBiometricSecondFactorRequired(user, true);
+        verify(mTestCallback, never()).onBiometricAuthenticated(anyInt(), any(), anyBoolean());
+    }
+
+    @Test
+    @EnableSceneContainer
+    public void clearFingerprintRecognized_afterSecondFactorMatch_resumesFingerprintListening() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.dispatchStartedWakingUp(PowerManager.WAKE_REASON_POWER_BUTTON);
+        mTestableLooper.processAllMessages();
+        keyguardIsVisible();
+
+        // WHEN a fingerprint match waits for the second factor PIN
+        mKeyguardUpdateMonitor.mFingerprintAuthenticationCallback.onAuthenticationSucceeded(
+                new FingerprintManager.AuthenticationResult(null /* crypto */,
+                        null /* fingerprint */, user, true /* isStrongBiometric */));
+        // Past the delay after a match during which fingerprint listening isn't updated.
+        mTestableLooper.moveTimeForward(1000);
+        mTestableLooper.processAllMessages();
+        assertThat(mKeyguardUpdateMonitor.shouldListenForFingerprint(false)).isFalse();
+        clearInvocations(mFingerprintManager);
+
+        // WHEN the match is dropped, e.g. because the bouncer was hidden
+        mKeyguardUpdateMonitor.clearFingerprintRecognized();
+        mTestableLooper.processAllMessages();
+
+        // THEN fingerprint is listened for again
+        assertThat(mKeyguardUpdateMonitor.shouldListenForFingerprint(false)).isTrue();
+        verifyFingerprintAuthenticateCall();
+    }
+
+    @Test
+    public void onBiometricSecondFactorVerified_reportsUnlock() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        assertThat(mKeyguardUpdateMonitor.onBiometricSecondFactorVerified(user)).isTrue();
+
+        verify(mTrustManager).unlockedByBiometricForUser(user, BiometricSourceType.FINGERPRINT);
+        verify(mLockPatternUtils).reportSuccessfulBiometricUnlock(true, user);
+    }
+
+    @Test
+    public void onBiometricSecondFactorVerified_unlockingWithBiometricNotAllowed_returnsFalse() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+        // E.g. lockdown while the second factor PIN was being entered.
+        when(mStrongAuthTracker.isUnlockingWithBiometricAllowed(anyBoolean())).thenReturn(false);
+
+        assertThat(mKeyguardUpdateMonitor.onBiometricSecondFactorVerified(user)).isFalse();
+
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void onBiometricSecondFactorVerified_noFingerprintMatch_returnsFalse() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+
+        assertThat(mKeyguardUpdateMonitor.onBiometricSecondFactorVerified(user)).isFalse();
+
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void onBiometricSecondFactorVerified_notSelectedUser_returnsFalse() {
+        int user = mSelectedUserInteractor.getSelectedUserId() + 1;
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.mUserFingerprintAuthenticated.put(user,
+                new BiometricAuthenticated(true /* authenticated */, true /* strong */));
+
+        assertThat(mKeyguardUpdateMonitor.onBiometricSecondFactorVerified(user)).isFalse();
+
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+    }
+
+    @Test
+    public void onFaceAuthenticated_secondFactorEnabled_isIgnored() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        mKeyguardUpdateMonitor.onFaceAuthenticated(user, true /* isClass3Biometric */);
+
+        verify(mTestCallback, never()).onBiometricAuthenticated(anyInt(), any(), anyBoolean());
+        verify(mTestCallback, never()).onBiometricSecondFactorRequired(anyInt(), anyBoolean());
+        verify(mTrustManager, never()).unlockedByBiometricForUser(anyInt(), any());
+        verify(mLockPatternUtils, never()).reportSuccessfulBiometricUnlock(anyBoolean(), anyInt());
+    }
+
+    @Test
+    @DisableSceneContainer
+    public void shouldListenForFingerprint_secondFactorEnabledWithoutSceneContainer_isFalse() {
+        // GIVEN keyguard showing
+        mKeyguardUpdateMonitor.dispatchStartedWakingUp(PowerManager.WAKE_REASON_POWER_BUTTON);
+        mKeyguardUpdateMonitor.setKeyguardShowing(true, false);
+        assertThat(mKeyguardUpdateMonitor.shouldListenForFingerprint(false)).isTrue();
+
+        // WHEN the user has a biometric second factor, which the legacy bouncer can't ask for
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        // THEN fingerprint isn't listened for
+        assertThat(mKeyguardUpdateMonitor.shouldListenForFingerprint(false)).isFalse();
+    }
+
+    @Test
+    public void getUserUnlockedWithBiometricAndIsBypassing_secondFactorEnabled_returnsFalse() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+        assertThat(mKeyguardUpdateMonitor.getUserUnlockedWithBiometricAndIsBypassing(user))
+                .isTrue();
+
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        assertThat(mKeyguardUpdateMonitor.getUserUnlockedWithBiometricAndIsBypassing(user))
+                .isFalse();
+    }
+
+    @Test
+    public void waitingForStrongAuthUpdateAfterSecondFactorLockout_disallowsBiometricUnlock()
+            throws RemoteException {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        // Receives the strong auth updates. mStrongAuthTracker, which is the tracker that's asked
+        // whether biometric unlock is allowed, keeps allowing it.
+        KeyguardUpdateMonitor.StrongAuthTracker tracker =
+                mKeyguardUpdateMonitor.new StrongAuthTracker(mContext, mTestableLooper.getLooper());
+        assertThat(mKeyguardUpdateMonitor.isUnlockingWithBiometricAllowed(true)).isTrue();
+
+        // WHEN the second factor PIN is locked out
+        mKeyguardUpdateMonitor.setUserWaitingForStrongAuthUpdateAfterSecondFactorLockout(user,
+                true);
+
+        // THEN biometric unlock isn't allowed
+        assertThat(mKeyguardUpdateMonitor.isUnlockingWithBiometricAllowed(true)).isFalse();
+
+        // WHEN a strong auth update that isn't the one of the lockout is received
+        tracker.getStub().onStrongAuthRequiredChanged(SOME_AUTH_REQUIRED_AFTER_USER_REQUEST, user);
+        mTestableLooper.processAllMessages();
+
+        // THEN biometric unlock still isn't allowed
+        assertThat(mKeyguardUpdateMonitor.isUnlockingWithBiometricAllowed(true)).isFalse();
+
+        // WHEN the strong auth update of the lockout is received
+        tracker.getStub().onStrongAuthRequiredChanged(STRONG_AUTH_REQUIRED_AFTER_LOCKOUT, user);
+        mTestableLooper.processAllMessages();
+
+        // THEN biometric unlock is up to the strong auth tracker again
+        assertThat(mKeyguardUpdateMonitor.isUnlockingWithBiometricAllowed(true)).isTrue();
     }
 
     @Test
@@ -2832,6 +3087,37 @@ public class KeyguardUpdateMonitorTest extends SysuiTestCase {
         Intent intent = new Intent(TelephonyIntents.ACTION_SIM_STATE_CHANGED);
         intent.putExtra(SubscriptionManager.EXTRA_SLOT_INDEX, 0);
         return intent;
+    }
+
+    @Test
+    public void clearFingerprintRecognized_secondFactorMatch_clearsPendingAuthTokens() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        mKeyguardUpdateMonitor.clearFingerprintRecognized();
+
+        verify(mLockPatternUtils).clearBiometricSecondFactorPendingAuthTokens();
+    }
+
+    @Test
+    public void clearFingerprintRecognized_noSecondFactor_doesNotClearPendingAuthTokens() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        mKeyguardUpdateMonitor.onFingerprintAuthenticated(user, true /* isClass3Biometric */);
+
+        mKeyguardUpdateMonitor.clearFingerprintRecognized();
+
+        verify(mLockPatternUtils, never()).clearBiometricSecondFactorPendingAuthTokens();
+    }
+
+    @Test
+    public void clearFingerprintRecognized_noSecondFactorMatch_doesNotClearPendingAuthTokens() {
+        int user = mSelectedUserInteractor.getSelectedUserId();
+        when(mLockPatternUtils.isBiometricSecondFactorEnabled(user)).thenReturn(true);
+
+        mKeyguardUpdateMonitor.clearFingerprintRecognized();
+
+        verify(mLockPatternUtils, never()).clearBiometricSecondFactorPendingAuthTokens();
     }
 
     private void verifyFingerprintAuthenticateNeverCalled() {

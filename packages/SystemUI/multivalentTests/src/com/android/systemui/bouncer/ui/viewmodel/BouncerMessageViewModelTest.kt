@@ -30,6 +30,7 @@ import androidx.test.filters.SmallTest
 import com.android.internal.widget.LockPatternUtils
 import com.android.internal.widget.LockPatternUtils.StrongAuthTracker.PRIMARY_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE
 import com.android.internal.widget.LockPatternUtils.StrongAuthTracker.STRONG_BIOMETRIC_AUTH_REQUIRED_FOR_SECURE_LOCK_DEVICE
+import com.android.internal.widget.lockPatternUtils
 import com.android.systemui.Flags.FLAG_STRONG_AUTH_REQUIRED_AFTER_SIGN_OUT_MESSAGE_FIX
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.accessibility.data.repository.fakeAccessibilityRepository
@@ -56,6 +57,7 @@ import com.android.systemui.bouncer.domain.interactor.bouncerInteractor
 import com.android.systemui.bouncer.ui.viewmodel.BouncerMessageViewModel.Companion.DEFAULT_MESSAGE_DURATION
 import com.android.systemui.coroutines.collectLastValue
 import com.android.systemui.deviceentry.domain.interactor.DeviceUnlockedInteractor
+import com.android.systemui.deviceentry.domain.interactor.requireBiometricSecondFactor
 import com.android.systemui.deviceentry.shared.model.ErrorFaceAuthenticationStatus
 import com.android.systemui.deviceentry.shared.model.FaceAuthenticationStatus
 import com.android.systemui.deviceentry.shared.model.FailedFaceAuthenticationStatus
@@ -99,9 +101,11 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.any
 import platform.test.runner.parameterized.Parameter
 import platform.test.runner.parameterized.ParameterizedAndroidJunit4
 import platform.test.runner.parameterized.Parameters
@@ -335,6 +339,111 @@ class BouncerMessageViewModelTest : SysuiTestCase() {
         assertThat(message?.isUpdateAnimated).isTrue()
     }
 
+    /** The biometric second factor PIN isn't asked for instead of a pattern. */
+    private fun assumeBiometricSecondFactorPinIsAskedFor() {
+        assumeTrue(authMethod != Pattern)
+    }
+
+    @Test
+    fun lockoutMessage_notShownForBiometricSecondFactorPin() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            val lockoutSeconds = FakeAuthenticationRepository.LOCKOUT_DURATION_SECONDS
+            repeat(FakeAuthenticationRepository.MAX_FAILED_AUTH_TRIES_BEFORE_LOCKOUT) { times ->
+                bouncerInteractor.authenticate(generateWrongCred(times))
+                runCurrent()
+            }
+            assertTryAgainMessage(message?.text, lockoutSeconds)
+
+            // Fingerprint unlock still works during a lockout of the primary authentication method.
+            kosmos.requireBiometricSecondFactor()
+            assertThat(message?.text).isEqualTo("Enter second factor PIN")
+            assertThat(message?.secondaryText.isNullOrBlank()).isTrue()
+
+            // The countdown goes on without replacing the message.
+            advanceTimeBy(2.seconds)
+            assertThat(message?.text).isEqualTo("Enter second factor PIN")
+
+            // The bouncer falls back to the primary authentication method, which is still locked
+            // out.
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED)
+            bouncerInteractor.authenticate(
+                listOf(1, 2, 3, 4),
+                authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+            )
+            runCurrent()
+            assertTryAgainMessage(message?.text, lockoutSeconds - 2)
+        }
+
+    @Test
+    fun wrongBiometricSecondFactorPin_duringPrimaryLockout_showsWrongPinMessage() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            repeat(FakeAuthenticationRepository.MAX_FAILED_AUTH_TRIES_BEFORE_LOCKOUT) { times ->
+                bouncerInteractor.authenticate(generateWrongCred(times))
+                runCurrent()
+            }
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG)
+
+            bouncerInteractor.authenticate(
+                listOf(1, 2, 3, 4),
+                authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+            )
+            runCurrent()
+            assertThat(message?.text).isEqualTo("Wrong second factor PIN. Try again.")
+
+            advanceTimeBy(DEFAULT_MESSAGE_DURATION)
+            assertThat(message?.text).isEqualTo("Enter second factor PIN")
+        }
+
+    @Test
+    fun wrongBiometricSecondFactorPin_duringLaterPrimaryLockout_countdownGoesOn() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            val lockoutSeconds = FakeAuthenticationRepository.LOCKOUT_DURATION_SECONDS
+            repeat(FakeAuthenticationRepository.MAX_FAILED_AUTH_TRIES_BEFORE_LOCKOUT) { times ->
+                bouncerInteractor.authenticate(generateWrongCred(times))
+                runCurrent()
+            }
+            advanceTimeBy(lockoutSeconds.seconds)
+            assertThat(message?.text).isEqualTo(enterCredString)
+            // The next wrong attempt starts another lockout.
+            bouncerInteractor.authenticate(
+                generateWrongCred(FakeAuthenticationRepository.MAX_FAILED_AUTH_TRIES_BEFORE_LOCKOUT)
+            )
+            runCurrent()
+            assertTryAgainMessage(message?.text, lockoutSeconds)
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG)
+
+            bouncerInteractor.authenticate(
+                listOf(1, 2, 3, 4),
+                authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+            )
+            runCurrent()
+            assertThat(message?.text).isEqualTo("Wrong second factor PIN. Try again.")
+
+            // The fingerprint match expires, so the bouncer falls back to the primary
+            // authentication method, which is still locked out.
+            val matchTimeout =
+                LockPatternUtils.BIOMETRIC_SECOND_FACTOR_MATCH_TIMEOUT_MS.milliseconds
+            advanceTimeBy(matchTimeout)
+            assertTryAgainMessage(
+                message?.text,
+                lockoutSeconds - matchTimeout.inWholeSeconds.toInt(),
+            )
+
+            advanceTimeBy(lockoutSeconds.seconds - matchTimeout)
+            assertThat(message?.text).isEqualTo(enterCredString)
+        }
+
     @Test
     fun duplicateCredential_showsDuplicateCredentialMessage() = testScope.runTest {
         val message by collectLastValue(underTest.message)
@@ -349,6 +458,65 @@ class BouncerMessageViewModelTest : SysuiTestCase() {
         assertThat(message?.text).isEqualTo(enterCredString)
         assertThat(message?.secondaryText).isEqualTo(duplicateCredString)
     }
+
+    @Test
+    fun biometricSecondFactorPin_defaultMessage() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            kosmos.fakeUserRepository.setSelectedUserInfo(PRIMARY_USER)
+            kosmos.fakeFingerprintPropertyRepository.supportsSideFps()
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthEnrolledAndEnabled(true)
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthCurrentlyAllowed(true)
+            runCurrent()
+            assertThat(message?.text).isEqualTo(fpOrCredString)
+
+            kosmos.requireBiometricSecondFactor()
+
+            // Doesn't offer the fingerprint, which has already matched, and doesn't explain
+            // restrictions, which are about the other ways to unlock the device.
+            verifyMessagesForAuthFlags(
+                LockPatternUtils.StrongAuthTracker.STRONG_AUTH_NOT_REQUIRED to
+                    Pair("Enter second factor PIN", null),
+                LockPatternUtils.StrongAuthTracker
+                    .STRONG_AUTH_REQUIRED_AFTER_NON_STRONG_BIOMETRICS_TIMEOUT to
+                    Pair("Enter second factor PIN", null),
+            )
+        }
+
+    @Test
+    fun biometricSecondFactorPin_wrongPinMessage() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            kosmos.fakeFingerprintPropertyRepository.supportsSideFps()
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthEnrolledAndEnabled(true)
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthCurrentlyAllowed(true)
+            runCurrent()
+            // A repeated attempt with the primary credential, which is the last one when the second
+            // factor PIN is entered.
+            bouncerInteractor.authenticate(wrongCred)
+            runCurrent()
+            bouncerInteractor.authenticate(wrongCred)
+            runCurrent()
+            assertThat(message?.secondaryText).isEqualTo(duplicateCredString)
+            kosmos.requireBiometricSecondFactor()
+            whenever(kosmos.lockPatternUtils.checkBiometricSecondFactorPin(any(), any()))
+                .thenReturn(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG)
+
+            bouncerInteractor.authenticate(
+                listOf(1, 2, 3, 4),
+                authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+            )
+            runCurrent()
+
+            // Doesn't suggest the fingerprint, which has already matched.
+            assertThat(message?.text).isEqualTo("Wrong second factor PIN. Try again.")
+            assertThat(message?.secondaryText.isNullOrBlank()).isTrue()
+
+            advanceTimeBy(DEFAULT_MESSAGE_DURATION)
+            assertEnterSecondFactorPinMessage(message)
+        }
 
     @Test
     fun defaultMessage_mapsToDeviceEntryRestrictionReason_whenTrustAgentIsEnabled() =
@@ -958,6 +1126,65 @@ class BouncerMessageViewModelTest : SysuiTestCase() {
     }
 
     @Test
+    fun faceMessages_whileBiometricSecondFactorPinIsRequired_keepDefaultMessage() =
+        testScope.runTest {
+            assumeBiometricSecondFactorPinIsAskedFor()
+            val message by collectLastValue(underTest.message)
+            kosmos.fakeUserRepository.setSelectedUserInfo(PRIMARY_USER)
+            kosmos.fakeBiometricSettingsRepository.setIsFaceAuthEnrolledAndEnabled(true)
+            kosmos.fakeBiometricSettingsRepository.setIsFaceAuthCurrentlyAllowed(true)
+            runCurrent()
+            kosmos.fakeDeviceEntryFaceAuthRepository.setAuthenticationStatus(
+                FailedFaceAuthenticationStatus(createdAt = 1)
+            )
+            runCurrent()
+            assertThat(message?.text).isEqualTo("Face not recognized")
+
+            // Face unlock is ignored for a user with a second factor, but face auth still runs.
+            kosmos.requireBiometricSecondFactor()
+            kosmos.fakeDeviceEntryFaceAuthRepository.setAuthenticationStatus(
+                FailedFaceAuthenticationStatus(createdAt = 2)
+            )
+            runCurrent()
+            assertEnterSecondFactorPinMessage(message)
+
+            // Lockout of a face sensor that isn't class 3.
+            kosmos.fakeDeviceEntryFaceAuthRepository.setAuthenticationStatus(
+                ErrorFaceAuthenticationStatus(
+                    BiometricFaceConstants.FACE_ERROR_LOCKOUT,
+                    "locked out",
+                    createdAt = 3,
+                )
+            )
+            runCurrent()
+            assertEnterSecondFactorPinMessage(message)
+
+            kosmos.fakeFacePropertyRepository.setSensorInfo(
+                FaceSensorInfo(1, SensorStrength.STRONG)
+            )
+            kosmos.fakeDeviceEntryFaceAuthRepository.setAuthenticationStatus(
+                ErrorFaceAuthenticationStatus(
+                    BiometricFaceConstants.FACE_ERROR_LOCKOUT,
+                    "locked out",
+                    createdAt = 4,
+                )
+            )
+            runCurrent()
+            assertEnterSecondFactorPinMessage(message)
+
+            // A face auth failure has another message when fingerprint is allowed on the bouncer.
+            kosmos.fakeFingerprintPropertyRepository.supportsSideFps()
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthEnrolledAndEnabled(true)
+            kosmos.fakeBiometricSettingsRepository.setIsFingerprintAuthCurrentlyAllowed(true)
+            runCurrent()
+            kosmos.fakeDeviceEntryFaceAuthRepository.setAuthenticationStatus(
+                FailedFaceAuthenticationStatus(createdAt = 5)
+            )
+            runCurrent()
+            assertEnterSecondFactorPinMessage(message)
+        }
+
+    @Test
     fun startLockdownCountdown_onActivatedShowsLargerUnits() = testScope.runTest {
         val bouncerMessage by collectLastValue(underTest.message)
         val lockout = 200.seconds
@@ -1100,6 +1327,11 @@ class BouncerMessageViewModelTest : SysuiTestCase() {
 
     private fun assertTryAgainMessage(message: String?, time: Int) {
         assertThat(message).contains("Try again in $time second")
+    }
+
+    private fun assertEnterSecondFactorPinMessage(message: MessageViewModel?) {
+        assertThat(message?.text).isEqualTo("Enter second factor PIN")
+        assertThat(message?.secondaryText.isNullOrBlank()).isTrue()
     }
 
     private fun assertLockedOutMessage(message: String?) {
