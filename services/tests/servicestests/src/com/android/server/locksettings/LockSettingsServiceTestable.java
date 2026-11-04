@@ -79,6 +79,8 @@ public class LockSettingsServiceTestable extends LockSettingsService {
         private Duration mTimeSinceBoot;
         private KeyStore mKeyStore;
         private KeyStoreAuthorization mKeyStoreAuthorization;
+        private final DuressPasswordHelper mDuressPasswordHelper =
+                mock(DuressPasswordHelper.class);
         Runnable mInvalidateLockoutEndTimeCacheMock;
         private Duration mPrevCredValidityPeriodOverride = null;
 
@@ -211,7 +213,11 @@ public class LockSettingsServiceTestable extends LockSettingsService {
         public DuressPasswordHelper getDuressPasswordHelper(LockSettingsService lockSettingsService,
                 LockSettingsStorage lockSettingsStorage,
                 SyntheticPasswordManager syntheticPasswordManager) {
-            return mock(DuressPasswordHelper.class);
+            return mDuressPasswordHelper;
+        }
+
+        DuressPasswordHelper getDuressPasswordHelper() {
+            return mDuressPasswordHelper;
         }
 
         @Override

@@ -563,6 +563,11 @@ class SyntheticPasswordManager {
                 mStorage.listSyntheticPasswordProtectorsForUser(SP_BLOB_NAME, userId)) {
             destroyLskfBasedProtector(protectorId, userId);
         }
+        // A biometric second factor PIN isn't a protector: it has PasswordData, but no SP blob.
+        for (long id :
+                mStorage.listSyntheticPasswordProtectorsForUser(PASSWORD_DATA_NAME, userId)) {
+            destroyLskfBasedProtector(id, userId);
+        }
         // Remove potential persistent state (in RPMB), to prevent them from accumulating and
         // causing problems.
         try {
@@ -1009,7 +1014,7 @@ class SyntheticPasswordManager {
             int userId,
             boolean setupPrevCred,
             boolean preservePrevCred) {
-        long newProtectorId = generateProtectorId();
+        long newProtectorId = generateProtectorId(userId);
         int pinLength = derivePinLength(credential.size(), credential.isPin(), userId);
         // There's no need to store password data about an empty LSKF.
         PasswordData pwd =
@@ -1500,7 +1505,8 @@ class SyntheticPasswordManager {
      */
     public long addPendingToken(byte[] token, @TokenType int type, int userId,
             @Nullable EscrowTokenStateChangeCallback changeCallback) {
-        long tokenHandle = generateProtectorId(); // tokenHandle is reused as protectorId later
+        // tokenHandle is reused as protectorId later
+        long tokenHandle = generateProtectorId(userId);
         if (!tokenMap.containsKey(userId)) {
             tokenMap.put(userId, new ArrayMap<>());
         }
@@ -2403,18 +2409,192 @@ class SyntheticPasswordManager {
         SyntheticPasswordCrypto.destroyProtectorKey(mKeyStore, keyAlias);
     }
 
-    private static long generateProtectorId() {
-        while (true) {
-            final long result = SecureRandomUtils.randomLong();
-            if (result != NULL_PROTECTOR_ID) {
-                return result;
-            }
+    private long generateProtectorId(int userId) {
+        // Protector keys have a shared Keystore namespace across users. A second factor PIN
+        // may have only PasswordData, and a pending escrow token has no files yet.
+        Set<Long> used = new HashSet<>();
+        for (List<Long> ids :
+                mStorage.listSyntheticPasswordProtectorsForAllUsers(SP_BLOB_NAME).values()) {
+            used.addAll(ids);
         }
+        for (List<Long> ids :
+                mStorage.listSyntheticPasswordProtectorsForAllUsers(PASSWORD_DATA_NAME).values()) {
+            used.addAll(ids);
+        }
+        for (var tokens : tokenMap.values()) {
+            used.addAll(tokens.keySet());
+        }
+
+        long id;
+        do {
+            id = SecureRandomUtils.randomLong();
+            // A user being created may not yet appear in UserManager.getUsers().
+        } while (id == NULL_PROTECTOR_ID || used.contains(id)
+                || protectorExists(id, userId) || hasPasswordData(id, userId));
+        return id;
     }
 
     @VisibleForTesting
     static int fakeUserId(int userId) {
         return 100000 + userId;
+    }
+
+    // The biometric second factor PIN of a user is a Gatekeeper enrollment of the stretched PIN
+    // under its own fake user ID. Its PasswordData is stored under a random ID like the one of an
+    // LSKF-based protector, which also identifies it for the software rate-limiter. There's no
+    // synthetic password or other secret behind it, since the PIN only needs to be verified.
+    //
+    // PINs that were set by the previous implementation are secondary LSKF-based protectors, which
+    // have the same PasswordData and Gatekeeper enrollment. Their other files are left in place
+    // until the PIN is changed or removed, see destroyLskfBasedProtector().
+
+    @VisibleForTesting
+    static int fakeUserIdForBiometricSecondFactor(int userId) {
+        return 200000 + userId;
+    }
+
+    /**
+     * Creates a biometric second factor PIN. The caller is responsible for storing the returned
+     * ID and for destroying the previous PIN with {@link #destroyLskfBasedProtector}.
+     *
+     * @param autoConfirm whether to store the PIN length, which is only stored if the PIN is long
+     *     enough to be auto-confirmed
+     * @throws IllegalStateException if the PIN couldn't be enrolled into Gatekeeper
+     */
+    long createBiometricSecondFactorPin(IGateKeeperService gatekeeper, LockscreenCredential pin,
+            boolean autoConfirm, int userId) {
+        Preconditions.checkArgument(pin.isPin());
+        final long id = generateProtectorId(userId);
+        final int pinLength = autoConfirm
+                && pin.size() >= LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH
+                ? pin.size() : PIN_LENGTH_UNAVAILABLE;
+        final PasswordData pwd = PasswordData.create(pin.getType(), pinLength);
+        final int fakeUserId = fakeUserIdForBiometricSecondFactor(userId);
+        final byte[] stretchedPin = stretchLskf(pin, pwd);
+        final byte[] gkPassword = stretchedLskfToGkPassword(stretchedPin);
+        try {
+            // In case Gatekeeper enrollment leaves persistent state around (in RPMB), this will
+            // nuke it to prevent it from accumulating, like for LSKFs.
+            clearBiometricSecondFactorGatekeeperState(gatekeeper, userId);
+            Slogf.i(TAG, "Enrolling BSF PIN %016x for user %d into Gatekeeper",
+                    id, userId);
+            final GateKeeperResponse response;
+            try {
+                response = gatekeeper.enroll(fakeUserId, null, null, gkPassword);
+            } catch (RemoteException e) {
+                throw new IllegalStateException(
+                        "Failed to enroll BSF PIN for user " + userId, e);
+            }
+            if (response.getResponseCode() != GateKeeperResponse.RESPONSE_OK) {
+                throw new IllegalStateException(
+                        "Failed to enroll BSF PIN for user " + userId);
+            }
+            pwd.passwordHandle = response.getPayload();
+        } finally {
+            ArrayUtils.zeroize(stretchedPin);
+            ArrayUtils.zeroize(gkPassword);
+        }
+        try {
+            saveState(PASSWORD_DATA_NAME, pwd.toBytes(), id, userId);
+            syncState(userId);
+        } catch (IOException e) {
+            throw new IllegalStateException("Failed to write BSF PIN", e);
+        }
+        return id;
+    }
+
+    /** Returns whether {@code id} refers to a biometric second factor PIN of the user. */
+    boolean hasBiometricSecondFactorPin(long id, int userId) {
+        if (id == NULL_PROTECTOR_ID) {
+            return false;
+        }
+        // Secondary protectors of the previous implementation without a PIN don't have it.
+        final byte[] pwdDataBytes = loadState(PASSWORD_DATA_NAME, id, userId);
+        return pwdDataBytes != null
+                && PasswordData.fromBytes(pwdDataBytes).credentialType == CREDENTIAL_TYPE_PIN;
+    }
+
+    /**
+     * Verifies a biometric second factor PIN with Gatekeeper. The caller is responsible for
+     * applying the software rate-limiter.
+     */
+    VerifyCredentialResponse verifyBiometricSecondFactorPin(IGateKeeperService gatekeeper,
+            long id, LockscreenCredential pin, int userId) {
+        final byte[] pwdDataBytes = loadState(PASSWORD_DATA_NAME, id, userId);
+        if (pwdDataBytes == null) {
+            Slogf.e(TAG, "Biometric second factor PIN %016x of user %d not found", id, userId);
+            return VerifyCredentialResponse.OTHER_ERROR;
+        }
+        final PasswordData pwd = PasswordData.fromBytes(pwdDataBytes);
+        if (pwd.passwordHandle == null || !pin.checkAgainstStoredType(pwd.credentialType)) {
+            Slogf.e(TAG, "Invalid biometric second factor PIN %016x of user %d", id, userId);
+            return VerifyCredentialResponse.OTHER_ERROR;
+        }
+        final int fakeUserId = fakeUserIdForBiometricSecondFactor(userId);
+        final byte[] stretchedPin = stretchLskf(pin, pwd);
+        final byte[] gkPassword = stretchedLskfToGkPassword(stretchedPin);
+        try {
+            final GateKeeperResponse response;
+            try {
+                response = gatekeeper.verifyChallenge(fakeUserId, 0L, pwd.passwordHandle,
+                        gkPassword);
+            } catch (RemoteException e) {
+                Slog.e(TAG, "gatekeeper verify of biometric second factor PIN failed", e);
+                return VerifyCredentialResponse.OTHER_ERROR;
+            }
+            switch (response.getResponseCode()) {
+                case GateKeeperResponse.RESPONSE_OK:
+                    if (response.getShouldReEnroll()) {
+                        reEnrollBiometricSecondFactorPin(gatekeeper, id, pwd, gkPassword, userId);
+                    }
+                    return VerifyCredentialResponse.OK;
+                case GateKeeperResponse.RESPONSE_RETRY:
+                    return VerifyCredentialResponse.fromTimeout(response.getTimeout());
+                default:
+                    return VerifyCredentialResponse.OTHER_ERROR;
+            }
+        } finally {
+            ArrayUtils.zeroize(stretchedPin);
+            ArrayUtils.zeroize(gkPassword);
+        }
+    }
+
+    private void reEnrollBiometricSecondFactorPin(IGateKeeperService gatekeeper, long id,
+            PasswordData pwd, byte[] gkPassword, int userId) {
+        GateKeeperResponse response;
+        try {
+            response = gatekeeper.enroll(fakeUserIdForBiometricSecondFactor(userId),
+                    pwd.passwordHandle, gkPassword, gkPassword);
+        } catch (RemoteException e) {
+            Slog.w(TAG, "Failed to invoke gatekeeper.enroll", e);
+            response = GateKeeperResponse.ERROR;
+        }
+        if (response.getResponseCode() != GateKeeperResponse.RESPONSE_OK) {
+            Slog.w(TAG, "Failed to re-enroll BSF PIN for user " + userId);
+            return;
+        }
+        pwd.passwordHandle = response.getPayload();
+        try {
+            saveState(PASSWORD_DATA_NAME, pwd.toBytes(), id, userId);
+            syncState(userId);
+        } catch (IOException e) {
+            // The PIN has been verified, so this doesn't fail its check. Like for an LSKF, see
+            // unlockLskfBasedProtector(), continue in case Gatekeeper keeps accepting the old
+            // handle.
+            Slog.e(TAG, "Failed to write re-enrolled BSF PIN for user " + userId, e);
+        }
+    }
+
+    /**
+     * Removes the persistent Gatekeeper state of the biometric second factor PIN of a user. Must
+     * only be called when the user has no such PIN anymore, or right before enrolling a new one.
+     */
+    void clearBiometricSecondFactorGatekeeperState(IGateKeeperService gatekeeper, int userId) {
+        try {
+            gatekeeper.clearSecureUserId(fakeUserIdForBiometricSecondFactor(userId));
+        } catch (RemoteException e) {
+            Slog.w(TAG, "Failed to clear biometric second factor SID from gatekeeper", e);
+        }
     }
 
     @VisibleForTesting

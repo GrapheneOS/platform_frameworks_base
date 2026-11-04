@@ -222,4 +222,17 @@ public abstract class LockSettingsInternal {
      * @param listener The listener to be unregistered
      */
     public abstract void unregisterLockSettingsStateListener(LockSettingsStateListener listener);
+
+    /**
+     * Called with the hardware auth token of a successful keyguard biometric authentication before
+     * it's added to Keystore. If the user has a biometric second factor PIN, the token of a
+     * fingerprint match is held back until the PIN is verified, and the token of other biometrics
+     * is dropped, since they can't be completed with the PIN.
+     *
+     * @return true if the token must not be added to Keystore
+     */
+    public boolean holdBackAuthTokenForBiometricSecondFactor(@UserIdInt int userId,
+            byte[] authToken, boolean isFingerprint, boolean isStrongBiometric) {
+        return false;
+    }
 }
