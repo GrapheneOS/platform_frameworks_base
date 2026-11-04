@@ -99,6 +99,7 @@ sealed class AuthMethodBouncerViewModel(
                     interactor.authenticate(
                         input = request.input,
                         tryAutoConfirm = request.useAutoConfirm,
+                        authenticationMethod = authenticationMethod,
                     )
 
                 if (

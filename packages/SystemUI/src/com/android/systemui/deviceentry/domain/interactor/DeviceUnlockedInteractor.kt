@@ -97,6 +97,7 @@ constructor(
     private val lockAfterDelayInteractor: LockAfterDelayInteractor,
     private val userSwitcherRepository: UserSwitcherRepository,
     private val keyguardSoundInteractor: Lazy<KeyguardSoundInteractor>,
+    private val biometricSecondFactorInteractor: BiometricSecondFactorInteractor,
 ) : ExclusiveActivatable() {
     private val faceEnrolledAndEnabled = biometricSettingsInteractor.isFaceAuthEnrolledAndEnabled
     private val fingerprintEnrolledAndEnabled =
@@ -236,7 +237,20 @@ constructor(
                         .filter {
                             // check the biometric unlock came from the current selected user
                             selectedUserInteractor.getSelectedUserId() == it.userId
+                        }
+                        .filter { source ->
+                            // With a biometric second factor, a fingerprint match only unlocks the
+                            // device as BiometricSecondFactor, after the second factor PIN has been
+                            // entered. It can still dismiss the lockscreen of a device that is
+                            // unlocked already, e.g. by a trust agent. This is checked without
+                            // suspending to not delay fingerprint unlocks.
+                            source !is DeviceUnlockSource.Fingerprint ||
+                                deviceUnlockStatus.value.isUnlocked ||
+                                !biometricSecondFactorInteractor.isEnabled()
                         },
+                    biometricSecondFactorInteractor.unlockRequests.map {
+                        DeviceUnlockSource.BiometricSecondFactor
+                    },
                     trustInteractor.isTrusted.filter { it }.map { DeviceUnlockSource.TrustAgent },
                     onUnlockFromBouncer.map { DeviceUnlockSource.BouncerInput },
                     unlockForPowerButtonGestureRequests.receiveAsFlow().map {
@@ -304,6 +318,12 @@ constructor(
                             handleLockAndUnlockEvents()
                         }
                     }
+            }
+
+            launch {
+                deviceUnlockStatus.collect {
+                    biometricSecondFactorInteractor.onDeviceUnlockStatusChanged(it)
+                }
             }
 
             launch {

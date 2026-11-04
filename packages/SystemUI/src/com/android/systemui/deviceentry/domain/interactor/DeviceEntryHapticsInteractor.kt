@@ -16,6 +16,8 @@
 package com.android.systemui.deviceentry.domain.interactor
 
 import android.provider.Settings.System.LOCKSCREEN_SOUNDS_ENABLED
+import com.android.keyguard.KeyguardUpdateMonitor
+import com.android.keyguard.KeyguardUpdateMonitorCallback
 import com.android.keyguard.logging.BiometricUnlockLogger
 import com.android.systemui.Flags
 import com.android.systemui.biometrics.data.repository.FingerprintPropertyRepository
@@ -33,7 +35,9 @@ import com.android.systemui.util.kotlin.sample
 import com.android.systemui.util.settings.SystemSettings
 import com.android.systemui.util.time.SystemClock
 import javax.inject.Inject
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.combineTransform
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -60,6 +64,7 @@ constructor(
     private val logger: BiometricUnlockLogger,
     powerInteractor: PowerInteractor,
     keyguardInteractor: KeyguardInteractor,
+    keyguardUpdateMonitor: KeyguardUpdateMonitor,
     private val systemClock: SystemClock,
     dumpManager: DumpManager,
     private val systemSettings: SystemSettings,
@@ -88,8 +93,28 @@ constructor(
                 emit(recentPowerButtonPressThresholdMs * -1L - 1L)
             }
 
+    /** Emits when a fingerprint matched for a user with a biometric second factor. */
+    private val biometricSecondFactorRequired: Flow<Unit> = callbackFlow {
+        val callback =
+            object : KeyguardUpdateMonitorCallback() {
+                override fun onBiometricSecondFactorRequired(
+                    userId: Int,
+                    isStrongBiometric: Boolean,
+                ) {
+                    trySend(Unit)
+                }
+            }
+        keyguardUpdateMonitor.registerCallback(callback)
+        awaitClose { keyguardUpdateMonitor.removeCallback(callback) }
+    }
+
     private val playSuccessHapticOnDeviceEntryFromBiometricSource: Flow<Unit> =
-        deviceEntrySourceInteractor.deviceEntryFromBiometricSource
+        merge(
+                deviceEntrySourceInteractor.deviceEntryFromBiometricSource.map {},
+                // A fingerprint match that needs the biometric second factor isn't a device entry,
+                // but it gets the success haptic like one.
+                biometricSecondFactorRequired,
+            )
             .sample(
                 combine(
                     powerButtonSideFpsEnrolled,

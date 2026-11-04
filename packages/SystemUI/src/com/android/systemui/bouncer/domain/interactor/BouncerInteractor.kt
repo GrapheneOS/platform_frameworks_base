@@ -28,6 +28,7 @@ import com.android.compose.animation.scene.SceneKey
 import com.android.internal.logging.UiEventLogger
 import com.android.systemui.authentication.domain.interactor.AuthenticationInteractor
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel
+import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.BiometricSecondFactorPin
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Password
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Pattern
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Pin
@@ -42,6 +43,7 @@ import com.android.systemui.common.ui.domain.interactor.ConfigurationInteractor
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.deviceentry.domain.interactor.ActiveUnlockInteractor
+import com.android.systemui.deviceentry.domain.interactor.BiometricSecondFactorInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryFaceAuthInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryHapticsInteractor
 import com.android.systemui.log.SessionTracker
@@ -96,9 +98,55 @@ constructor(
     private val deviceProvisioningInteractor: DeviceProvisioningInteractor,
     private val selectedUserInteractor: SelectedUserInteractor,
     private val deviceEntryHapticsInteractor: DeviceEntryHapticsInteractor,
+    private val biometricSecondFactorInteractor: BiometricSecondFactorInteractor,
 ) {
     private val _onIncorrectBouncerInput = MutableSharedFlow<Unit>()
     val onIncorrectBouncerInput: SharedFlow<Unit> = _onIncorrectBouncerInput
+
+    /**
+     * The authentication method the bouncer asks for: [BiometricSecondFactorPin] while a
+     * fingerprint match of the selected user waits for the second factor PIN, otherwise the
+     * authentication method of the selected user.
+     */
+    val authenticationMethod: StateFlow<AuthenticationMethodModel> =
+        combine(
+                authenticationInteractor.authenticationMethod,
+                biometricSecondFactorInteractor.isRequired,
+                ::toBouncerAuthenticationMethod,
+            )
+            .stateIn(
+                applicationScope,
+                SharingStarted.Eagerly,
+                toBouncerAuthenticationMethod(
+                    authenticationInteractor.authenticationMethod.value,
+                    biometricSecondFactorInteractor.isRequired.value,
+                ),
+            )
+
+    /** Whether the auto confirm feature is enabled for the biometric second factor PIN. */
+    val isBiometricSecondFactorAutoConfirmEnabled: StateFlow<Boolean> =
+        biometricSecondFactorInteractor.isAutoConfirmEnabled
+
+    /** The length of the hinted biometric second factor PIN, or `null` to not show a hint. */
+    val biometricSecondFactorHintedPinLength: StateFlow<Int?> =
+        biometricSecondFactorInteractor.hintedPinLength
+
+    /** Whether the "enhanced PIN privacy" setting is enabled for the second factor PIN. */
+    val isBiometricSecondFactorPinEnhancedPrivacyEnabled: StateFlow<Boolean> =
+        biometricSecondFactorInteractor.isPinEnhancedPrivacyEnabled
+
+    /**
+     * Emits when the biometric second factor PIN gets locked out, after which the bouncer asks for
+     * the primary authentication method.
+     */
+    val onBiometricSecondFactorLockedOut: Flow<Unit> = biometricSecondFactorInteractor.onLockedOut
+
+    /**
+     * Emits when the biometric second factor PIN was entered too long after the fingerprint match
+     * to complete it, after which the bouncer asks for the primary authentication method.
+     */
+    val onBiometricSecondFactorMatchExpired: Flow<Unit> =
+        biometricSecondFactorInteractor.onMatchExpired
 
     /** Whether a user switch is currently in progress. */
     val isUserSwitching: StateFlow<Boolean> = selectedUserInteractor.isUserSwitching
@@ -151,7 +199,7 @@ constructor(
     val isOneHandedModeSupported: StateFlow<Boolean> =
         combine(
                 isUserSwitcherVisible,
-                authenticationInteractor.authenticationMethod,
+                authenticationMethod,
                 configurationInteractor.onAnyConfigurationChange,
             ) { userSwitcherVisible, authMethod, _ ->
                 calculateIsOneHandedModeSupported(userSwitcherVisible, authMethod)
@@ -165,7 +213,7 @@ constructor(
                             calculateIsUserSwitcherVisible(
                                 authenticationInteractor.authenticationMethod.value
                             ),
-                        authMethod = authenticationInteractor.authenticationMethod.value,
+                        authMethod = authenticationMethod.value,
                     ),
             )
 
@@ -362,11 +410,15 @@ constructor(
      *   different things, based on the current authentication method.
      * @param tryAutoConfirm `true` if called while the user inputs the code, without an explicit
      *   request to validate.
+     * @param authenticationMethod The authentication method of the UI that the input was entered
+     *   in. Input entered for the biometric second factor PIN is never checked against the primary
+     *   credential, and vice versa.
      * @return The result of this authentication attempt.
      */
     suspend fun authenticate(
         input: List<Any>,
         tryAutoConfirm: Boolean = false,
+        authenticationMethod: AuthenticationMethodModel? = null,
     ): AuthenticationResult {
         if (input.isEmpty()) {
             return AuthenticationResult.SKIPPED
@@ -375,6 +427,22 @@ constructor(
         if (authenticationInteractor.authenticationMethod.value == Sim) {
             // SIM is authenticated in SimBouncerInteractor.
             return AuthenticationResult.SKIPPED
+        }
+
+        if (authenticationMethod == BiometricSecondFactorPin) {
+            val authResult =
+                applicationScope
+                    .async { biometricSecondFactorInteractor.authenticate(input, tryAutoConfirm) }
+                    .await()
+            // After a lockout or an expired fingerprint match, the bouncer asks for the primary
+            // authentication method instead and shows a dialog.
+            if (
+                authResult == AuthenticationResult.FAILED &&
+                    biometricSecondFactorInteractor.isPending
+            ) {
+                _onIncorrectBouncerInput.emit(Unit)
+            }
+            return authResult
         }
 
         // Switching to the application scope here since this method is often called from
@@ -429,6 +497,22 @@ constructor(
     }
 
     fun shouldPlayUnlockSound() = deviceEntryHapticsInteractor.isEntrySoundEnabled()
+
+    /** Notifies that the biometric second factor PIN UI has been hidden. */
+    fun onBiometricSecondFactorUiHidden() {
+        biometricSecondFactorInteractor.onUiHidden()
+    }
+
+    private fun toBouncerAuthenticationMethod(
+        authenticationMethod: AuthenticationMethodModel,
+        isBiometricSecondFactorRequired: Boolean,
+    ): AuthenticationMethodModel =
+        // Not instead of a pattern: pattern unlock isn't supported.
+        if (isBiometricSecondFactorRequired && authenticationMethod in setOf(Pin, Password)) {
+            BiometricSecondFactorPin
+        } else {
+            authenticationMethod
+        }
 
     private fun mapBackEventProgressToScale(progress: Float): Float {
         // TODO(b/263819310): Update the interpolator to match spec.

@@ -224,6 +224,15 @@ public class KeyguardUpdateMonitorCallback {
             boolean isStrongBiometric) { }
 
     /**
+     * Called instead of {@link #onBiometricAuthenticated} when a fingerprint matched for a user
+     * with a biometric second factor. The match doesn't unlock anything until the second factor
+     * PIN is verified (see {@link KeyguardUpdateMonitor#onBiometricSecondFactorVerified}), so it
+     * must not be treated as an authentication.
+     * @param userId the user id for which the fingerprint matched
+     */
+    public void onBiometricSecondFactorRequired(int userId, boolean isStrongBiometric) { }
+
+    /**
      * Called when a biometric is detected but not successfully authenticated.
      * @param userId the user id for which the biometric sample was detected
      * @param biometricSourceType

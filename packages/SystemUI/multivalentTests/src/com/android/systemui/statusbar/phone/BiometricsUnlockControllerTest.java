@@ -39,6 +39,7 @@ import static org.mockito.Mockito.when;
 
 import static java.util.Collections.emptySet;
 
+import android.hardware.biometrics.BiometricFingerprintConstants;
 import android.hardware.biometrics.BiometricSourceType;
 import android.hardware.fingerprint.FingerprintManager;
 import android.os.Handler;
@@ -224,6 +225,79 @@ public class BiometricsUnlockControllerTest extends SysuiTestCase {
         biometricUnlockController.addListener(mBiometricUnlockEventsListener);
 
         return biometricUnlockController;
+    }
+
+    @Test
+    public void onBiometricSecondFactorRequired_notInteractive_showsBouncer() {
+        when(mUpdateMonitor.isDeviceInteractive()).thenReturn(false);
+        when(mKeyguardStateController.isShowing()).thenReturn(true);
+        // These would allow unlocking with a regular match.
+        when(mUpdateMonitor.isUnlockingWithBiometricAllowed(anyBoolean())).thenReturn(true);
+        when(mDozeScrimController.isPulsing()).thenReturn(true);
+        when(mKeyguardStateController.isMethodSecure()).thenReturn(true);
+
+        mBiometricUnlockController.onBiometricSecondFactorRequired(UserHandle.USER_CURRENT, true);
+
+        verify(mStatusBarKeyguardViewManager).showPrimaryBouncer(anyBoolean(),
+                eq("BiometricUnlockController#MODE_SHOW_BOUNCER"));
+        verify(mStatusBarKeyguardViewManager, never()).notifyKeyguardAuthenticated(anyBoolean());
+        verify(mKeyguardViewMediator, never()).onWakeAndUnlocking(anyBoolean());
+        assertThat(mBiometricUnlockController.getMode())
+                .isEqualTo(BiometricUnlockController.MODE_SHOW_BOUNCER);
+    }
+
+    @Test
+    public void onBiometricSecondFactorRequired_interactive_showsBouncer() {
+        when(mUpdateMonitor.isDeviceInteractive()).thenReturn(true);
+        when(mKeyguardStateController.isShowing()).thenReturn(true);
+        // This would allow unlocking with a regular match.
+        when(mUpdateMonitor.isUnlockingWithBiometricAllowed(anyBoolean())).thenReturn(true);
+        when(mStatusBarKeyguardViewManager.isBouncerShowing()).thenReturn(false);
+
+        mBiometricUnlockController.onBiometricSecondFactorRequired(UserHandle.USER_CURRENT, true);
+
+        verify(mStatusBarKeyguardViewManager).showPrimaryBouncer(anyBoolean(),
+                eq("BiometricUnlockController#MODE_SHOW_BOUNCER"));
+        verify(mStatusBarKeyguardViewManager, never()).notifyKeyguardAuthenticated(anyBoolean());
+        assertThat(mBiometricUnlockController.getMode())
+                .isEqualTo(BiometricUnlockController.MODE_SHOW_BOUNCER);
+    }
+
+    @Test
+    public void onBiometricSecondFactorRequired_goingToSleep_clearsMatch() {
+        when(mUpdateMonitor.isGoingToSleep()).thenReturn(true);
+
+        mBiometricUnlockController.onBiometricSecondFactorRequired(UserHandle.USER_CURRENT, true);
+        mBiometricUnlockController.mWakefulnessObserver.onFinishedGoingToSleep();
+
+        verify(mUpdateMonitor).clearFingerprintRecognized();
+        verify(mHandler, never()).post(any());
+        verify(mStatusBarKeyguardViewManager, never()).showPrimaryBouncer(anyBoolean(),
+                anyString());
+    }
+
+    @Test
+    public void onBiometricSecondFactorRequired_goingToSleep_releasesWakeLock() {
+        // A real wake lock, since WakeLock can't be mocked when this test is run with Robolectric.
+        PowerManager.WakeLock wakeLock = mContext.getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "BiometricsUnlockControllerTest");
+        when(mPowerManager.newWakeLock(anyInt(), anyString())).thenReturn(wakeLock);
+        when(mStatusBarStateController.isDozing()).thenReturn(true);
+        when(mUpdateMonitor.isGoingToSleep()).thenReturn(true);
+        try {
+            mBiometricUnlockController.onBiometricAcquired(BiometricSourceType.FINGERPRINT,
+                    BiometricFingerprintConstants.FINGERPRINT_ACQUIRED_GOOD);
+            assertThat(wakeLock.isHeld()).isTrue();
+
+            mBiometricUnlockController.onBiometricSecondFactorRequired(UserHandle.USER_CURRENT,
+                    true);
+
+            assertThat(wakeLock.isHeld()).isFalse();
+        } finally {
+            if (wakeLock.isHeld()) {
+                wakeLock.release();
+            }
+        }
     }
 
     @Test

@@ -30,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.internal.widget.LockPatternUtils
+import com.android.internal.widget.lockPatternUtils
+import com.android.keyguard.keyguardUpdateMonitor
 import com.android.systemui.Flags
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.accessibility.data.repository.fakeAccessibilityRepository
@@ -39,6 +42,8 @@ import com.android.systemui.authentication.domain.interactor.authenticationInter
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel
 import com.android.systemui.authentication.shared.model.AuthenticationResult
 import com.android.systemui.bouncer.data.repository.fakeSimBouncerRepository
+import com.android.systemui.deviceentry.domain.interactor.biometricSecondFactorInteractor
+import com.android.systemui.deviceentry.domain.interactor.requireBiometricSecondFactor
 import com.android.systemui.haptics.msdl.bouncerHapticPlayer
 import com.android.systemui.haptics.msdl.fakeMSDLPlayer
 import com.android.systemui.keyboard.data.repository.keyboardRepository
@@ -52,6 +57,7 @@ import com.android.systemui.res.R
 import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.testKosmos
+import com.android.systemui.user.domain.interactor.selectedUserInteractor
 import com.google.android.msdl.data.model.MSDLToken
 import com.google.common.truth.Truth.assertThat
 import kotlin.time.Duration.Companion.seconds
@@ -63,6 +69,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.never
 import org.mockito.kotlin.times
 import org.mockito.kotlin.verify
+import org.mockito.kotlin.whenever
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
@@ -111,6 +118,79 @@ class PinBouncerViewModelTest : SysuiTestCase() {
                 )
 
             assertThat(underTest.isSimAreaVisible).isTrue()
+        }
+
+    @Test
+    fun biometricSecondFactorPin_usesSecondFactorPinSettings() =
+        kosmos.runTest {
+            val userId = selectedUserInteractor.getSelectedUserId()
+            whenever(lockPatternUtils.isBiometricSecondFactorEnabled(userId)).thenReturn(true)
+            // Only available if auto confirm was enabled when the PIN was set.
+            whenever(lockPatternUtils.getBiometricSecondFactorPinLength(userId)).thenReturn(6)
+            fakeAuthenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            fakeAuthenticationRepository.setAutoConfirmFeatureEnabled(false)
+            requireBiometricSecondFactor()
+            val underTest =
+                pinBouncerViewModelFactory.create(
+                    isInputEnabled = { true },
+                    onIntentionalUserInput = {},
+                    authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    bouncerHapticPlayer = bouncerHapticPlayer,
+                )
+            underTest.activateIn(testScope)
+            val hintedPinLength by collectLastValue(underTest.hintedPinLength)
+
+            assertThat(hintedPinLength).isEqualTo(6)
+            assertThat(underTest.confirmButtonAppearance).isEqualTo(ActionButtonAppearance.Hidden)
+        }
+
+    @Test
+    fun biometricSecondFactorPin_withoutAutoConfirm_confirmButtonIsShown() =
+        kosmos.runTest {
+            val userId = selectedUserInteractor.getSelectedUserId()
+            whenever(lockPatternUtils.isBiometricSecondFactorEnabled(userId)).thenReturn(true)
+            whenever(lockPatternUtils.getBiometricSecondFactorPinLength(userId))
+                .thenReturn(LockPatternUtils.PIN_LENGTH_UNAVAILABLE)
+            fakeAuthenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            // Auto confirm of the primary PIN doesn't apply to the second factor PIN, which can
+            // only be submitted with the confirm button then.
+            fakeAuthenticationRepository.setAutoConfirmFeatureEnabled(true)
+            requireBiometricSecondFactor()
+            val underTest =
+                pinBouncerViewModelFactory.create(
+                    isInputEnabled = { true },
+                    onIntentionalUserInput = {},
+                    authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    bouncerHapticPlayer = bouncerHapticPlayer,
+                )
+            underTest.activateIn(testScope)
+            runCurrent()
+
+            assertThat(underTest.confirmButtonAppearance).isEqualTo(ActionButtonAppearance.Shown)
+        }
+
+    @Test
+    fun biometricSecondFactorPin_deactivated_dropsFingerprintMatch() =
+        kosmos.runTest {
+            fakeAuthenticationRepository.setAuthenticationMethod(AuthenticationMethodModel.Pin)
+            requireBiometricSecondFactor()
+            val isRequired by collectLastValue(biometricSecondFactorInteractor.isRequired)
+            val underTest =
+                pinBouncerViewModelFactory.create(
+                    isInputEnabled = { true },
+                    onIntentionalUserInput = {},
+                    authenticationMethod = AuthenticationMethodModel.BiometricSecondFactorPin,
+                    bouncerHapticPlayer = bouncerHapticPlayer,
+                )
+            val activation = underTest.activateIn(testScope)
+            runCurrent()
+            assertThat(isRequired).isTrue()
+
+            activation.cancel()
+            runCurrent()
+
+            assertThat(isRequired).isFalse()
+            verify(keyguardUpdateMonitor).clearFingerprintRecognized()
         }
 
     @Test

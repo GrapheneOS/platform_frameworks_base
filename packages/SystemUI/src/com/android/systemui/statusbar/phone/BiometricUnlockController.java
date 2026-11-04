@@ -511,6 +511,27 @@ public class BiometricUnlockController extends KeyguardUpdateMonitorCallback imp
         }
     }
 
+    @Override
+    public void onBiometricSecondFactorRequired(int userId, boolean isStrongBiometric) {
+        Trace.beginSection("BiometricUnlockController#onBiometricSecondFactorRequired");
+        try {
+            if (mUpdateMonitor.isGoingToSleep()) {
+                // The second factor PIN can't be entered while the device is going to sleep, so
+                // drop the match instead of deferring it like an authentication.
+                mUpdateMonitor.clearFingerprintRecognized();
+                // Nothing is going to wake up the device for the match and release the wake lock.
+                releaseBiometricWakeLock();
+                return;
+            }
+            mKeyguardViewMediator.userActivity();
+            // The match doesn't unlock by itself, so it's handled like a detected fingerprint: wake
+            // up the device and show the bouncer, which asks for the second factor PIN.
+            startWakeAndUnlock(MODE_SHOW_BOUNCER, BiometricUnlockSource.FINGERPRINT_SENSOR, userId);
+        } finally {
+            Trace.endSection();
+        }
+    }
+
     /**
      * Wake and unlock the device in response to successful authentication using biometrics.
      * @param biometricSourceType Biometric source that was used to authenticate.

@@ -20,6 +20,7 @@ import android.content.res.Resources
 import android.security.Flags.secureLockDevice
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Biometric
+import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.BiometricSecondFactorPin
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Password
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Pattern
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel.Pin
@@ -84,6 +85,7 @@ object BouncerMessageStrings {
             Pattern -> patternDefaultMessage(fpAuthIsAllowed)
             Password -> passwordDefaultMessage(fpAuthIsAllowed)
             Pin -> pinDefaultMessage(fpAuthIsAllowed)
+            BiometricSecondFactorPin -> R.string.keyguard_enter_biometric_second_factor_pin
             else -> 0
         }
 
@@ -107,7 +109,13 @@ object BouncerMessageStrings {
             secureLockDevice() && secureLockDeviceEnabled ->
                 Pair(R.string.kg_prompt_title_after_secure_lock_device, wrongInputMessage)
             wrongInputMessage != 0 ->
-                Pair(wrongInputMessage, incorrectSecurityInputSecondaryMessage(fpAuthIsAllowed))
+                Pair(
+                    wrongInputMessage,
+                    // A fingerprint has already matched when the second factor PIN is asked for.
+                    incorrectSecurityInputSecondaryMessage(
+                        fpAuthIsAllowed && securityMode != BiometricSecondFactorPin
+                    ),
+                )
             else -> EmptyMessage
         }
     }
@@ -117,6 +125,7 @@ object BouncerMessageStrings {
             Pattern -> R.string.kg_wrong_pattern_try_again
             Password -> R.string.kg_wrong_password_try_again
             Pin -> R.string.kg_wrong_pin_try_again
+            BiometricSecondFactorPin -> R.string.kg_wrong_biometric_second_factor_pin_try_again
             else -> 0
         }
 
@@ -139,6 +148,7 @@ object BouncerMessageStrings {
             Pattern -> Pair(primaryMessage, R.string.kg_bio_try_again_or_pattern)
             Password -> Pair(primaryMessage, R.string.kg_bio_try_again_or_password)
             Pin -> Pair(primaryMessage, R.string.kg_bio_try_again_or_pin)
+            BiometricSecondFactorPin -> biometricSecondFactorPinMessage()
             else -> EmptyMessage
         }
     }
@@ -155,6 +165,7 @@ object BouncerMessageStrings {
                 Pattern -> Pair(primaryMessage, R.string.kg_bio_try_again_or_pattern)
                 Password -> Pair(primaryMessage, R.string.kg_bio_try_again_or_password)
                 Pin -> Pair(primaryMessage, R.string.kg_bio_try_again_or_pin)
+                BiometricSecondFactorPin -> biometricSecondFactorPinMessage()
                 else -> EmptyMessage
             }
         }
@@ -169,6 +180,7 @@ object BouncerMessageStrings {
             Pattern -> Pair(patternDefaultMessage(true), secondaryMsg)
             Password -> Pair(passwordDefaultMessage(true), secondaryMsg)
             Pin -> Pair(pinDefaultMessage(true), secondaryMsg)
+            BiometricSecondFactorPin -> biometricSecondFactorPinMessage()
             else -> EmptyMessage
         }
     }
@@ -345,6 +357,7 @@ object BouncerMessageStrings {
             Pattern -> Pair(patternDefaultMessage(fpAuthIsAllowed), secondaryMsg)
             Password -> Pair(passwordDefaultMessage(fpAuthIsAllowed), secondaryMsg)
             Pin -> Pair(pinDefaultMessage(fpAuthIsAllowed), secondaryMsg)
+            BiometricSecondFactorPin -> biometricSecondFactorPinMessage()
             else -> EmptyMessage
         }
     }
@@ -367,6 +380,7 @@ object BouncerMessageStrings {
             Password ->
                 Pair(passwordDefaultMessage(false), R.string.kg_bio_too_many_attempts_password)
             Pin -> Pair(pinDefaultMessage(false), R.string.kg_bio_too_many_attempts_pin)
+            BiometricSecondFactorPin -> biometricSecondFactorPinMessage()
             else -> EmptyMessage
         }
     }
@@ -446,4 +460,12 @@ object BouncerMessageStrings {
         return if (fingerprintAllowed) R.string.kg_unlock_with_password_or_fp
         else R.string.keyguard_enter_password
     }
+
+    /**
+     * The message that's kept for face and fingerprint events while the second factor PIN is asked
+     * for. They don't apply to it: a fingerprint has already matched, and face unlock is ignored
+     * for a user with a second factor.
+     */
+    private fun biometricSecondFactorPinMessage(): BouncerMessagePair =
+        defaultMessage(BiometricSecondFactorPin, fpAuthIsAllowed = false)
 }

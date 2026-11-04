@@ -42,5 +42,8 @@ sealed class DeviceUnlockSource(val dismissesLockscreen: Boolean) {
 
     data object SecureLockDeviceTwoFactorAuth : DeviceUnlockSource(dismissesLockscreen = true)
 
+    /** A fingerprint match that was completed by entering the biometric second factor PIN. */
+    data object BiometricSecondFactor : DeviceUnlockSource(dismissesLockscreen = true)
+
     data object UnlockedPowerButtonGesture : DeviceUnlockSource(dismissesLockscreen = true)
 }

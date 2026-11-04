@@ -19,6 +19,8 @@ package com.android.systemui.deviceentry.domain.interactor
 import android.provider.Settings.System.LOCKSCREEN_SOUNDS_ENABLED
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
+import com.android.keyguard.KeyguardUpdateMonitorCallback
+import com.android.keyguard.keyguardUpdateMonitor
 import com.android.systemui.SysuiTestCase
 import com.android.systemui.biometrics.data.repository.fingerprintPropertyRepository
 import com.android.systemui.biometrics.shared.model.FingerprintSensorType
@@ -45,6 +47,9 @@ import com.android.systemui.util.settings.fakeSettings
 import com.google.common.truth.Truth.assertThat
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.mockito.kotlin.argumentCaptor
+import org.mockito.kotlin.atLeastOnce
+import org.mockito.kotlin.verify
 
 @SmallTest
 @RunWith(AndroidJUnit4::class)
@@ -184,11 +189,42 @@ class DeviceEntryHapticsInteractorTest : SysuiTestCase() {
         assertThat(deviceEntryHapticsInteractor.isEntrySoundEnabled()).isTrue()
     }
 
+    @Test
+    fun biometricSecondFactorRequired_vibrateSuccess() =
+        kosmos.runTest {
+            val playSuccessHaptic by
+                collectLastValue(deviceEntryHapticsInteractor.playSuccessHapticOnDeviceEntry)
+            enrollFingerprint(FingerprintSensorType.UDFPS_ULTRASONIC)
+            runCurrent()
+            biometricSecondFactorRequired()
+            assertThat(playSuccessHaptic).isNotNull()
+        }
+
+    @Test
+    fun powerButtonFPS_powerDown_biometricSecondFactorRequired_doNotVibrateSuccess() =
+        kosmos.runTest {
+            val playSuccessHaptic by
+                collectLastValue(deviceEntryHapticsInteractor.playSuccessHapticOnDeviceEntry)
+            enrollFingerprint(FingerprintSensorType.POWER_BUTTON)
+            kosmos.fakeKeyEventRepository.setPowerButtonDown(true)
+            runCurrent()
+            biometricSecondFactorRequired()
+            assertThat(playSuccessHaptic).isNull()
+        }
+
     private fun enterDeviceFromFingerprintUnlock() {
         kosmos.fakeKeyguardRepository.setBiometricUnlockSource(
             BiometricUnlockSource.FINGERPRINT_SENSOR
         )
         kosmos.fakeKeyguardRepository.setBiometricUnlockState(BiometricUnlockMode.WAKE_AND_DISMISS)
+    }
+
+    private fun biometricSecondFactorRequired() {
+        val callbacks = argumentCaptor<KeyguardUpdateMonitorCallback>()
+        verify(kosmos.keyguardUpdateMonitor, atLeastOnce()).registerCallback(callbacks.capture())
+        callbacks.allValues.forEach {
+            it.onBiometricSecondFactorRequired(/* userId= */ 0, /* isStrongBiometric= */ true)
+        }
     }
 
     private fun fingerprintFailure() {

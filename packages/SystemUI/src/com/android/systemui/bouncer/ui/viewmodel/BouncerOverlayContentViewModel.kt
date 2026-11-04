@@ -232,12 +232,12 @@ constructor(
         mutableStateOf(authenticationInteractor.lockoutEndTime == null)
 
     private val authenticationMethod: AuthenticationMethodModel? by
-        authenticationInteractor.authenticationMethod
+        bouncerInteractor.authenticationMethod
             .filter { it !is AuthenticationMethodModel.Biometric }
             .distinctUntilChanged()
             .hydratedStateOf(
                 initialValue =
-                    authenticationInteractor.authenticationMethod.value.takeIf {
+                    bouncerInteractor.authenticationMethod.value.takeIf {
                         it !is AuthenticationMethodModel.Biometric
                     }
             )
@@ -348,6 +348,26 @@ constructor(
             }
 
             launch {
+                bouncerInteractor.onBiometricSecondFactorLockedOut.collect {
+                    lockoutDialogMessage.value =
+                        applicationContext.getString(
+                            R.string.kg_biometric_second_factor_pin_locked_out_dialog_message
+                        )
+                }
+            }
+
+            launch {
+                bouncerInteractor.onBiometricSecondFactorMatchExpired.collect {
+                    // Explains why the bouncer switched away from the second factor PIN, before
+                    // more input meant for it can be entered on the new PIN pad.
+                    lockoutDialogMessage.value =
+                        applicationContext.getString(
+                            R.string.kg_biometric_second_factor_match_expired_dialog_message
+                        )
+                }
+            }
+
+            launch {
                 combine(
                         bouncerInteractor.isOneHandedModeSupported,
                         bouncerInteractor.lastRecordedLockscreenTouchPosition,
@@ -418,6 +438,17 @@ constructor(
                     authenticationMethod = authenticationMethod,
                     onIntentionalUserInput = ::onIntentionalUserInput,
                     isInputEnabled = { isInputEnabled },
+                    bouncerHapticPlayer = bouncerHapticPlayer,
+                )
+            is AuthenticationMethodModel.BiometricSecondFactorPin ->
+                pinViewModelFactory.create(
+                    authenticationMethod = authenticationMethod,
+                    onIntentionalUserInput = ::onIntentionalUserInput,
+                    // Input of the biometric second factor PIN is always enabled: the lockout that
+                    // disables isInputEnabled is the one of the primary authentication method, and
+                    // a lockout of the second factor PIN makes the bouncer ask for the primary
+                    // authentication method instead.
+                    isInputEnabled = { true },
                     bouncerHapticPlayer = bouncerHapticPlayer,
                 )
             is AuthenticationMethodModel.Password ->
