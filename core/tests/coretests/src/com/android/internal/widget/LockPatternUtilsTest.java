@@ -730,4 +730,47 @@ public class LockPatternUtilsTest {
                         mLockPatternUtils.setLockCredential(
                                 newCredential, oldCredential, USER_ID, /* flags= */ 0));
     }
+
+    @Test
+    public void isBiometricSecondFactorPinAutoConfirmPossible_onlyForLongPin() {
+        assertFalse(LockPatternUtils.isBiometricSecondFactorPinAutoConfirmPossible(
+                LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH - 1));
+        // Never if the UI support for it is turned off.
+        assertThat(LockPatternUtils.isBiometricSecondFactorPinAutoConfirmPossible(
+                LockPatternUtils.MIN_AUTO_PIN_REQUIREMENT_LENGTH))
+                .isEqualTo(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED);
+    }
+
+    @Test
+    public void setBiometricSecondFactorPin_autoConfirm_onlyPassedOnIfPossible() throws Exception {
+        configureTest(/* isSecure= */ true, false, 2);
+        final LockscreenCredential primaryCredential = LockscreenCredential.createPin("1234");
+
+        mLockPatternUtils.setBiometricSecondFactorPin(LockscreenCredential.createPin("12345"),
+                primaryCredential, /* autoConfirm= */ true, USER_ID);
+        verify(mLockSettings).setBiometricSecondFactorPin(any(), any(), eq(false), eq(USER_ID));
+
+        reset(mLockSettings);
+        mLockPatternUtils.setBiometricSecondFactorPin(LockscreenCredential.createPin("123456"),
+                primaryCredential, /* autoConfirm= */ true, USER_ID);
+        verify(mLockSettings).setBiometricSecondFactorPin(any(), any(),
+                eq(LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED),
+                eq(USER_ID));
+
+        reset(mLockSettings);
+        mLockPatternUtils.setBiometricSecondFactorPin(LockscreenCredential.createPin("123456"),
+                primaryCredential, /* autoConfirm= */ false, USER_ID);
+        verify(mLockSettings).setBiometricSecondFactorPin(any(), any(), eq(false), eq(USER_ID));
+    }
+
+    @Test
+    public void getBiometricSecondFactorPinLength_onlyReturnsStoredLengthIfUiSupportIsEnabled()
+            throws Exception {
+        configureTest(/* isSecure= */ true, false, 2);
+        when(mLockSettings.getBiometricSecondFactorPinLength(USER_ID)).thenReturn(6);
+
+        assertThat(mLockPatternUtils.getBiometricSecondFactorPinLength(USER_ID)).isEqualTo(
+                LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED
+                        ? 6 : LockPatternUtils.PIN_LENGTH_UNAVAILABLE);
+    }
 }

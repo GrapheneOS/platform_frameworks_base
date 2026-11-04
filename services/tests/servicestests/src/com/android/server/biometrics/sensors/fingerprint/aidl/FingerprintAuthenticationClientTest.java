@@ -31,6 +31,7 @@ import static org.mockito.Mockito.anyInt;
 import static org.mockito.Mockito.anyLong;
 import static org.mockito.Mockito.eq;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.same;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.when;
 import android.app.ActivityManager;
 import android.app.ActivityTaskManager;
 import android.content.ComponentName;
+import android.hardware.biometrics.BiometricAuthenticator;
 import android.hardware.biometrics.BiometricManager;
 import android.hardware.biometrics.BiometricRequestConstants;
 import android.hardware.biometrics.BiometricSourceType;
@@ -73,6 +75,7 @@ import androidx.test.filters.SmallTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.R;
+import com.android.server.LocalServices;
 import com.android.server.biometrics.log.BiometricContext;
 import com.android.server.biometrics.log.BiometricLogger;
 import com.android.server.biometrics.log.CallbackWithProbe;
@@ -84,6 +87,7 @@ import com.android.server.biometrics.sensors.AuthenticationStateListeners;
 import com.android.server.biometrics.sensors.ClientMonitorCallback;
 import com.android.server.biometrics.sensors.ClientMonitorCallbackConverter;
 import com.android.server.biometrics.sensors.LockoutTracker;
+import com.android.server.locksettings.LockSettingsInternal;
 
 import org.junit.Before;
 import org.junit.Rule;
@@ -792,5 +796,101 @@ public class FingerprintAuthenticationClientTest {
 
     private ArrayList<Byte> createHardwareAuthToken() {
         return new ArrayList<>(Collections.nCopies(69, Byte.valueOf("0")));
+    }
+
+    @Test
+    public void testKeyguardAuthToken_heldBackForBiometricSecondFactor() throws RemoteException {
+        final LockSettingsInternal lockSettings = addMockLockSettingsInternal(true);
+        try {
+            when(mClientMonitorCallbackConverter.getModality())
+                    .thenReturn(BiometricAuthenticator.TYPE_FINGERPRINT);
+            final FingerprintAuthenticationClient client = createKeyguardClient();
+            client.start(mCallback);
+            client.onAuthenticated(new Fingerprint("friendly", 1 /* fingerId */,
+                    2 /* deviceId */), true /* authenticated */, createHardwareAuthToken());
+
+            verify(lockSettings).holdBackAuthTokenForBiometricSecondFactor(eq(USER_ID), any(),
+                    eq(true) /* isFingerprint */, eq(true) /* isStrongBiometric */);
+            verify(mBiometricManager, never()).resetLockoutTimeBound(any(), any(), anyInt(),
+                    anyInt(), any());
+        } finally {
+            LocalServices.removeServiceForTest(LockSettingsInternal.class);
+        }
+    }
+
+    @Test
+    public void testKeyguardAuthToken_notHeldBackWithoutBiometricSecondFactor()
+            throws RemoteException {
+        final LockSettingsInternal lockSettings = addMockLockSettingsInternal(false);
+        try {
+            final FingerprintAuthenticationClient client = createKeyguardClient();
+            client.start(mCallback);
+            client.onAuthenticated(new Fingerprint("friendly", 1 /* fingerId */,
+                    2 /* deviceId */), true /* authenticated */, createHardwareAuthToken());
+
+            verify(lockSettings).holdBackAuthTokenForBiometricSecondFactor(eq(USER_ID), any(),
+                    anyBoolean(), anyBoolean());
+            verify(mBiometricManager).resetLockoutTimeBound(eq(mToken),
+                    eq(mContext.getOpPackageName()), anyInt(), anyInt(), any());
+        } finally {
+            LocalServices.removeServiceForTest(LockSettingsInternal.class);
+        }
+    }
+
+    @Test
+    public void testNonKeyguardAuthToken_notHeldBackForBiometricSecondFactor()
+            throws RemoteException {
+        final LockSettingsInternal lockSettings = addMockLockSettingsInternal(true);
+        try {
+            final FingerprintAuthenticationClient client = createClient(1 /* version */,
+                    true /* allowBackgroundAuthentication */, false /* isBiometricPrompt */,
+                    mClientMonitorCallbackConverter, mLockoutTracker);
+            client.start(mCallback);
+            client.onAuthenticated(new Fingerprint("friendly", 1 /* fingerId */,
+                    2 /* deviceId */), true /* authenticated */, createHardwareAuthToken());
+
+            verify(lockSettings, never()).holdBackAuthTokenForBiometricSecondFactor(anyInt(),
+                    any(), anyBoolean(), anyBoolean());
+            verify(mBiometricManager).resetLockoutTimeBound(eq(mToken),
+                    eq(mContext.getOpPackageName()), anyInt(), anyInt(), any());
+        } finally {
+            LocalServices.removeServiceForTest(LockSettingsInternal.class);
+        }
+    }
+
+    private LockSettingsInternal addMockLockSettingsInternal(boolean holdBackAuthTokens) {
+        final LockSettingsInternal lockSettings = mock(LockSettingsInternal.class);
+        when(lockSettings.holdBackAuthTokenForBiometricSecondFactor(anyInt(), any(),
+                anyBoolean(), anyBoolean())).thenReturn(holdBackAuthTokens);
+        LocalServices.removeServiceForTest(LockSettingsInternal.class);
+        LocalServices.addService(LockSettingsInternal.class, lockSettings);
+        return lockSettings;
+    }
+
+    private FingerprintAuthenticationClient createKeyguardClient() throws RemoteException {
+        when(mHal.getInterfaceVersion()).thenReturn(1);
+        final AidlSession aidl = new AidlSession(1, mHal, USER_ID, mAidlResponseHandler);
+        final FingerprintAuthenticateOptions options = new FingerprintAuthenticateOptions.Builder()
+                .setOpPackageName("test-owner")
+                .setUserId(USER_ID)
+                .setSensorId(SENSOR_ID)
+                .build();
+        return new FingerprintAuthenticationClient(mContext, () -> aidl, mToken, REQUEST_ID,
+                mClientMonitorCallbackConverter, OP_ID, false /* restricted */, options,
+                0 /* cookie */, false /* requireConfirmation */, mBiometricLogger,
+                mBiometricContext, true /* isStrongBiometric */, null /* taskStackListener */,
+                mUdfpsOverlayController, mAuthenticationStateListeners,
+                true /* allowBackgroundAuthentication */, mSensorProps, 0 /* biometricStrength */,
+                mLockoutTracker) {
+            @Override
+            protected ActivityTaskManager getActivityTaskManager() {
+                return mActivityTaskManager;
+            }
+
+            @Override
+            public boolean isKeyguard() {
+                return true;
+            }
+        };
     }
 }

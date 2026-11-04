@@ -35,10 +35,12 @@ import android.util.EventLog;
 import android.util.Log;
 import android.util.Slog;
 
+import com.android.server.LocalServices;
 import com.android.server.biometrics.BiometricsProto;
 import com.android.server.biometrics.Utils;
 import com.android.server.biometrics.log.BiometricContext;
 import com.android.server.biometrics.log.BiometricLogger;
+import com.android.server.locksettings.LockSettingsInternal;
 
 import java.util.ArrayList;
 import java.util.function.Supplier;
@@ -243,7 +245,8 @@ public abstract class AuthenticationClient<T, O extends AuthenticateOptions>
             }
 
             // For BP, BiometricService will add the authToken to Keystore.
-            if (!isBiometricPrompt()) {
+            if (!isBiometricPrompt()
+                    && !holdBackAuthTokenForBiometricSecondFactor(listener, byteToken)) {
                 if (mIsStrongBiometric) {
                     mBiometricManager.resetLockoutTimeBound(getToken(),
                             getContext().getOpPackageName(),
@@ -431,5 +434,26 @@ public abstract class AuthenticationClient<T, O extends AuthenticateOptions>
         } else {
             return BiometricRequestConstants.REASON_AUTH_OTHER;
         }
+    }
+
+    /**
+     * Holds back the auth token of a keyguard authentication if the user has a biometric second
+     * factor, see {@link LockSettingsInternal#holdBackAuthTokenForBiometricSecondFactor}. This
+     * also skips resetting the lockout of other sensors with it.
+     *
+     * @return true if the token must not be added to Keystore
+     */
+    private boolean holdBackAuthTokenForBiometricSecondFactor(
+            ClientMonitorCallbackConverter listener, byte[] authToken) {
+        if (!isKeyguard()) {
+            return false;
+        }
+        final LockSettingsInternal lockSettings =
+                LocalServices.getService(LockSettingsInternal.class);
+        return lockSettings != null && lockSettings.holdBackAuthTokenForBiometricSecondFactor(
+                getTargetUserId(), authToken,
+                listener != null
+                        && listener.getModality() == BiometricAuthenticator.TYPE_FINGERPRINT,
+                mIsStrongBiometric);
     }
 }

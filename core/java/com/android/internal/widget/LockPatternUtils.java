@@ -1270,6 +1270,199 @@ public class LockPatternUtils {
         return lockoutEndTime;
     }
 
+    private static final String LOCK_PIN_ENHANCED_PRIVACY_BIOMETRIC_SECOND_FACTOR =
+            "pin_enhanced_privacy_secondary";
+
+    /**
+     * How long after a fingerprint match the biometric second factor PIN can complete it.
+     * LockSettingsService doesn't release the auth token of an older match, see
+     * {@link #BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED}.
+     */
+    public static final long BIOMETRIC_SECOND_FACTOR_MATCH_TIMEOUT_MS = 12_000;
+
+    /**
+     * {@link #checkBiometricSecondFactorPin} result: the PIN is correct, and the fingerprint match
+     * that was waiting for it is complete.
+     */
+    public static final int BIOMETRIC_SECOND_FACTOR_PIN_OK = 0;
+
+    /** {@link #checkBiometricSecondFactorPin} result: the PIN is wrong. */
+    public static final int BIOMETRIC_SECOND_FACTOR_PIN_WRONG = 1;
+
+    /**
+     * {@link #checkBiometricSecondFactorPin} result: the PIN is locked out after too many wrong
+     * attempts, and the primary credential is required.
+     */
+    public static final int BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT = 2;
+
+    /**
+     * {@link #checkBiometricSecondFactorPin} result: the PIN is correct, but there's no recent
+     * fingerprint match that can be completed with it, usually because the PIN was entered too
+     * long after the match. A new fingerprint match is required. It's also the result when the PIN
+     * wasn't checked at all: for a user who has no biometric second factor PIN, and when
+     * LockSettingsService couldn't be reached.
+     */
+    public static final int BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED = 3;
+
+    @IntDef(prefix = {"BIOMETRIC_SECOND_FACTOR_"}, value = {
+            BIOMETRIC_SECOND_FACTOR_PIN_OK,
+            BIOMETRIC_SECOND_FACTOR_PIN_WRONG,
+            BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT,
+            BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface BiometricSecondFactorPinResult {}
+
+    /**
+     * Returns whether {@code userId} can have a biometric second factor. Profiles that share their
+     * parent's credential use the parent's keyguard, so they can't.
+     */
+    public boolean isBiometricSecondFactorSupported(int userId) {
+        return !isSpecialUserId(userId) && !isCredentialShareableWithParent(userId);
+    }
+
+    /**
+     * Whether the UI supports auto-confirmation of the biometric second factor PIN, i.e. checking
+     * the PIN as soon as it has been entered completely, without having to confirm it. When this
+     * is disabled, Settings doesn't offer it for a PIN that's being set, and the bouncer doesn't
+     * auto-confirm a PIN that it was enabled for, see {@link #getBiometricSecondFactorPinLength}.
+     * LockSettingsService supports it regardless.
+     */
+    public static final boolean BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED = false;
+
+    /**
+     * Returns whether auto-confirmation can be enabled for a biometric second factor PIN of the
+     * given length when it's set, see {@link #setBiometricSecondFactorPin}. Like for the primary
+     * PIN, it's limited to PINs that are long enough, since it reveals their length.
+     */
+    public static boolean isBiometricSecondFactorPinAutoConfirmPossible(int pinLength) {
+        return BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED
+                && pinLength >= MIN_AUTO_PIN_REQUIREMENT_LENGTH;
+    }
+
+    /**
+     * Sets the biometric second factor PIN of a user, or removes it if {@code pin} is None. The
+     * PIN is removed automatically when the primary credential is removed.
+     *
+     * @param primaryCredential the primary credential of the user, which must not be None
+     * @param autoConfirm whether the PIN can be auto-confirmed, which stores its length. Ignored
+     *     unless {@link #isBiometricSecondFactorPinAutoConfirmPossible} for the PIN.
+     * @return false if the primary credential is incorrect or None, or if the user doesn't
+     *     support a biometric second factor
+     */
+    public boolean setBiometricSecondFactorPin(@NonNull LockscreenCredential pin,
+            @NonNull LockscreenCredential primaryCredential, boolean autoConfirm, int userId) {
+        try {
+            return getLockSettings().setBiometricSecondFactorPin(pin, primaryCredential,
+                    autoConfirm && isBiometricSecondFactorPinAutoConfirmPossible(pin.size()),
+                    userId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
+     * Checks the biometric second factor PIN of a user to complete the recent fingerprint match
+     * that's waiting for it. When it matches, the hardware auth token of the fingerprint match is
+     * added to Keystore. Repeated failures lead to a lockout, which requires the primary
+     * credential.
+     *
+     * <p>The PIN is checked in the same way when no recent fingerprint match is waiting for it: a
+     * wrong PIN is counted as a failure, and a correct one gives
+     * {@link #BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED}.
+     *
+     * <p>Like for the primary credential, an attempt that isn't verified as correct is also checked
+     * against the duress PIN. This includes attempts during a lockout, which don't check the
+     * biometric second factor PIN itself.
+     *
+     * @throws IllegalStateException if called on the main thread.
+     */
+    public @BiometricSecondFactorPinResult int checkBiometricSecondFactorPin(
+            @NonNull LockscreenCredential pin, int userId) {
+        throwIfCalledOnMainThread();
+        try {
+            return getLockSettings().checkBiometricSecondFactorPin(pin, userId);
+        } catch (RemoteException e) {
+            Log.e(TAG, "failed to check biometric second factor PIN", e);
+            return BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED;
+        }
+    }
+
+    /** Invalidated together with the credential type cache. */
+    private final PropertyInvalidatedCache<Integer, Boolean> mBiometricSecondFactorEnabledCache =
+            new PropertyInvalidatedCache<>(4, PropertyInvalidatedCache.MODULE_SYSTEM,
+                    CREDENTIAL_TYPE_API, "isBiometricSecondFactorEnabled",
+                    new PropertyInvalidatedCache.QueryHandler<Integer, Boolean>() {
+                        @Override
+                        public Boolean apply(Integer userId) {
+                            try {
+                                return getLockSettings().isBiometricSecondFactorEnabled(userId);
+                            } catch (RemoteException e) {
+                                throw e.rethrowFromSystemServer();
+                            }
+                        }
+
+                        @Override
+                        public boolean shouldBypassCache(Integer userId) {
+                            return isSpecialUserId(userId);
+                        }
+                    });
+
+    /**
+     * Returns whether a user has a biometric second factor PIN, i.e. whether a fingerprint match
+     * only unlocks the device after that PIN is verified.
+     */
+    public boolean isBiometricSecondFactorEnabled(int userId) {
+        return mBiometricSecondFactorEnabledCache.query(userId);
+    }
+
+    /**
+     * Returns the length of the biometric second factor PIN of a user if it can be auto-confirmed,
+     * otherwise {@link #PIN_LENGTH_UNAVAILABLE}, which is also returned for every PIN if
+     * {@link #BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED} isn't set.
+     */
+    public int getBiometricSecondFactorPinLength(int userId) {
+        if (!BIOMETRIC_SECOND_FACTOR_PIN_AUTO_CONFIRM_UI_ENABLED) {
+            return PIN_LENGTH_UNAVAILABLE;
+        }
+        try {
+            return getLockSettings().getBiometricSecondFactorPinLength(userId);
+        } catch (RemoteException e) {
+            Log.e(TAG, "failed to get biometric second factor PIN length", e);
+            return PIN_LENGTH_UNAVAILABLE;
+        }
+    }
+
+    /**
+     * Drops the held back hardware auth tokens of fingerprint matches that are waiting for the
+     * biometric second factor PIN.
+     */
+    public void clearBiometricSecondFactorPendingAuthTokens() {
+        try {
+            getLockSettings().clearBiometricSecondFactorPendingAuthTokens();
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /** Like {@link #isPinEnhancedPrivacyEnabled}, for the biometric second factor PIN. */
+    public boolean isBiometricSecondFactorPinEnhancedPrivacyEnabled(int userId) {
+        boolean defaultValue = true;
+        if (enableDefaultVisibilityForSensitiveInputs()) {
+            defaultValue =
+                    mContext.getResources()
+                            .getBoolean(
+                                    com.android.internal.R.bool
+                                            .config_lockPinEnhancedPrivacyDefault);
+        }
+        return getBoolean(LOCK_PIN_ENHANCED_PRIVACY_BIOMETRIC_SECOND_FACTOR, defaultValue, userId);
+    }
+
+    /** Like {@link #setPinEnhancedPrivacyEnabled}, for the biometric second factor PIN. */
+    public void setBiometricSecondFactorPinEnhancedPrivacyEnabled(boolean enabled, int userId) {
+        setBoolean(LOCK_PIN_ENHANCED_PRIVACY_BIOMETRIC_SECOND_FACTOR, enabled, userId);
+    }
+
     private boolean getBoolean(String secureSettingKey, boolean defaultValue, int userId) {
         try {
             return getLockSettings().getBoolean(secureSettingKey, defaultValue, userId);

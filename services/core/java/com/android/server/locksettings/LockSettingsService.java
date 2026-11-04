@@ -31,6 +31,10 @@ import static android.os.UserHandle.USER_ALL;
 import static android.os.UserHandle.USER_SYSTEM;
 import static android.security.Flags.secureLockdown;
 
+import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED;
+import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT;
+import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_OK;
+import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_NONE;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PASSWORD_OR_PIN;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PIN;
@@ -799,6 +803,9 @@ public class LockSettingsService extends ILockSettings.Stub {
         mSupervisionManagerInternal = injector.getSupervisionManagerInternal();
         mStrongAuthTracker = injector.getStrongAuthTracker();
         mStrongAuthTracker.register(mStrongAuth);
+        mBiometricSecondFactorAuthTokens =
+                new BiometricSecondFactorAuthTokens(mKeyStoreAuthorization, mStrongAuthTracker,
+                        injector::getTimeSinceBoot);
         mGatekeeperPasswords = new LongSparseArray<>();
 
         mSpManager = injector.getSyntheticPasswordManager(mStorage, mKeyStore);
@@ -2812,6 +2819,7 @@ public class LockSettingsService extends ILockSettings.Stub {
                     // credential has matched
                     mBiometricDeferredQueue.addPendingLockoutResetForUser(
                             userId, authResult.syntheticPassword.deriveGkPassword());
+                    resetBiometricSecondFactorFailuresLocked(userId);
                 }
             }
             if (verifyPrevious) {
@@ -3051,6 +3059,7 @@ public class LockSettingsService extends ILockSettings.Stub {
     private void removeUserState(@UserIdInt int userId) {
         removeBiometricsForUser(userId);
         mSpManager.removeUser(getGateKeeperService(), userId);
+        removeBiometricSecondFactorUserState(userId);
         mStrongAuth.removeUser(userId);
         mSoftwareRateLimiter.clearUserState(userId);
         if (android.security.Flags.enableServiceSideCredentialTypeCache()) {
@@ -3664,6 +3673,8 @@ public class LockSettingsService extends ILockSettings.Stub {
                 unlockKeystore(userId, sp);
                 AndroidKeyStoreMaintenance.onUserLskfRemoved(userId);
                 removeBiometricsForUser(userId);
+                // A biometric second factor requires a primary credential.
+                setBiometricSecondFactorPinLocked(LockscreenCredential.createNone(), false, userId);
             }
             success = true;
         } finally {
@@ -4256,6 +4267,277 @@ public class LockSettingsService extends ILockSettings.Stub {
         return new ParcelDuration(lockoutEndTime);
     }
 
+    // Biometric second factor
+    //
+    // A user can require a PIN in addition to a fingerprint for unlocking the device with the
+    // fingerprint. The PIN is checked like an LSKF, with the software rate-limiter and Gatekeeper,
+    // but it doesn't protect any secret, so it isn't a synthetic password protector. See
+    // SyntheticPasswordManager#createBiometricSecondFactorPin(). The hardware auth token of a
+    // keyguard fingerprint match is held back until the PIN is verified, so that the match alone
+    // doesn't authorize the use of auth-bound Keystore keys.
+    //
+    // Checking the PIN deliberately doesn't notify LockSettingsStateListeners, which are about
+    // primary authentication.
+
+    /** The ID of the biometric second factor PIN. The previous implementation used the same key. */
+    private static final String BIOMETRIC_SECOND_FACTOR_PIN_ID_KEY = "sp-handle-secondary";
+
+    @VisibleForTesting
+    final BiometricSecondFactorAuthTokens mBiometricSecondFactorAuthTokens;
+
+    private boolean isBiometricSecondFactorSupported(int userId) {
+        // Profiles that share their parent's credential use the parent's keyguard.
+        return !isSpecialUserId(userId) && !isCredentialShareableWithParent(userId);
+    }
+
+    private long getBiometricSecondFactorPinId(int userId) {
+        return mStorage.getLong(BIOMETRIC_SECOND_FACTOR_PIN_ID_KEY,
+                SyntheticPasswordManager.NULL_PROTECTOR_ID, userId);
+    }
+
+    private boolean isBiometricSecondFactorEnabledInternal(int userId) {
+        return isBiometricSecondFactorSupported(userId)
+                && mSpManager.hasBiometricSecondFactorPin(getBiometricSecondFactorPinId(userId),
+                        userId);
+    }
+
+    @Override
+    public boolean setBiometricSecondFactorPin(LockscreenCredential pin,
+            LockscreenCredential primaryCredential, boolean autoConfirm, int userId) {
+        if (!hasPermission(ACCESS_KEYGUARD_SECURE_STORAGE)
+                && !hasPermission(SET_AND_VERIFY_LOCKSCREEN_CREDENTIALS)) {
+            throw new SecurityException("setBiometricSecondFactorPin requires "
+                    + "SET_AND_VERIFY_LOCKSCREEN_CREDENTIALS or ACCESS_KEYGUARD_SECURE_STORAGE");
+        }
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            Objects.requireNonNull(pin);
+            Objects.requireNonNull(primaryCredential);
+            if (!pin.isNone()) {
+                if (!pin.isPin()) {
+                    throw new IllegalArgumentException("Biometric second factor must be a PIN");
+                }
+                pin.validateBasicRequirements();
+            }
+            enforceFrpNotActive();
+            if (!isBiometricSecondFactorSupported(userId)) {
+                Slogf.w(TAG, "User %d doesn't support a biometric second factor", userId);
+                return false;
+            }
+            synchronized (mSpManager) {
+                if (!isUserSecure(userId)) {
+                    Slogf.w(TAG, "Biometric second factor of user %d requires a primary credential",
+                            userId);
+                    return false;
+                }
+                final AuthenticationResult authResult = mSpManager.unlockLskfBasedProtector(
+                        getGateKeeperService(), getCurrentLskfBasedProtectorId(userId),
+                        primaryCredential, userId, null);
+                if (authResult.syntheticPassword == null) {
+                    Slogf.w(TAG, "Not changing biometric second factor of user %d: primary "
+                            + "credential verification failed", userId);
+                    return false;
+                }
+                authResult.syntheticPassword.zeroize();
+                setBiometricSecondFactorPinLocked(pin, autoConfirm, userId);
+            }
+            return true;
+        } finally {
+            Binder.restoreCallingIdentity(identity);
+            LockscreenCredential.zeroizeIfFromParcel(pin);
+            LockscreenCredential.zeroizeIfFromParcel(primaryCredential);
+        }
+    }
+
+    /** Sets or removes ({@code pin} is None) the biometric second factor PIN of a user. */
+    @GuardedBy("mSpManager")
+    private void setBiometricSecondFactorPinLocked(LockscreenCredential pin, boolean autoConfirm,
+            int userId) {
+        final long oldId = getBiometricSecondFactorPinId(userId);
+        if (pin.isNone() && oldId == SyntheticPasswordManager.NULL_PROTECTOR_ID) {
+            return;
+        }
+        final long newId = pin.isNone()
+                ? SyntheticPasswordManager.NULL_PROTECTOR_ID
+                : mSpManager.createBiometricSecondFactorPin(getGateKeeperService(), pin,
+                        autoConfirm, userId);
+        mStorage.setLong(BIOMETRIC_SECOND_FACTOR_PIN_ID_KEY, newId, userId);
+        invalidateCredentialTypeCaches(userId);
+        if (oldId != SyntheticPasswordManager.NULL_PROTECTOR_ID) {
+            mSoftwareRateLimiter.clearLskfState(new LskfIdentifier(userId, oldId));
+            mSpManager.destroyLskfBasedProtector(oldId, userId);
+        }
+        if (newId == SyntheticPasswordManager.NULL_PROTECTOR_ID) {
+            mSpManager.clearBiometricSecondFactorGatekeeperState(getGateKeeperService(), userId);
+            mBiometricSecondFactorAuthTokens.drop(userId);
+            Slogf.i(TAG, "Removed biometric second factor PIN of user %d", userId);
+        } else {
+            Slogf.i(TAG, "Set biometric second factor PIN of user %d", userId);
+        }
+    }
+
+    @Override
+    public int checkBiometricSecondFactorPin(LockscreenCredential pin, int userId) {
+        checkReadPermission();
+        final long identity = Binder.clearCallingIdentity();
+        int result = BIOMETRIC_SECOND_FACTOR_PIN_WRONG;
+        try {
+            result = doCheckBiometricSecondFactorPin(pin, userId);
+            return result;
+        } finally {
+            // The duress PIN also works when it's entered as the biometric second factor PIN, with
+            // or without a recent fingerprint match to complete. As for the primary credential,
+            // every attempt that isn't verified as correct is checked against it, including
+            // rate-limited attempts, for which the PIN isn't evaluated. A PIN that's verified as
+            // correct never triggers it: that's PIN_OK and MATCH_EXPIRED, which is also the result
+            // for a user without a PIN, for whom nothing is evaluated.
+            if (result == BIOMETRIC_SECOND_FACTOR_PIN_WRONG
+                    || result == BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT) {
+                duressPasswordHelper.onVerifyCredentialResult(null, pin);
+            }
+            Binder.restoreCallingIdentity(identity);
+            LockscreenCredential.zeroizeIfFromParcel(pin);
+        }
+    }
+
+    private @LockPatternUtils.BiometricSecondFactorPinResult int doCheckBiometricSecondFactorPin(
+            LockscreenCredential pin, int userId) {
+        if (pin == null || !pin.isPin()) {
+            throw new IllegalArgumentException("Biometric second factor must be a PIN");
+        }
+        final VerifyCredentialResponse response;
+        boolean noMoreGuesses = false;
+        synchronized (mSpManager) {
+            final long id = getBiometricSecondFactorPinId(userId);
+            if (!isBiometricSecondFactorSupported(userId)
+                    || !mSpManager.hasBiometricSecondFactorPin(id, userId)) {
+                Slogf.e(TAG, "User %d has no biometric second factor PIN", userId);
+                return BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED;
+            }
+            // The PIN is evaluated even if it can't complete a recent fingerprint match, so that a
+            // wrong PIN is always counted and checked against the duress PIN.
+            if (!mBiometricSecondFactorAuthTokens.hasPendingAuthToken(userId)) {
+                Slogf.i(TAG, "No recent fingerprint match of user %d is waiting for the "
+                        + "biometric second factor PIN", userId);
+            }
+            Slogf.i(TAG, "Verifying biometric second factor PIN of user %d", userId);
+            final LskfIdentifier lskfId = new LskfIdentifier(userId, id);
+            final SoftwareRateLimiterResult res = mSoftwareRateLimiter.apply(lskfId, pin);
+            switch (res.code) {
+                case SoftwareRateLimiterResult.CONTINUE_TO_HARDWARE:
+                    response = reportResultToSoftwareRateLimiter(
+                            mSpManager.verifyBiometricSecondFactorPin(getGateKeeperService(), id,
+                                    pin, userId),
+                            lskfId, pin);
+                    break;
+                case SoftwareRateLimiterResult.RATE_LIMITED:
+                    response = VerifyCredentialResponse.fromTimeout(res.timeout);
+                    break;
+                case SoftwareRateLimiterResult.CREDENTIAL_TOO_SHORT:
+                    response = VerifyCredentialResponse.credTooShort();
+                    break;
+                case SoftwareRateLimiterResult.DUPLICATE_WRONG_GUESS:
+                    response = VerifyCredentialResponse.credAlreadyTried();
+                    break;
+                case SoftwareRateLimiterResult.NO_MORE_GUESSES:
+                    noMoreGuesses = true;
+                    response = VerifyCredentialResponse.fromError();
+                    break;
+                default:
+                    response = VerifyCredentialResponse.fromError();
+                    break;
+            }
+        }
+        if (response.isMatched()) {
+            Slogf.i(TAG, "Successfully verified biometric second factor PIN of user %d", userId);
+            // There may be no match to complete, e.g. because it expired before or while the PIN
+            // was being checked.
+            return mBiometricSecondFactorAuthTokens.release(userId)
+                    ? BIOMETRIC_SECOND_FACTOR_PIN_OK : BIOMETRIC_SECOND_FACTOR_MATCH_EXPIRED;
+        }
+        if (noMoreGuesses
+                || (response.hasTimeout() && response.getTimeout().isPositive())) {
+            // A lockout requires the primary credential. Unlike for the primary credential, this is
+            // also done for attempts during a lockout that has already started, e.g. when
+            // Gatekeeper still reports a timeout after unlocking with the primary credential, which
+            // only ends the lockout of the software rate-limiter.
+            mStrongAuth.requireStrongAuth(STRONG_AUTH_REQUIRED_AFTER_LOCKOUT, userId);
+            return BIOMETRIC_SECOND_FACTOR_PIN_LOCKED_OUT;
+        }
+        return BIOMETRIC_SECOND_FACTOR_PIN_WRONG;
+    }
+
+    /**
+     * Resets the failures of the biometric second factor PIN of a user whose primary credential
+     * was verified, which ends a lockout of the PIN by the software rate-limiter. Gatekeeper's own
+     * failure record of the PIN can't be reset without the PIN, so the PIN stays locked out while
+     * Gatekeeper reports a timeout for it.
+     */
+    @GuardedBy("mSpManager")
+    private void resetBiometricSecondFactorFailuresLocked(int userId) {
+        // This is part of verifying the primary credential, which must not fail because of the
+        // state of the PIN, so its PasswordData isn't read. An ID that doesn't refer to a PIN has
+        // no failures to reset.
+        final long id = getBiometricSecondFactorPinId(userId);
+        if (id == SyntheticPasswordManager.NULL_PROTECTOR_ID) {
+            return;
+        }
+        final LskfIdentifier lskfId = new LskfIdentifier(userId, id);
+        // The software rate-limiter loads the persistent failure counter again after its state of
+        // the PIN has been cleared.
+        if (mSpManager.readFailureCounter(lskfId) != 0) {
+            Slogf.i(TAG, "Resetting failures of biometric second factor PIN of user %d", userId);
+            try {
+                mSpManager.writeFailureCounter(lskfId, 0);
+            } catch (IOException e) {
+                Slog.e(TAG, "Failed to write failure counter", e);
+            }
+        }
+        mSoftwareRateLimiter.clearLskfState(lskfId);
+    }
+
+    @Override
+    public boolean isBiometricSecondFactorEnabled(int userId) {
+        checkHavePermission();
+        return isBiometricSecondFactorEnabledInternal(userId);
+    }
+
+    @Override
+    public int getBiometricSecondFactorPinLength(int userId) {
+        checkHavePermission();
+        if (!isBiometricSecondFactorEnabledInternal(userId)) {
+            return PIN_LENGTH_UNAVAILABLE;
+        }
+        return mSpManager.getPinLength(getBiometricSecondFactorPinId(userId), userId);
+    }
+
+    @Override
+    public void clearBiometricSecondFactorPendingAuthTokens() {
+        checkWritePermission();
+        mBiometricSecondFactorAuthTokens.clear();
+    }
+
+    private boolean holdBackAuthTokenForBiometricSecondFactor(int userId, byte[] authToken,
+            boolean isFingerprint, boolean isStrongBiometric) {
+        if (!isBiometricSecondFactorEnabledInternal(userId)) {
+            return false;
+        }
+        if (isFingerprint) {
+            mBiometricSecondFactorAuthTokens.holdBack(userId, authToken, isStrongBiometric);
+        } else {
+            Slogf.i(TAG, "Dropping non-fingerprint auth token of user %d, who has a biometric "
+                    + "second factor", userId);
+        }
+        return true;
+    }
+
+    private void removeBiometricSecondFactorUserState(int userId) {
+        // The PIN files are destroyed by SyntheticPasswordManager#removeUser(), and the ID is
+        // removed along with the other database keys of the user.
+        mSpManager.clearBiometricSecondFactorGatekeeperState(getGateKeeperService(), userId);
+        mBiometricSecondFactorAuthTokens.drop(userId);
+    }
+
     private class DeviceProvisionedObserver extends ContentObserver {
         private final Uri mDeviceProvisionedUri = Settings.Global.getUriFor(
                 Settings.Global.DEVICE_PROVISIONED);
@@ -4475,6 +4757,13 @@ public class LockSettingsService extends ILockSettings.Stub {
         public void unregisterLockSettingsStateListener(
                 @NonNull LockSettingsStateListener listener) {
             mLockSettingsStateListeners.remove(listener);
+        }
+
+        @Override
+        public boolean holdBackAuthTokenForBiometricSecondFactor(int userId, byte[] authToken,
+                boolean isFingerprint, boolean isStrongBiometric) {
+            return LockSettingsService.this.holdBackAuthTokenForBiometricSecondFactor(userId,
+                    authToken, isFingerprint, isStrongBiometric);
         }
     }
 
