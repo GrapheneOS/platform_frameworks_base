@@ -116,8 +116,30 @@ genrule {
         "$(location soong_zip) -o $(out) -C $(genDir)/res -D $(genDir)/res",
 }
 
+soong_config_module_type {
+    name: "framework_res_java_defaults",
+    module_type: "java_defaults",
+    config_namespace: "framework_res",
+    value_variables: ["stable_ids"],
+    properties: ["aaptflags"],
+}
+
+// stable_ids is set by adevtool to the resource IDs of the stock OS framework-res
+framework_res_java_defaults {
+    name: "framework-res-stable-ids-defaults",
+    soong_config_variables: {
+        stable_ids: {
+            aaptflags: [
+                "--stable-ids",
+                "%s",
+            ],
+        },
+    },
+}
+
 android_app {
     name: "framework-res",
+    defaults: ["framework-res-stable-ids-defaults"],
     use_resource_processor: false,
     sdk_version: "core_platform",
     certificate: "platform",
