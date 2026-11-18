@@ -36,7 +36,7 @@ public class ContentProviderRedirector {
             return null;
         }
 
-        return null;
+        return ContactScopes.maybeGetClientProvider(context, auth);
     }
 
     public static String translateContentProviderAuthority(String auth) {

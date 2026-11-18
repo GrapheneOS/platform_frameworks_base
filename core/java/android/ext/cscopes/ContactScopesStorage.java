@@ -1,5 +1,6 @@
 package android.ext.cscopes;
 
+import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SuppressLint;
@@ -7,6 +8,7 @@ import android.annotation.SystemApi;
 import android.content.pm.GosPackageState;
 import android.util.Log;
 
+import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.util.ArrayUtils;
 
 import java.io.ByteArrayInputStream;
@@ -28,13 +30,20 @@ public final class ContactScopesStorage {
         this(new long[ContactScope.TYPE_COUNT][0]);
     }
 
-    private ContactScopesStorage(long[][] idsByType) {
+    @Hide
+    @VisibleForTesting
+    public ContactScopesStorage(long[][] idsByType) {
         this.idsByType = idsByType;
     }
 
     @NonNull
     public long[] getIds(int type) {
         return idsByType[type];
+    }
+
+    @Hide
+    public static ContactScopesStorage createEmpty() {
+        return new ContactScopesStorage();
     }
 
     public boolean add(int type, long id) {
