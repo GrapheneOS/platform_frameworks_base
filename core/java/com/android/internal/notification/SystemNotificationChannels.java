@@ -304,6 +304,8 @@ public class SystemNotificationChannels {
     public static final String EXPLOIT_PROTECTION = "EXPLOIT_PROTECTION";
     public static final String SYSTEM_JOURNAL = "SYSTEM_JOURNAL";
 
+    public static final String DEVICE_IS_EOL = "DEVICE_IS_EOL";
+
     private static void extraChannels(Context ctx, List<NotificationChannel> dest) {
         channel(ctx, MISSING_PERMISSION,
                     R.string.notification_channel_missing_permission,
@@ -319,10 +321,18 @@ public class SystemNotificationChannels {
 
         channel(ctx, SYSTEM_JOURNAL, R.string.notif_ch_system_journal,
             NotificationManager.IMPORTANCE_HIGH, true, dest);
+
+        channel(ctx, DEVICE_IS_EOL,
+                "This device model is now end-of-life",
+                NotificationManager.IMPORTANCE_HIGH, true, dest).setBlockable(true);
     }
 
     private static NotificationChannel channel(Context ctx, String id, int nameRes, int importance, boolean silent, List<NotificationChannel> dest) {
-        var c = new NotificationChannel(id, ctx.getText(nameRes), importance);
+        return channel(ctx, id, ctx.getText(nameRes), importance, silent, dest);
+    }
+
+    private static NotificationChannel channel(Context ctx, String id, CharSequence name, int importance, boolean silent, List<NotificationChannel> dest) {
+        var c = new NotificationChannel(id, name, importance);
         if (silent) {
             c.setSound(null, null);
             c.enableVibration(false);
