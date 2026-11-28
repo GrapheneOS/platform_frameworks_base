@@ -30,11 +30,14 @@ class EolDeviceNotification {
 
         var b = new Notification.Builder(ctx, SystemNotificationChannels.DEVICE_IS_EOL);
         b.setSmallIcon(R.drawable.stat_sys_warning);
-        b.setContentTitle("This device is no longer supported");
+        b.setContentTitle("This device model is now end-of-life");
 
-        String text = "This device stopped receiving full security updates in " + eolDate
-                + " and isn't safe to use anymore regardless of OS choice. It's strongly " +
-                "recommended to replace it as soon as possible. Tap to see more info.";
+        String text = "This device stopped receiving full security updates after " + eolDate +
+                " and isn't safe to use anymore regardless of OS choice. GrapheneOS still " +
+                "provides legacy extended support releases but can no longer provide firmware " +
+                "or most driver updates. It's strongly recommended to replace it as soon as " +
+                "possible. Tap to see more info.";
+
         b.setStyle(new Notification.BigTextStyle().bigText(text));
 
         var link = new Intent(Intent.ACTION_VIEW, Uri.parse("https://grapheneos.org/faq#supported-devices"));

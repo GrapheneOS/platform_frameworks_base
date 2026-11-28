@@ -315,7 +315,7 @@ public class SystemNotificationChannels {
             NotificationManager.IMPORTANCE_HIGH, true, dest);
 
         channel(ctx, DEVICE_IS_EOL,
-                "This device is no longer supported",
+                "This device model is now end-of-life",
                 NotificationManager.IMPORTANCE_HIGH, true, dest).setBlockable(true);
     }
 
