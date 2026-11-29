@@ -43,6 +43,7 @@ import android.annotation.UserIdInt;
 import android.app.AppOpsManager;
 import android.app.ApplicationPackageManager;
 import android.app.compat.gms.GmsCompat;
+import android.app.role.RoleManager;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.SigningDetails;
@@ -492,6 +493,26 @@ public final class AppsFilterImpl extends AppsFilterLocked implements Watchable,
 
         updateEntireShouldFilterCacheAsync(pmInternal,
                 PACKAGE_MANAGER_APPS_FILTER_CACHE_BUILD_REPORTED__EVENT_TYPE__BOOT);
+    }
+
+    /**
+     * Visibility between Pixel Health and the current launcher depends on the Home role holder
+     * (see PixelHealthHooks). Cached results aren't otherwise updated when it changes, which left
+     * a launcher that became the Home role holder after Pixel Health was installed unable to see it.
+     */
+    public void onRoleHoldersChanged(Computer snapshot, String roleName) {
+        if (!RoleManager.ROLE_HOME.equals(roleName)) {
+            return;
+        }
+        if (!mCacheReady) {
+            // make an in-progress cache build retry so that it picks up the new role holder
+            invalidateCache("onRoleHoldersChanged: " + roleName);
+            return;
+        }
+        if (snapshot.getPackageStates().get(PackageId.PIXEL_HEALTH_NAME) == null) {
+            return;
+        }
+        updateShouldFilterCacheForPackage(snapshot, PackageId.PIXEL_HEALTH_NAME);
     }
 
     /**
