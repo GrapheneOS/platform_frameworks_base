@@ -4553,6 +4553,10 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         co.onChange(true);
 
         mAppsFilter.onSystemReady(LocalServices.getService(PackageManagerInternal.class));
+        mContext.getSystemService(RoleManager.class).addOnRoleHoldersChangedListenerAsUser(
+                mInjector.getBackgroundExecutor(),
+                (roleName, user) -> mAppsFilter.onRoleHoldersChanged(snapshotComputer(), roleName),
+                UserHandle.ALL);
 
         // Disable any carrier apps. We do this very early in boot to prevent the apps from being
         // disabled after already being started.
