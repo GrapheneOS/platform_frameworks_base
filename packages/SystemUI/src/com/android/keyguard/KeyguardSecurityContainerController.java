@@ -480,6 +480,17 @@ public class KeyguardSecurityContainerController extends ViewController<Keyguard
                 }
 
                 @Override
+                public void onStrongAuthStateChanged(int userId) {
+                    if (userId != mSelectedUserInteractor.getSelectedUserId()) {
+                        return;
+                    }
+                    if (mCurrentSecurityMode == BiometricSecondFactorPin) {
+                        // Recompute the mode after Lockdown; the secondary bouncer is stale.
+                        showPrimarySecurityScreen(false);
+                    }
+                }
+
+                @Override
                 public void onDevicePolicyManagerStateChanged() {
                     if (secureLockDevice() && (mSecureLockDeviceInteractor.get()
                             .isSecureLockDeviceEnabled().getValue() || mSecureLockDeviceInteractor

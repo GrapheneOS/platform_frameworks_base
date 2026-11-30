@@ -369,6 +369,29 @@ class KeyguardSecurityContainerControllerTest : SysuiTestCase() {
 
     @Test
     @DisableSceneContainer
+    fun onStrongAuthStateChanged_secondFactor_switchesToPrimary() {
+        whenever(mSelectedUserInteractor.getSelectedUserId()).thenReturn(0)
+        whenever(keyguardSecurityModel.getSecurityMode(0)).thenReturn(SecurityMode.PIN)
+
+        underTest.onViewAttached()
+        verify(keyguardUpdateMonitor)
+            .registerCallback(keyguardUpdateMonitorCallbackCaptor.capture())
+        underTest.showSecurityScreen(SecurityMode.BiometricSecondFactorPin)
+        clearInvocations(viewFlipperController, keyguardUpdateMonitor)
+
+        // The callback models an already-delivered flag=32. This test does not exercise
+        // Lockdown delivery, PIN entry, or the actual pendingSecondFactorActions array.
+        keyguardUpdateMonitorCallbackCaptor.value.onStrongAuthStateChanged(0)
+
+        verify(viewFlipperController)
+            .getSecurityView(eq(SecurityMode.PIN), any(), any())
+        // showSecurityScreen(BiometricSecondFactorPin -> PIN) calls this, which also clears
+        // KeyguardUpdateMonitor.pendingSecondFactorActions.
+        verify(keyguardUpdateMonitor).clearFingerprintRecognized()
+    }
+
+    @Test
+    @DisableSceneContainer
     fun onResourcesUpdate_callsThroughOnRotationChange() {
         clearInvocations(view)
 
