@@ -94,10 +94,13 @@ public final class ArchivedActivityInfo {
      */
     @Hide
     public static Bitmap drawableToBitmap(Drawable drawable, int iconSize) {
-        Bitmap bitmap;
+        Bitmap bitmap = null;
+        boolean createdLocally = false;
         if (drawable instanceof BitmapDrawable) {
             bitmap = ((BitmapDrawable) drawable).getBitmap();
-        } else {
+        }
+        if (bitmap == null) {
+            createdLocally = true;
             if (drawable.getIntrinsicWidth() <= 0 || drawable.getIntrinsicHeight() <= 0) {
                 // Needed for drawables that are just a single color.
                 bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888);
@@ -120,7 +123,7 @@ public final class ArchivedActivityInfo {
         if (bitmap.getWidth() < iconSize || bitmap.getHeight() < iconSize
                 || bitmap.getWidth() > iconSize * 2 || bitmap.getHeight() > iconSize * 2) {
             var scaledBitmap = Bitmap.createScaledBitmap(bitmap, iconSize, iconSize, true);
-            if (scaledBitmap != bitmap) {
+            if (createdLocally && scaledBitmap != bitmap) {
                 bitmap.recycle();
             }
             return scaledBitmap;
