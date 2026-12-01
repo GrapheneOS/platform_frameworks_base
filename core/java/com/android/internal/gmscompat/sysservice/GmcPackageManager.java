@@ -341,9 +341,6 @@ public class GmcPackageManager extends ApplicationPackageManager {
         int myUserId = UserHandle.myUserId();
 
         if (userId != myUserId) {
-            if (userId != 0) {
-                throw new IllegalArgumentException("uid from unexpected userId: " + uid);
-            }
             // querying uids from other userIds requires a privileged permission
             uid = UserHandle.getUid(myUserId, UserHandle.getAppId(uid));
         }
