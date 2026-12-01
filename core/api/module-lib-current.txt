@@ -182,6 +182,11 @@ package android.ext.settings {
     field public static final int VAL_STANDARD = 1; // 0x1
   }
 
+  public class NfcAutoOffSetting {
+    method public static int getValue(@NonNull android.content.Context);
+    method public static void registerObserver(@NonNull android.content.Context, @NonNull android.os.Handler, @NonNull Runnable);
+  }
+
   public class RemoteKeyProvisioningSettings {
     method @Nullable public static String getServerUrlOverride(@NonNull android.content.Context);
     field public static final int GRAPHENEOS_PROXY = 0; // 0x0
