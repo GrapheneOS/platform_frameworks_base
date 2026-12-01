@@ -16,6 +16,7 @@
 
 package com.android.server.twilight;
 
+import android.Manifest;
 import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.app.AlarmManager;
@@ -23,23 +24,30 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.icu.util.Calendar;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.location.LocationRequest;
 import android.os.Bundle;
+import android.os.CancellationSignal;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.Message;
+import android.os.SystemClock;
+import android.os.UserHandle;
 import android.util.ArrayMap;
 import android.util.Slog;
 
 import com.android.internal.annotations.GuardedBy;
+import com.android.internal.annotations.VisibleForTesting;
 import com.android.server.SystemService;
 
 import com.ibm.icu.impl.CalendarAstronomer;
 
 import java.util.Objects;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Figures out whether it's twilight time based on the user's location.
@@ -56,19 +64,35 @@ public final class TwilightService extends SystemService
 
     private static final int MSG_START_LISTENING = 1;
     private static final int MSG_STOP_LISTENING = 2;
+    private static final int MSG_RETRY_ONE_SHOT = 3;
+
+    private static final long STALE_LOCATION_MS = TimeUnit.HOURS.toMillis(12);
+    private static final long STALE_LOCATION_NANOS = TimeUnit.HOURS.toNanos(12);
+    private static final long MIN_ONE_SHOT_INTERVAL_MS = TimeUnit.MINUTES.toMillis(15);
+    private static final long RETRY_ONE_SHOT_DELAY_MS = TimeUnit.MINUTES.toMillis(15);
+    private static final long FALLBACK_ALARM_DELAY_MS = TimeUnit.HOURS.toMillis(1);
 
     @GuardedBy("mListeners")
     private final ArrayMap<TwilightListener, Handler> mListeners = new ArrayMap<>();
 
     private final Handler mHandler;
+    private final LocationListener mPassiveLocationListener = this::onLocationChanged;
 
     protected AlarmManager mAlarmManager;
-    private LocationManager mLocationManager;
+    @VisibleForTesting
+    protected LocationManager mLocationManager;
 
     private boolean mBootCompleted;
     private boolean mHasListeners;
+    private boolean mListening;
+    private boolean mNetworkListenerRegistered;
+    private boolean mAwaitingInitialFix;
 
     private BroadcastReceiver mTimeChangedReceiver;
+    private BroadcastReceiver mProviderStateReceiver;
+    private CancellationSignal mCurrentLocationSignal;
+    private String mCurrentLocationProvider;
+    private long mLastOneShotAttemptElapsedMs = Long.MIN_VALUE;
     protected Location mLastLocation;
 
     @GuardedBy("mListeners")
@@ -149,28 +173,51 @@ public final class TwilightService extends SystemService
                     }
                 }
                 return true;
+            case MSG_RETRY_ONE_SHOT:
+                if (mListening && (mAwaitingInitialFix || getBestKnownLocation() == null)) {
+                    requestOneShotLocation(false /* force */);
+                }
+                return true;
         }
         return false;
     }
 
-    private void startListening() {
+    @VisibleForTesting
+    void startListening() {
         Slog.d(TAG, "startListening");
+        mListening = true;
 
-        // Start listening for location updates (default: low power, max 1h, min 10m).
+        // Listen directly to NETWORK_PROVIDER (not FUSED_PROVIDER, which falls back to repeating
+        // GNSS when no network provider is registered) plus PASSIVE_PROVIDER to receive fixes
+        // obtained by other clients without keeping GNSS continuously active.
+        if (mLocationManager.hasProvider(LocationManager.NETWORK_PROVIDER)) {
+            final LocationRequest networkRequest =
+                    new LocationRequest.Builder(TimeUnit.HOURS.toMillis(1))
+                            .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(10))
+                            .setQuality(LocationRequest.QUALITY_LOW_POWER)
+                            .build();
+            mLocationManager.requestLocationUpdates(
+                    LocationManager.NETWORK_PROVIDER, networkRequest,
+                    getContext().getMainExecutor(), this);
+            mNetworkListenerRegistered = true;
+        }
+
+        final LocationRequest passiveRequest =
+                new LocationRequest.Builder(LocationRequest.PASSIVE_INTERVAL)
+                        .setMinUpdateIntervalMillis(TimeUnit.MINUTES.toMillis(10))
+                        .build();
         mLocationManager.requestLocationUpdates(
-                null /* default */, this, Looper.getMainLooper());
+                LocationManager.PASSIVE_PROVIDER, passiveRequest, getContext().getMainExecutor(),
+                mPassiveLocationListener);
 
         // Request the device's location immediately if a previous location isn't available.
-        if (mLocationManager.getLastLocation() == null) {
-            if (mLocationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                mLocationManager.getCurrentLocation(
-                        LocationManager.NETWORK_PROVIDER, null, getContext().getMainExecutor(),
-                        this::onLocationChanged);
-            } else if (mLocationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
-                mLocationManager.getCurrentLocation(
-                        LocationManager.GPS_PROVIDER, null, getContext().getMainExecutor(),
-                        this::onLocationChanged);
-            }
+        final Location initialLocation = getBestKnownLocation();
+        if (initialLocation == null) {
+            mAwaitingInitialFix = true;
+            requestOneShotLocation(true /* force */);
+        } else {
+            mLastLocation = initialLocation;
+            mAwaitingInitialFix = false;
         }
 
         // Update whenever the system clock is changed.
@@ -179,6 +226,9 @@ public final class TwilightService extends SystemService
                 @Override
                 public void onReceive(Context context, Intent intent) {
                     Slog.d(TAG, "onReceive: " + intent);
+                    if (Intent.ACTION_TIMEZONE_CHANGED.equals(intent.getAction())) {
+                        requestOneShotLocation(true /* force */);
+                    }
                     updateTwilightState();
                 }
             };
@@ -188,31 +238,232 @@ public final class TwilightService extends SystemService
             getContext().registerReceiver(mTimeChangedReceiver, intentFilter);
         }
 
+        if (mProviderStateReceiver == null && hasInteractAcrossUsersFull()) {
+            mProviderStateReceiver = new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    if (!mListening) {
+                        return;
+                    }
+                    if (mCurrentLocationSignal != null && mCurrentLocationProvider != null
+                            && !isProviderEnabledForCurrentUser(mCurrentLocationProvider)) {
+                        cancelCurrentLocationRequest();
+                    }
+                    if (mAwaitingInitialFix || getBestKnownLocation() == null) {
+                        requestOneShotLocation(false /* force */);
+                    }
+                }
+            };
+            final IntentFilter providerFilter = new IntentFilter();
+            providerFilter.addAction(LocationManager.PROVIDERS_CHANGED_ACTION);
+            providerFilter.addAction(Intent.ACTION_USER_SWITCHED);
+            getContext().registerReceiverForAllUsers(
+                    mProviderStateReceiver, providerFilter, null, mHandler);
+        }
+
         // Force an update now that we have listeners registered.
         updateTwilightState();
     }
 
-    private void stopListening() {
+    @VisibleForTesting
+    void stopListening() {
         Slog.d(TAG, "stopListening");
+        mListening = false;
+        mAwaitingInitialFix = false;
+        mHandler.removeMessages(MSG_RETRY_ONE_SHOT);
+        cancelCurrentLocationRequest();
+        mLastOneShotAttemptElapsedMs = Long.MIN_VALUE;
 
         if (mTimeChangedReceiver != null) {
             getContext().unregisterReceiver(mTimeChangedReceiver);
             mTimeChangedReceiver = null;
         }
 
+        if (mProviderStateReceiver != null) {
+            getContext().unregisterReceiver(mProviderStateReceiver);
+            mProviderStateReceiver = null;
+        }
+
         if (mLastTwilightState != null) {
             mAlarmManager.cancel(this);
         }
 
-        mLocationManager.removeUpdates(this);
+        if (mNetworkListenerRegistered) {
+            mLocationManager.removeUpdates(this);
+            mNetworkListenerRegistered = false;
+        }
+        mLocationManager.removeUpdates(mPassiveLocationListener);
         mLastLocation = null;
+    }
+
+    private boolean hasInteractAcrossUsersFull() {
+        return getContext().checkSelfPermission(Manifest.permission.INTERACT_ACROSS_USERS_FULL)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean isProviderEnabledForCurrentUser(String provider) {
+        if (hasInteractAcrossUsersFull()) {
+            return mLocationManager.isProviderEnabledForUser(provider, UserHandle.CURRENT);
+        }
+        return mLocationManager.isProviderEnabled(provider);
+    }
+
+    @Nullable
+    private Location getBestKnownLocation() {
+        if (mLastLocation != null) {
+            return mLastLocation;
+        }
+        final Location fused = mLocationManager.getLastLocation();
+        final Location passive =
+                mLocationManager.getLastKnownLocation(LocationManager.PASSIVE_PROVIDER);
+        if (fused == null) {
+            return passive;
+        }
+        if (passive == null) {
+            return fused;
+        }
+        return isOlderLocation(fused, passive) ? passive : fused;
+    }
+
+    private void cancelCurrentLocationRequest() {
+        if (mCurrentLocationSignal != null) {
+            mCurrentLocationSignal.cancel();
+            mCurrentLocationSignal = null;
+        }
+        mCurrentLocationProvider = null;
+    }
+
+    @VisibleForTesting
+    boolean hasPendingOneShotRetry() {
+        return mHandler.hasMessages(MSG_RETRY_ONE_SHOT);
+    }
+
+    private void scheduleRetryIfUnresolved() {
+        if (mListening && (mAwaitingInitialFix || getBestKnownLocation() == null)
+                && !mHandler.hasMessages(MSG_RETRY_ONE_SHOT)) {
+            mHandler.sendEmptyMessageDelayed(MSG_RETRY_ONE_SHOT, RETRY_ONE_SHOT_DELAY_MS);
+        }
+    }
+
+    private void requestOneShotLocation(boolean force) {
+        if (!mListening) {
+            return;
+        }
+        final boolean networkEnabled =
+                isProviderEnabledForCurrentUser(LocationManager.NETWORK_PROVIDER);
+        final boolean gpsEnabled =
+                isProviderEnabledForCurrentUser(LocationManager.GPS_PROVIDER);
+        if (!networkEnabled && !gpsEnabled) {
+            mHandler.removeMessages(MSG_RETRY_ONE_SHOT);
+            cancelCurrentLocationRequest();
+            return;
+        }
+        final long nowElapsedMs = SystemClock.elapsedRealtime();
+        if (!force) {
+            if (mCurrentLocationSignal != null) {
+                return;
+            }
+            if (mLastOneShotAttemptElapsedMs != Long.MIN_VALUE) {
+                final long elapsedMs = nowElapsedMs - mLastOneShotAttemptElapsedMs;
+                if (elapsedMs < MIN_ONE_SHOT_INTERVAL_MS) {
+                    if ((mAwaitingInitialFix || getBestKnownLocation() == null)
+                            && !mHandler.hasMessages(MSG_RETRY_ONE_SHOT)) {
+                        mHandler.sendEmptyMessageDelayed(
+                                MSG_RETRY_ONE_SHOT, MIN_ONE_SHOT_INTERVAL_MS - elapsedMs);
+                    }
+                    return;
+                }
+            }
+        }
+        mHandler.removeMessages(MSG_RETRY_ONE_SHOT);
+        cancelCurrentLocationRequest();
+        mLastOneShotAttemptElapsedMs = nowElapsedMs;
+        final CancellationSignal signal = new CancellationSignal();
+        mCurrentLocationSignal = signal;
+        if (networkEnabled) {
+            mCurrentLocationProvider = LocationManager.NETWORK_PROVIDER;
+            mLocationManager.getCurrentLocation(
+                    LocationManager.NETWORK_PROVIDER, signal, getContext().getMainExecutor(),
+                    location -> {
+                        if (signal.isCanceled() || !mListening
+                                || signal != mCurrentLocationSignal) {
+                            return;
+                        }
+                        if (location != null && !isLocationStale(location)) {
+                            mCurrentLocationSignal = null;
+                            mCurrentLocationProvider = null;
+                            onLocationChanged(location);
+                        } else {
+                            if (location != null) {
+                                onLocationChanged(location);
+                            }
+                            if (isProviderEnabledForCurrentUser(LocationManager.GPS_PROVIDER)) {
+                                requestOneShotGpsLocation(signal);
+                            } else {
+                                mCurrentLocationSignal = null;
+                                mCurrentLocationProvider = null;
+                                scheduleRetryIfUnresolved();
+                            }
+                        }
+                    });
+        } else {
+            requestOneShotGpsLocation(signal);
+        }
+    }
+
+    private void requestOneShotGpsLocation(CancellationSignal signal) {
+        mCurrentLocationProvider = LocationManager.GPS_PROVIDER;
+        mLocationManager.getCurrentLocation(
+                LocationManager.GPS_PROVIDER, signal, getContext().getMainExecutor(),
+                location -> {
+                    if (signal.isCanceled() || !mListening || signal != mCurrentLocationSignal) {
+                        return;
+                    }
+                    mCurrentLocationSignal = null;
+                    mCurrentLocationProvider = null;
+                    if (location != null) {
+                        onLocationChanged(location);
+                    }
+                    if (location == null || isLocationStale(location)) {
+                        scheduleRetryIfUnresolved();
+                    }
+                });
+    }
+
+    private static boolean isLocationStale(@Nullable Location location) {
+        if (location == null) {
+            return true;
+        }
+        final long elapsedNanos = location.getElapsedRealtimeNanos();
+        if (elapsedNanos > 0) {
+            return SystemClock.elapsedRealtimeNanos() - elapsedNanos >= STALE_LOCATION_NANOS;
+        }
+        final long timeMs = location.getTime();
+        if (timeMs > 0) {
+            return Math.abs(System.currentTimeMillis() - timeMs) >= STALE_LOCATION_MS;
+        }
+        return false;
+    }
+
+    private static boolean isOlderLocation(@NonNull Location candidate,
+            @NonNull Location current) {
+        final long candidateElapsed = candidate.getElapsedRealtimeNanos();
+        final long currentElapsed = current.getElapsedRealtimeNanos();
+        if (candidateElapsed > 0 && currentElapsed > 0) {
+            return candidateElapsed < currentElapsed;
+        }
+        final long candidateTime = candidate.getTime();
+        final long currentTime = current.getTime();
+        if (candidateTime > 0 && currentTime > 0) {
+            return candidateTime < currentTime;
+        }
+        return false;
     }
 
     private void updateTwilightState() {
         // Calculate the twilight state based on the current time and location.
         final long currentTimeMillis = System.currentTimeMillis();
-        final Location location = mLastLocation != null ? mLastLocation
-                : mLocationManager.getLastLocation();
+        final Location location = getBestKnownLocation();
         final TwilightState state = calculateTwilightState(location, currentTimeMillis);
         if (DEBUG) {
             Slog.d(TAG, "updateTwilightState: " + state);
@@ -233,8 +484,13 @@ public final class TwilightService extends SystemService
 
         // Schedule an alarm to update the state at the next sunrise or sunset.
         if (state != null) {
-            final long triggerAtMillis = state.isNight()
+            final boolean isNight = currentTimeMillis >= state.sunsetTimeMillis()
+                    && currentTimeMillis < state.sunriseTimeMillis();
+            long triggerAtMillis = isNight
                     ? state.sunriseTimeMillis() : state.sunsetTimeMillis();
+            if (triggerAtMillis <= currentTimeMillis) {
+                triggerAtMillis = currentTimeMillis + FALLBACK_ALARM_DELAY_MS;
+            }
             mAlarmManager.setExact(AlarmManager.RTC, triggerAtMillis, TAG, this, mHandler);
         }
     }
@@ -243,15 +499,26 @@ public final class TwilightService extends SystemService
     public void onAlarm() {
         Slog.d(TAG, "onAlarm");
         updateTwilightState();
+        if (mListening && isLocationStale(getBestKnownLocation())) {
+            requestOneShotLocation(false /* force */);
+        }
     }
 
     @Override
     public void onLocationChanged(@Nullable Location location) {
         if (location != null) {
+            if (mLastLocation != null && isOlderLocation(location, mLastLocation)) {
+                return;
+            }
             Slog.d(TAG, "onLocationChanged:"
                     + " provider=" + location.getProvider()
                     + " accuracy=" + location.getAccuracy()
                     + " time=" + location.getTime());
+            if (!isLocationStale(location)) {
+                mAwaitingInitialFix = false;
+                mHandler.removeMessages(MSG_RETRY_ONE_SHOT);
+                cancelCurrentLocationRequest();
+            }
             mLastLocation = location;
             updateTwilightState();
         }
@@ -263,6 +530,9 @@ public final class TwilightService extends SystemService
 
     @Override
     public void onProviderEnabled(String provider) {
+        if (mListening && (mAwaitingInitialFix || getBestKnownLocation() == null)) {
+            requestOneShotLocation(false /* force */);
+        }
     }
 
     @Override
@@ -295,7 +565,7 @@ public final class TwilightService extends SystemService
         long sunriseTimeMillis = ca.getSunRiseSet(true /* rise */);
         long sunsetTimeMillis = ca.getSunRiseSet(false /* rise */);
 
-        if (sunsetTimeMillis < timeMillis) {
+        if (sunsetTimeMillis <= timeMillis) {
             noon.add(Calendar.DATE, 1);
             ca.setTime(noon.getTimeInMillis());
             sunriseTimeMillis = ca.getSunRiseSet(true /* rise */);
