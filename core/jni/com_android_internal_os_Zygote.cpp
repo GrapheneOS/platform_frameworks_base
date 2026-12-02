@@ -2164,7 +2164,9 @@ static void SpecializeCommon(JNIEnv* env, ExtraArgs& extra_args, uid_t uid, uid_
     }
     mallopt(M_BIONIC_SET_HEAP_TAGGING_LEVEL, heap_tagging_level);
 
-    if (extra_args.hasFlag(ExtraArgsFlag::FORCIBLY_ENABLE_MEMORY_TAGGING)) {
+    static bool forcibly_enabled_memory_tagging = false;
+    if (extra_args.hasFlag(ExtraArgsFlag::FORCIBLY_ENABLE_MEMORY_TAGGING) &&
+        !forcibly_enabled_memory_tagging) {
         ALOGD("FORCIBLY_ENABLE_MEMORY_TAGGING is set, enabling M_BIONIC_BLOCK_HEAP_TAGGING_LEVEL_DOWNGRADE and M_BIONIC_ENABLE_SIGCHAINLIB_MTE_SIGSEGV_INTERCEPTION");
         if (mallopt(M_BIONIC_BLOCK_HEAP_TAGGING_LEVEL_DOWNGRADE, 0) != (int) true) {
             RuntimeAbort(env, __LINE__, "mallopt(M_BIONIC_BLOCK_HEAP_TAGGING_LEVEL_DOWNGRADE) failed");
@@ -2172,6 +2174,7 @@ static void SpecializeCommon(JNIEnv* env, ExtraArgs& extra_args, uid_t uid, uid_
         if (mallopt(M_BIONIC_ENABLE_SIGCHAINLIB_MTE_SIGSEGV_INTERCEPTION, 0) != (int) true) {
             RuntimeAbort(env, __LINE__, "mallopt(M_BIONIC_ENABLE_SIGCHAINLIB_MTE_SIGSEGV_INTERCEPTION) failed");
         }
+        forcibly_enabled_memory_tagging = true;
     }
 
     // Now that we've used the flag, clear it so that we don't pass unknown flags to the ART
