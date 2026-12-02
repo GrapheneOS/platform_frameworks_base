@@ -22,9 +22,19 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.qs.flags.QSGlobalLock
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.tiles.AirplaneModeTile
+import com.android.systemui.qs.tiles.BatterySaverTile
 import com.android.systemui.qs.tiles.BluetoothTile
+import com.android.systemui.qs.tiles.ColorCorrectionTile
+import com.android.systemui.qs.tiles.ColorInversionTile
+import com.android.systemui.qs.tiles.DeviceControlsTile
+import com.android.systemui.qs.tiles.FlashlightTile
 import com.android.systemui.qs.tiles.InternetTileNewImpl
 import com.android.systemui.qs.tiles.MobileDataTile
+import com.android.systemui.qs.tiles.NightDisplayTile
+import com.android.systemui.qs.tiles.QRCodeScannerTile
+import com.android.systemui.qs.tiles.ReduceBrightColorsTile
+import com.android.systemui.qs.tiles.RotationLockTile
+import com.android.systemui.qs.tiles.UiModeNightTile
 import com.android.systemui.qs.tiles.WifiTile
 import com.android.systemui.util.settings.SecureSettings
 import javax.inject.Inject
@@ -33,7 +43,7 @@ import javax.inject.Inject
 class DisallowTileClickLockedRepository
 @Inject
 constructor(private val secureSettings: SecureSettings) {
-    /** Only cares about the setting and blockedList. Not the device state. */
+    /** Checks the user's setting and the tile allowlist. The caller checks the device lock state. */
     @WorkerThread
     fun isTileClickDisallowedWhenDeviceIsLocked(forUser: Int, tileSpec: TileSpec): Boolean {
         return !QSGlobalLock.isUnexpectedlyInLegacyMode() &&
@@ -43,7 +53,17 @@ constructor(private val secureSettings: SecureSettings) {
 
     private companion object {
         val allowedList =
-            setOf<TileSpec>(
+            setOf(
+                TileSpec.create(BatterySaverTile.TILE_SPEC),
+                TileSpec.create(ColorCorrectionTile.TILE_SPEC),
+                TileSpec.create(ColorInversionTile.TILE_SPEC),
+                TileSpec.create(DeviceControlsTile.TILE_SPEC),
+                TileSpec.create(FlashlightTile.TILE_SPEC),
+                TileSpec.create(NightDisplayTile.TILE_SPEC),
+                TileSpec.create(QRCodeScannerTile.TILE_SPEC),
+                TileSpec.create(ReduceBrightColorsTile.TILE_SPEC),
+                TileSpec.create(RotationLockTile.TILE_SPEC),
+                TileSpec.create(UiModeNightTile.TILE_SPEC),
             )
 
         val blockedListUnused =
