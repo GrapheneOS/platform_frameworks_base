@@ -23,6 +23,9 @@ public final class StatusComparison {
     // Activity state and cpusets can change these independently of the spawning path.
     private static final Set<String> SCHEDULER_FIELDS = Set.of(
             "Cpus_allowed", "Cpus_allowed_list", "Mems_allowed", "Mems_allowed_list");
+    // Children of app zygotes and of the WebView zygote inherit the filters that confine their
+    // zygote, which exec-spawned replacements don't have. Each mode has an expected filter count.
+    private static final Set<String> SPAWNING_MODE_FIELDS = Set.of("Seccomp_filters");
 
     private StatusComparison() {}
 
@@ -52,6 +55,7 @@ public final class StatusComparison {
         }
         fields.keySet().removeIf(field -> IDENTITY_FIELDS.contains(field)
                 || TRANSIENT_FIELDS.contains(field) || SCHEDULER_FIELDS.contains(field)
+                || SPAWNING_MODE_FIELDS.contains(field)
                 || field.startsWith("Vm") || field.startsWith("Rss"));
         // Android allocates isolated app IDs from 90000..99999, within each user's UID range.
         // Leave unexpected IDs literal so normalization cannot hide a non-isolated credential.

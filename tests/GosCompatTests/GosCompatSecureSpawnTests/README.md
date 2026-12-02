@@ -48,11 +48,18 @@ service. They do not assert that every thread retains the main thread's mask. Th
 ignores SIGHUP and ignored signals stay ignored across exec, so the native service checks include
 SIGHUP: the native zygote doesn't ignore it.
 
+The seccomp filter count has an expected value for each mode instead of being compared between
+them. A child of an app zygote or of the WebView zygote has the app filter and inherits the two
+filters that confine its zygote, while an exec-spawned replacement comes from the primary zygote
+and has the app filter only. The comment next to the assertion explains why the inherited filters
+don't matter for children of app zygotes and what differs for the WebView zygote. Renderers have
+Chromium's own filters on top, so only a lower bound is checked for them.
+
 The six `SecureSpawnProcessStatusHostTest` methods each capture the
 same process type with exec spawning forced off and then on. They compare all status fields
 except identities and ancestry, transient state, memory and thread measurements, pending signals,
-context-switch counters, and scheduler-assigned CPU/NUMA masks. Unknown fields are compared by
-default. The shared `StatusComparison` class lists the exclusions.
+context-switch counters, scheduler-assigned CPU/NUMA masks, and the seccomp filter count. Unknown
+fields are compared by default. The shared `StatusComparison` class lists the exclusions.
 
 The enabled and disabled host classes inherit their separate control cases from
 `SecureSpawnModeHostTestBase`. The common fixture base has no test methods, so those cases do not
@@ -62,8 +69,7 @@ selected spawning mode in one command.
 Isolated UID/GID tuples are normalized against the process's real UID only when it belongs to the
 isolated app ID range. The user ID and differences among real, effective, saved and filesystem
 identities remain visible. Supplementary groups are sorted, not normalized away. Signal masks,
-capability sets, seccomp mode and filter count, NoNewPrivs, umask and other stable fields are
-compared in full.
+capability sets, seccomp mode, NoNewPrivs, umask and other stable fields are compared in full.
 Only differing fields appear in the comparison report, labeled `exec spawning disabled` and
 `exec spawning enabled`. Expected-value checks have separate headings for each mode. The device publishes its snapshot before policy assertions, parent inspection and syscall
 probes, so a later failure does not discard it or prevent the broad comparison. Snapshot
