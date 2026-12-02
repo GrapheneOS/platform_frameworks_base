@@ -197,6 +197,33 @@ public final class SecureSpawnDeviceTest {
         // Chromium also sets this bit in its renderer sandbox, so the WebView assertion checks
         // the final policy rather than identifying which layer set it.
         status.expect("NoNewPrivs", expectedNoNewPrivs);
+        status.expect("Seccomp", "2"); // SECCOMP_MODE_FILTER
+        // Each process has the app filter. A child of an app zygote or of the WebView zygote also
+        // inherits the two filters which confine that zygote: its syscall filter and a filter
+        // limiting setresuid and setresgid to the zygote's UID and GID range. An exec-spawned
+        // replacement is spawned by the primary zygote, so it has only the app filter, same as
+        // other isolated processes.
+        //
+        // The inherited filters don't confine the child of an app zygote any further. The app
+        // zygote filter is the app filter with setresgid allowed, and the range filter affects
+        // only setresgid, which the app filter blocks, and setresuid, which can't change the UIDs
+        // of a process without CAP_SETUID.
+        //
+        // The WebView zygote has the system filter instead, since it doesn't run as an app UID.
+        // It lacks the legacy syscalls that the app filter allows for compatibility, such as
+        // execve and renameat, whose replacements are allowed by both filters.
+        int platformSeccompFilters = switch (kind) {
+            case APP_ZYGOTE, NATIVE_APP_ZYGOTE, WEBVIEW -> execSpawning ? 1 : 3;
+            default -> 1;
+        };
+        if (kind == ProcessKind.WEBVIEW) {
+            // Chromium installs its own filters in the renderer sandbox.
+            status.check("Seccomp_filters", value ->
+                    assertWithMessage("expected at least the platform's seccomp filters")
+                            .that(Integer.parseInt(value)).isAtLeast(platformSeccompFilters));
+        } else {
+            status.expect("Seccomp_filters", Integer.toString(platformSeccompFilters));
+        }
         int appId = definingUid % PER_USER_RANGE;
         int sharedAppGid = FIRST_SHARED_APP_GID + appId - Process.FIRST_APPLICATION_UID;
         switch (kind) {
