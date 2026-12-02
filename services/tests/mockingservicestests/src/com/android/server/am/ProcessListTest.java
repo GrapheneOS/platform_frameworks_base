@@ -49,6 +49,7 @@ import android.platform.test.flag.junit.SetFlagsRule;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.internal.os.Zygote;
+import com.android.internal.os.ZygoteExtraArgs;
 import com.android.server.LocalServices;
 import com.android.server.StorageManagerInternal;
 import com.android.server.am.psc.ProcessStateController;
@@ -95,8 +96,15 @@ public final class ProcessListTest {
                 .initMocks(this)
                 .mockStatic(Process.class)
                 .mockStatic(AppGlobals.class)
+                .spyStatic(ZygoteExtraArgs.class)
                 .strictness(Strictness.LENIENT)
                 .startMocking();
+
+        // These are based on per-app settings that can't be read from the process of the test.
+        doReturn(ZygoteExtraArgs.DEFAULT).when(() -> ZygoteExtraArgs.create(
+                any(), anyInt(), any(), anyBoolean(), any(), anyBoolean(), anyInt()));
+        doReturn(ZygoteExtraArgs.DEFAULT).when(() -> ZygoteExtraArgs.createForWebviewProcess(
+                any(), anyInt(), any(), any()));
 
         mHandlerThread = new HandlerThread("ProcessListTestThread");
         mHandlerThread.start();
@@ -230,6 +238,9 @@ public final class ProcessListTest {
     }
 
     @Test
+    // Without this flag, the process group is created during the start through a native method,
+    // which can't be mocked and fails in the process of the test.
+    @EnableFlags(Flags.FLAG_VALIDATE_APP_ZYGOTE_PID_ON_START)
     @SuppressWarnings("GuardedBy")
     public void startProcessLocked_webviewZygote_childZygote() {
         doAnswer(invocation -> {
@@ -244,7 +255,7 @@ public final class ProcessListTest {
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
 
-        final ProcessRecord app = createMockProcessRecord(false);
+        final ProcessRecord app = createMockWebViewProcessRecord();
         final HostingRecord hostingRecord = HostingRecord.byWebviewZygote(
                 HostingRecord.HOSTING_TYPE_EMPTY, new ComponentName(TEST_PACKAGE, "service"),
                 TEST_PACKAGE, TEST_UID, "webview_proc", false, TEST_UID, null);
@@ -269,7 +280,7 @@ public final class ProcessListTest {
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
 
-        final ProcessRecord app = createMockProcessRecord(false);
+        final ProcessRecord app = createMockWebViewProcessRecord();
         final HostingRecord hostingRecord = HostingRecord.byWebviewZygote(
                 HostingRecord.HOSTING_TYPE_EMPTY, new ComponentName(TEST_PACKAGE, "service"),
                 TEST_PACKAGE, TEST_UID, "webview_proc", false, TEST_UID, null);
@@ -280,6 +291,9 @@ public final class ProcessListTest {
     }
 
     @Test
+    // Without this flag, the process group is created during the start through a native method,
+    // which can't be mocked and fails in the process of the test.
+    @EnableFlags(Flags.FLAG_VALIDATE_APP_ZYGOTE_PID_ON_START)
     @SuppressWarnings("GuardedBy")
     public void startProcessLocked_appZygote_childZygote() {
         final AppZygote mockAppZygote = mock(AppZygote.class);
@@ -309,6 +323,9 @@ public final class ProcessListTest {
     }
 
     @Test
+    // Without this flag, the process group is created during the start through a native method,
+    // which can't be mocked and fails in the process of the test.
+    @EnableFlags(Flags.FLAG_VALIDATE_APP_ZYGOTE_PID_ON_START)
     @SuppressWarnings("GuardedBy")
     public void startProcessLocked_nativeServiceAppZygote() {
         final AppZygote mockAppZygote = mock(AppZygote.class);
@@ -382,6 +399,19 @@ public final class ProcessListTest {
         appInfo.uid = TEST_UID;
         setField(app, "info", appInfo);
 
+        return app;
+    }
+
+    /**
+     * A WebView process is required to be isolated and the app that it's started for has to be
+     * known to the package manager, since the process is configured based on that app.
+     */
+    private ProcessRecord createMockWebViewProcessRecord() {
+        final ProcessRecord app = createMockProcessRecord(false);
+        setField(app, "isolated", true);
+        final PackageManagerInternal pmInt = mAms.getPackageManagerInternal();
+        doReturn(app.info).when(pmInt).getApplicationInfo(
+                anyString(), anyLong(), anyInt(), anyInt());
         return app;
     }
 
