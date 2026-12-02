@@ -325,9 +325,13 @@ public final class SecureSpawnDeviceTest {
             throws IOException {
         Map<Integer, String> result = new HashMap<>();
         String processNamePrefix = providerPackageName + ":sandboxed_process";
+        // ActiveServices.getProcessNameForService() prepends the client package to the process
+        // names of external services.
+        String clientProcessNamePrefix = PACKAGE_NAME + ":" + processNamePrefix;
         for (String line : shell("ps -A -o PID,PPID,UID,NAME:256").split("\\R")) {
             String[] fields = line.trim().split("\\s+", 4);
-            if (fields.length == 4 && fields[3].startsWith(processNamePrefix)) {
+            if (fields.length == 4 && (fields[3].startsWith(processNamePrefix)
+                    || fields[3].startsWith(clientProcessNamePrefix))) {
                 result.put(Integer.parseInt(fields[0]), line.trim());
             }
         }
