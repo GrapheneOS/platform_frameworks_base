@@ -58,6 +58,7 @@ import android.util.SparseArray;
 
 import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.os.ExecSpawning;
 import com.android.internal.util.Preconditions;
 import com.android.text.flags.Flags;
 
@@ -1799,6 +1800,8 @@ public class Typeface {
 
     @RavenwoodReplace(reason = "Prevent circular reference on host side JVM", bug = 337329128)
     private static void staticInitializer() {
+        // By app binding, an exec-spawned process can no longer read /system/etc/font_fallback.xml.
+        if (ExecSpawning.isExecSpawnedProcess()) return;
         init();
     }
 
