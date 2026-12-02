@@ -40,7 +40,9 @@ is no process to inspect if those fail.
 
 The signal assertions inspect the main thread's mask and the process's signal dispositions.
 They check inherited signal state directly, rather than testing delivery by terminating the
-service. They do not assert that every thread retains the main thread's mask.
+service. They do not assert that every thread retains the main thread's mask. The primary zygote
+ignores SIGHUP and ignored signals stay ignored across exec, so the native service checks include
+SIGHUP: the native zygote doesn't ignore it.
 
 The six `SecureSpawnProcessStatusHostTest` methods each capture the
 same process type with exec spawning forced off and then on. They compare all status fields

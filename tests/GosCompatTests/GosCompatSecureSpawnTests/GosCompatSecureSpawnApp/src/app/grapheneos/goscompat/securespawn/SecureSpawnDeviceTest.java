@@ -184,7 +184,10 @@ public final class SecureSpawnDeviceTest {
             long spawnSignals = signalBit(OsConstants.SIGCHLD) | signalBit(OsConstants.SIGINT)
                     | signalBit(OsConstants.SIGTERM);
             status.expectBits("SigBlk", "SIGCHLD, SIGINT and SIGTERM bits", spawnSignals, 0);
-            status.expectBits("SigIgn", "SIGTERM bit", signalBit(OsConstants.SIGTERM), 0);
+            // The primary zygote ignores SIGHUP, which is preserved across exec. The native zygote
+            // doesn't, so exec-spawned native processes must not inherit it.
+            status.expectBits("SigIgn", "SIGHUP and SIGTERM bits",
+                    signalBit(OsConstants.SIGHUP) | signalBit(OsConstants.SIGTERM), 0);
             status.expectBits("SigCgt", "SIGTERM bit", signalBit(OsConstants.SIGTERM), 0);
         }
         String expectedNoNewPrivs = switch (kind) {
