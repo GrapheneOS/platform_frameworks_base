@@ -34,6 +34,7 @@ import com.android.systemui.statusbar.policy.data.repository.fakeDeviceProvision
 import com.android.systemui.testKosmos
 import com.android.systemui.truth.containsEntriesExactly
 import com.android.systemui.user.data.repository.fakeUserRepository
+import com.android.systemui.user.data.repository.userSwitcherRepository
 import com.google.common.truth.Truth.assertThat
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runCurrent
@@ -55,6 +56,7 @@ class BouncerUserActionsViewModelTest : SysuiTestCase() {
 
     @Before
     fun setUp() {
+        kosmos.userSwitcherRepository.isUserSwitchingMustGoThroughLoginScreen = true
         kosmos.sceneContainerStartable.start()
         underTest = kosmos.bouncerUserActionsViewModel
         underTest.activateIn(testScope)

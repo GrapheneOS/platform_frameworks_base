@@ -57,6 +57,7 @@ import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.policy.domain.interactor.DeviceProvisioningInteractor
+import com.android.systemui.user.data.repository.UserSwitcherRepository
 import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import com.android.systemui.user.domain.interactor.UserLockedInteractor
 import com.android.systemui.user.domain.interactor.UserLogoutInteractor
@@ -94,6 +95,7 @@ constructor(
     private val activeUnlockInteractor: ActiveUnlockInteractor,
     @ShadeDisplayAware private val configurationInteractor: ConfigurationInteractor,
     private val userLogoutInteractor: UserLogoutInteractor,
+    userSwitcherRepository: UserSwitcherRepository,
     private val userLockedInteractor: UserLockedInteractor,
     private val deviceProvisioningInteractor: DeviceProvisioningInteractor,
     private val selectedUserInteractor: SelectedUserInteractor,
@@ -323,7 +325,8 @@ constructor(
             userLockedInteractor.isUserUnlocked(UserHandle.CURRENT),
             deviceProvisioningInteractor.isDeviceProvisioned,
         ) { isLogoutEnabled, isUnlocked, isProvisioned ->
-            isLogoutEnabled && !isUnlocked && isProvisioned
+            userSwitcherRepository.isUserSwitchingMustGoThroughLoginScreen &&
+                isLogoutEnabled && !isUnlocked && isProvisioned
         }
 
     /**
