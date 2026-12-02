@@ -491,7 +491,7 @@ public class AsyncProcessStartTest {
         doAnswer(invocation -> {
             r.mSkipProcessGroupCreation = true;
             return startResult;
-        }).when(mockAppZygote).startProcess(any(), any(), any(), anyInt(),
+        }).when(mockAppZygote).startProcess(any(), any(), any(), anyInt(), anyInt(),
                 any(), anyInt(), anyInt(), anyInt(), any(), any(), any(), any(), any(),
                 anyBoolean(), any(), any(), anyBoolean(), any(), any(), anyLong(), any());
 

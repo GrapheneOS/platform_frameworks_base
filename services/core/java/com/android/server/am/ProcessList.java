@@ -2724,7 +2724,7 @@ public final class ProcessList extends ProcessListInternal
 
                 // We can't isolate app data and storage data as parent zygote already did that.
                 startResult = appZygote.startProcess(zygoteExtArgs, entryPoint,
-                        app.processName, uid, gids, runtimeFlags, mountExternal,
+                        app.processName, uid, app.getCgroupUid(), gids, runtimeFlags, mountExternal,
                         app.info.targetSdkVersion, seInfo, requiredAbi, instructionSet,
                         app.info.dataDir, app.info.packageName, isTopApp,
                         app.getDisabledCompatChanges(), app.getEnabledCompatChanges(),

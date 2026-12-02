@@ -874,7 +874,7 @@ public class Process {
                     processClass,
                     niceName,
                     uid,
-                    uid, // cgroupUid
+                    cgroupUid,
                     gid,
                     gids,
                     runtimeFlags,
