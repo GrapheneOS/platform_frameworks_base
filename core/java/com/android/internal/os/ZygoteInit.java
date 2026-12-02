@@ -28,6 +28,7 @@ import android.app.ApplicationLoaders;
 import android.compat.annotation.UnsupportedAppUsage;
 import android.content.pm.SharedLibraryInfo;
 import android.content.res.Resources;
+import android.graphics.Typeface;
 import android.net.http.HttpEngine;
 import android.os.Build;
 import android.os.Environment;
@@ -180,6 +181,10 @@ public class ZygoteInit {
             // noinspection unused
             int val = android.util.DisplayMetrics.DENSITY_DEVICE_STABLE
                     + RoSystemProperties.FACTORYTEST + Build.VERSION.KNOWN_CODENAMES.size();
+
+            // Typeface reads /system/etc/font_fallback.xml during class initialization.
+            // noinspection unused
+            Typeface unusedTypeface = Typeface.DEFAULT;
 
             // load the PerfettoTrace native library which is depended on by its inner
             // PerfettoTrace.Category class
