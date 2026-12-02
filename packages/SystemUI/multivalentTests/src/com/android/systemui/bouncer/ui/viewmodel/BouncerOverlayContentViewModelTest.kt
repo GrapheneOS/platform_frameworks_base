@@ -75,6 +75,7 @@ import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.statusbar.policy.data.repository.fakeDeviceProvisioningRepository
 import com.android.systemui.testKosmos
 import com.android.systemui.user.data.repository.fakeUserRepository
+import com.android.systemui.user.data.repository.userSwitcherRepository
 import com.android.systemui.window.data.repository.fakeWindowRootViewBlurRepository
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
@@ -110,7 +111,9 @@ class BouncerOverlayContentViewModelTest : SysuiTestCase() {
         userManagerLogoutEnabled: Boolean,
         mainUserIsUserUnlocked: Boolean,
         deviceIsProvisioned: Boolean,
+        loginScreenRequired: Boolean = true,
     ) {
+        kosmos.userSwitcherRepository.isUserSwitchingMustGoThroughLoginScreen = loginScreenRequired
         kosmos.fakeUserRepository.setMainUserIsUserSwitching()
         kosmos.fakeUserRepository.setUserManagerLogoutEnabled(userManagerLogoutEnabled)
         kosmos.fakeUserRepository.setUserUnlocked(
@@ -575,6 +578,23 @@ class BouncerOverlayContentViewModelTest : SysuiTestCase() {
         assertThat(sceneInteractor.currentOverlaysAsState).contains(Overlays.Bouncer)
         assertThat(fakeUserRepository.logOutWithUserManagerCallCount)
             .isEqualTo(logoutToSystemUserCount + 1)
+    }
+
+    @Test
+    fun onGoBack_hidesBouncer_whenLoginScreenNotRequired() = kosmos.runTest {
+        prepareOnGoBackTest(
+            userManagerLogoutEnabled = true,
+            mainUserIsUserUnlocked = false,
+            deviceIsProvisioned = true,
+            loginScreenRequired = false,
+        )
+        sceneInteractor.showOverlay(Overlays.Bouncer, "reason")
+        runCurrent()
+        underTest.onGoBack()
+        runCurrent()
+
+        assertThat(sceneInteractor.currentOverlaysAsState).doesNotContain(Overlays.Bouncer)
+        assertThat(fakeUserRepository.logOutWithUserManagerCallCount).isEqualTo(0)
     }
 
     @Test

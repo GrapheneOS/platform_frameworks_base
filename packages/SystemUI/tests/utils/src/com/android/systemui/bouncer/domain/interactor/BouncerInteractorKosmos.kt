@@ -38,6 +38,7 @@ import com.android.systemui.scene.domain.interactor.sceneInteractor
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
 import com.android.systemui.statusbar.policy.domain.interactor.deviceProvisioningInteractor
+import com.android.systemui.user.data.repository.userSwitcherRepository
 import com.android.systemui.user.domain.interactor.selectedUserInteractor
 import com.android.systemui.user.domain.interactor.userLockedInteractor
 import com.android.systemui.user.domain.interactor.userLogoutInteractor
@@ -59,6 +60,7 @@ val Kosmos.bouncerInteractor by Fixture {
         configurationInteractor = configurationInteractor,
         activeUnlockInteractor = activeUnlockInteractor,
         userLogoutInteractor = userLogoutInteractor,
+        userSwitcherRepository = userSwitcherRepository,
         userLockedInteractor = userLockedInteractor,
         deviceProvisioningInteractor = deviceProvisioningInteractor,
         selectedUserInteractor = selectedUserInteractor,
