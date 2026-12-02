@@ -215,6 +215,7 @@ public final class SecureSpawnDeviceTest {
             // AppZygote. Both native service paths therefore have an empty group list.
             case NATIVE_ISOLATED, NATIVE_APP_ZYGOTE -> checkGroups(status);
         }
+        checkProcessGroup(pid);
         ProcessStatus parent = checkParent(kind, status, execSpawning);
         if (parent != null) {
             if (execSpawning || kind == ProcessKind.APP || kind == ProcessKind.ISOLATED) {
@@ -225,6 +226,28 @@ public final class SecureSpawnDeviceTest {
                 checkGroups(parent);
             }
         }
+    }
+
+    /**
+     * system_server looks up the process group of an isolated process under the UID of the app
+     * that owns it, see ProcessRecord#getCgroupUid(). This is the client app for WebView
+     * renderers. The group is created there by the primary and native zygotes, or by system_server
+     * for children of app zygotes and of the WebView zygote, which can't create it themselves.
+     */
+    private void checkProcessGroup(int pid) {
+        statusErrors.checkSucceeds(() -> {
+            String path = "/proc/" + pid + "/cgroup";
+            String actual = null;
+            for (String line : shell("cat " + path).split("\\R")) {
+                // The cgroup v2 entry has hierarchy ID 0 and an empty controller list.
+                if (line.startsWith("0::")) {
+                    actual = line.substring("0::".length());
+                }
+            }
+            statusErrors.expectEquals(path + "\ncgroup v2 path:",
+                    "/apps/uid_" + Process.myUid() + "/pid_" + pid, actual);
+            return null;
+        });
     }
 
     private static void checkGroups(ProcessStatus status, int... expected) {

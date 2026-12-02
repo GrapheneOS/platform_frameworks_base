@@ -38,6 +38,10 @@ are masked to the named bits. Entire proc status snapshots are not included. Par
 failures are collected too. Service startup and renderer discovery remain prerequisites: there
 is no process to inspect if those fail.
 
+Each launch also reads the child's `/proc/<pid>/cgroup` and expects its process group to be
+`uid_<app UID>/pid_<pid>`. Isolated processes are grouped under the UID of the app that owns them,
+which is where system_server looks them up, regardless of which zygote created the group.
+
 The signal assertions inspect the main thread's mask and the process's signal dispositions.
 They check inherited signal state directly, rather than testing delivery by terminating the
 service. They do not assert that every thread retains the main thread's mask. The primary zygote
