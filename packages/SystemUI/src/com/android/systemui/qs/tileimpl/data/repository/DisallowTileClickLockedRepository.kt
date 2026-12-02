@@ -37,6 +37,7 @@ constructor(private val secureSettings: SecureSettings) {
     @WorkerThread
     fun isTileClickDisallowedWhenDeviceIsLocked(forUser: Int, tileSpec: TileSpec): Boolean {
         return !QSGlobalLock.isUnexpectedlyInLegacyMode() &&
+            tileSpec !is TileSpec.CustomTileSpec &&
             tileSpec !in allowedList &&
             secureSettings.getBoolForUser(Settings.Secure.QS_TILES_DISALLOW_LOCKED, false, forUser)
     }
