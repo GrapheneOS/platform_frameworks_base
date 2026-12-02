@@ -172,7 +172,7 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
                     ) {
                         PinAccessibilityEvent.DigitAdded(
                             pinLengthBeforeChange = viewModel.enteredPinLength,
-                            digitAdded = digit,
+                            digitAdded = digit.takeUnless { viewModel.isPinEnhancedPrivacyEnabled.value },
                         )
                     }
                     viewModel.onPinButtonClicked(digit)
@@ -255,7 +255,7 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
                 sendAccessibilityEvent(view = view, accessibilityManager = accessibilityManager) {
                     PinAccessibilityEvent.DigitAdded(
                         pinLengthBeforeChange = viewModel.enteredPinLength,
-                        digitAdded = digit,
+                        digitAdded = digit.takeUnless { viewModel.isPinEnhancedPrivacyEnabled.value },
                     )
                 }
                 viewModel.onPinButtonClicked(digit)
@@ -316,7 +316,7 @@ fun DigitButton(
     val textScaleX by
         animateFloatAsState(
             targetValue =
-                if (isPressed) {
+                if (isAnimationEnabled && isPressed) {
                     PinBouncerConstants.Animation.pressedTextScaleX
                 } else {
                     PinBouncerConstants.Animation.normalTextScaleX
@@ -701,7 +701,7 @@ private suspend fun showFailureAnimation(
 private sealed interface PinAccessibilityEvent {
     val pinLengthBeforeChange: Int
 
-    data class DigitAdded(override val pinLengthBeforeChange: Int, val digitAdded: Int) :
+    data class DigitAdded(override val pinLengthBeforeChange: Int, val digitAdded: Int?) :
         PinAccessibilityEvent
 
     data class CharacterDeleted(override val pinLengthBeforeChange: Int) : PinAccessibilityEvent
@@ -728,7 +728,8 @@ private fun sendAccessibilityEvent(
             when (event) {
                 is PinAccessibilityEvent.DigitAdded -> {
                     text.add(
-                        PinInputBullet.repeat(event.pinLengthBeforeChange) + "${event.digitAdded}"
+                        PinInputBullet.repeat(event.pinLengthBeforeChange) +
+                            (event.digitAdded?.toString() ?: PinInputBullet)
                     )
                     addedCount = 1
                     removedCount = 0

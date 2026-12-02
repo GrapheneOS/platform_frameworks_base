@@ -106,7 +106,7 @@ constructor(
             interactor.isAutoConfirmEnabled
         }
 
-    private val isPinEnhancedPrivacyEnabled: StateFlow<Boolean> =
+    val isPinEnhancedPrivacyEnabled: StateFlow<Boolean> =
         if (isBiometricSecondFactor) {
             interactor.isBiometricSecondFactorPinEnhancedPrivacyEnabled
         } else {
