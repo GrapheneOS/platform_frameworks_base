@@ -54,6 +54,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 
 /** Holds UI state and handles user input for the PIN code bouncer UI. */
 class PinBouncerViewModel
@@ -120,11 +122,13 @@ constructor(
             interactor.hintedPinLength
         }
 
+    private val secureRandom: Random = java.security.SecureRandom().asKotlinRandom()
+
     val digitMap: IntArray = run {
         val map = IntArray(10) { i -> i }
         val userId = selectedUserInteractor.getSelectedUserId()
         if (isPinScramblingEnabled(applicationContext, authenticationMethod, userId)) {
-            map.shuffle()
+            map.shuffle(secureRandom)
         }
         map
     }
