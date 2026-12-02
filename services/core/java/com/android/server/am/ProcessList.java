@@ -2692,7 +2692,7 @@ public final class ProcessList extends ProcessListInternal
             }
 
             final Process.ProcessStartResult startResult;
-            boolean regularZygote = zygoteExtArgs.shouldUseExecSpawning();
+            boolean regularZygote = false;
             app.mProcessGroupCreated = false;
             app.mSkipProcessGroupCreation = false;
             long forkTimeNs = SystemClock.uptimeNanos();
@@ -2701,7 +2701,8 @@ public final class ProcessList extends ProcessListInternal
                 IZygoteProcess zygoteProcess = zygoteExtArgs.shouldUseExecSpawning() ?
                         Process.ZYGOTE_PROCESS : WebViewZygote.getProcess();
                 startResult = startWebView(zygoteProcess, zygoteExtArgs, entryPoint,
-                        app.processName, uid, uid, gids, runtimeFlags, mountExternal,
+                        app.processName, uid, app.getCgroupUid(), uid, gids,
+                        runtimeFlags, mountExternal,
                         app.info.targetSdkVersion, seInfo, requiredAbi, instructionSet,
                         app.info.dataDir, null, app.info.packageName,
                         app.getDisabledCompatChanges(), app.getEnabledCompatChanges(),

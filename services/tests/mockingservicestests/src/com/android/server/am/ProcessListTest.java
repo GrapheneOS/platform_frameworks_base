@@ -239,7 +239,7 @@ public final class ProcessListTest {
             res.isChildZygote = true;
             return res;
         }).when(() -> Process.startWebView(
-                any(), any(), anyString(), anyString(), anyInt(), anyInt(), any(),
+                any(), any(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), any(),
                 anyInt(), anyInt(), anyInt(), any(), anyString(),
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
@@ -264,7 +264,7 @@ public final class ProcessListTest {
             res.isChildZygote = false;
             return res;
         }).when(() -> Process.startWebView(
-                any(), any(), anyString(), anyString(), anyInt(), anyInt(), any(),
+                any(), any(), anyString(), anyString(), anyInt(), anyInt(), anyInt(), any(),
                 anyInt(), anyInt(), anyInt(), any(), anyString(),
                 any(), any(), any(), any(), any(),
                 any(), anyBoolean(), anyLong(), any(String[].class)));
