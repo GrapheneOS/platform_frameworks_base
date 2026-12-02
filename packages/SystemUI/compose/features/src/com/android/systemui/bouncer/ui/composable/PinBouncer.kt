@@ -185,7 +185,7 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
                     if (focusAnythingOnBouncer2())
                         Modifier.onFocusChanged {
                             viewModel.onButtonFocusChanged(
-                                PinBouncerButton.Digit(index + 1),
+                                PinBouncerButton.Digit(viewModel.digitMap[index + 1]),
                                 it.isFocused,
                             )
                         }
@@ -267,7 +267,10 @@ fun PinPad(viewModel: PinBouncerViewModel, verticalSpacing: Dp, modifier: Modifi
             modifier =
                 if (focusAnythingOnBouncer2())
                     Modifier.onFocusChanged {
-                        viewModel.onButtonFocusChanged(PinBouncerButton.Digit(0), it.isFocused)
+                        viewModel.onButtonFocusChanged(
+                            PinBouncerButton.Digit(viewModel.digitMap[0]),
+                            it.isFocused,
+                        )
                     }
                 else Modifier,
         )
