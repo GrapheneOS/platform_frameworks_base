@@ -3251,7 +3251,7 @@ static int __rt_sigprocmask(int how, const sigset64_t* new_set, sigset64_t* old_
 }
 
 static int fork_exec(const char*const* argv, const char*const* extra_env_vars, const int fd_to_keep,
-                     const bool enable_compat_va_39_bit) {
+                     const bool enable_compat_va_39_bit, const bool is_native_app_launch) {
     char** environment = clone_environ(extra_env_vars);
     if (environment == nullptr) {
         ALOGE("clone_environ failed: %#m");
@@ -3301,6 +3301,17 @@ static int fork_exec(const char*const* argv, const char*const* extra_env_vars, c
         if (close_range(fd_to_keep + 1, ~0U, CLOSE_RANGE_CLOEXEC) != 0) {
             async_safe_format_log(ANDROID_LOG_ERROR, "ZygoteForkExec", "close_range(CLOSE_RANGE_CLOEXEC) from %d failed: %#m", fd_to_keep + 1);
             _exit(1);
+        }
+
+        if (is_native_app_launch) {
+            // zygote ignores SIGHUP, but native zygote doesn't, i.e. native zygote children expect
+            // SIGHUP to be in its default disposition
+            struct sigaction sig_hup = {};
+            sig_hup.sa_handler = SIG_DFL;
+            if (sigaction(SIGHUP, &sig_hup, nullptr) != 0) {
+                async_safe_format_log(ANDROID_LOG_ERROR, "ZygoteForkExec", "sigaction(SIGHUP) failed in child after fork: %#m");
+                _exit(1);
+            }
         }
 
         if (__rt_sigprocmask(SIG_SETMASK, &prev_sig_set, nullptr) != 0) {
@@ -3395,7 +3406,7 @@ static jint com_android_internal_os_Zygote_nativeForkExec(JNIEnv* env, jclass,
     auto argv = is_native_app_launch ? native_app_argv : java_app_argv;
     auto extra_env_vars = disable_hardened_malloc ? extra_env_vars_no_hmalloc : extra_env_vars_regular;
 
-    return fork_exec(argv, extra_env_vars, cmd_fd, enable_compat_va_39_bit);
+    return fork_exec(argv, extra_env_vars, cmd_fd, enable_compat_va_39_bit, is_native_app_launch);
 }
 
 static void com_android_internal_os_Zygote_nativeMarkOpenedFilesBeforePreload(JNIEnv* env, jclass) {
