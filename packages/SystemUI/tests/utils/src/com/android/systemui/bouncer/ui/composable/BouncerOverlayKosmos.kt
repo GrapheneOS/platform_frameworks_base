@@ -22,11 +22,13 @@ import com.android.systemui.bouncer.ui.viewmodel.faceAuthRetryButtonViewModelFac
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.Kosmos.Fixture
 import com.android.systemui.statusbar.phone.systemUIDialogDotFactory
+import com.android.systemui.user.domain.interactor.selectedUserInteractor
 
 val Kosmos.bouncerOverlay by Fixture {
     BouncerOverlay(
         actionsViewModelFactory = bouncerUserActionsViewModelFactory,
         contentViewModelFactory = bouncerOverlayContentViewModelFactory,
+        selectedUserInteractor = selectedUserInteractor,
         dialogFactory = systemUIDialogDotFactory,
         faceAuthRetryButtonViewModelFactory = faceAuthRetryButtonViewModelFactory,
     )

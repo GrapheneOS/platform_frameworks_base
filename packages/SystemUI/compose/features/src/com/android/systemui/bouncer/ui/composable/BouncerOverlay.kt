@@ -31,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
 import com.android.compose.animation.scene.UserAction
@@ -64,6 +67,7 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.ui.composable.Overlay
 import com.android.systemui.statusbar.phone.SystemUIDialog
+import com.android.systemui.user.domain.interactor.SelectedUserInteractor
 import javax.inject.Inject
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -93,6 +97,7 @@ class BouncerOverlay
 constructor(
     private val actionsViewModelFactory: BouncerUserActionsViewModel.Factory,
     private val contentViewModelFactory: BouncerOverlayContentViewModel.Factory,
+    private val selectedUserInteractor: SelectedUserInteractor,
     private val dialogFactory: SystemUIDialog.Factory,
     private val faceAuthRetryButtonViewModelFactory: FaceAuthRetryButtonViewModel.Factory,
 ) : Overlay {
@@ -122,12 +127,17 @@ constructor(
             }
         }
 
-        BouncerOverlay(
-            viewModel = rememberViewModel("BouncerOverlay") { contentViewModelFactory.create() },
-            dialogFactory = dialogFactory,
-            faceAuthRetryButtonViewModelFactory = faceAuthRetryButtonViewModelFactory,
-            modifier = modifier.element(Bouncer.Elements.Root),
+        val userId by selectedUserInteractor.selectedUser.collectAsStateWithLifecycle(
+            initialValue = selectedUserInteractor.getSelectedUserId()
         )
+        key(userId) {
+            BouncerOverlay(
+                viewModel = rememberViewModel("BouncerOverlay") { contentViewModelFactory.create() },
+                dialogFactory = dialogFactory,
+                faceAuthRetryButtonViewModelFactory = faceAuthRetryButtonViewModelFactory,
+                modifier = modifier.element(Bouncer.Elements.Root),
+            )
+        }
     }
 }
 
