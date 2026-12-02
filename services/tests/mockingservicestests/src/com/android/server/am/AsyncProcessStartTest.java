@@ -60,6 +60,7 @@ import androidx.test.filters.MediumTest;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.android.dx.mockito.inline.extended.StaticMockitoSession;
+import com.android.internal.os.ZygoteExtraArgs;
 import com.android.server.DropBoxManagerInternal;
 import com.android.server.LocalServices;
 import com.android.server.am.ActivityManagerService.HiddenApiSettings;
@@ -139,8 +140,13 @@ public class AsyncProcessStartTest {
         mMockitoSession = mockitoSession()
                 .spyStatic(Process.class)
                 .mockStatic(AppGlobals.class)
+                .spyStatic(ZygoteExtraArgs.class)
                 .strictness(Strictness.LENIENT)
                 .startMocking();
+
+        // This is based on per-app settings that can't be read from the process of the test.
+        doReturn(ZygoteExtraArgs.DEFAULT).when(() -> ZygoteExtraArgs.create(
+                any(), anyInt(), any(), anyBoolean(), any(), anyBoolean(), anyInt()));
 
         mContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
 
