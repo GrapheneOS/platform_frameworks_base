@@ -851,7 +851,8 @@ public class Process {
                                                   @NonNull ZygoteExtraArgs zygoteExtArgs,
                                                   @NonNull final String processClass,
                                                   @Nullable final String niceName,
-                                                  int uid, int gid, @Nullable int[] gids,
+                                                  int uid, int cgroupUid, int gid,
+                                                  @Nullable int[] gids,
                                                   int runtimeFlags,
                                                   int mountExternal,
                                                   int targetSdkVersion,
@@ -905,7 +906,7 @@ public class Process {
                         zygoteExtArgs, processClass,
                         niceName,
                         uid,
-                        uid, // cgroupUid
+                        cgroupUid,
                         gid,
                         gids,
                         runtimeFlags,
@@ -929,7 +930,9 @@ public class Process {
                         false,
                         startSeq,
                         zygoteArgs);
-        result.isChildZygote = true;
+        // Exec spawning replaces the WebView zygote with the primary zygote, which creates the
+        // process group itself instead of leaving it to system_server.
+        result.isChildZygote = webviewZygoteProcess != ZYGOTE_PROCESS;
         return result;
     }
 
