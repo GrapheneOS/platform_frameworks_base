@@ -7633,10 +7633,13 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         Boolean isAllowlisted = mInstallerService.getRegisteredAppStoreController()
                 .isPackageAllowlisted(packageName, ps.getSigningDetails(), userId);
         if (isAllowlisted == null) {
-            // If user state is not yet initialized or the initial query is pending, treat the
-            // package as qualified to prevent premature role revoking by RoleService
-            // during boot or user profile unlocking.
-            return true;
+            // If user state is not yet initialized or the initial query is pending, preserve
+            // the package's current registered app store status instead of failing open, so
+            // RoleService does not prematurely revoke an existing role holder while non-holders
+            // remain unqualified.
+            return snapshot.checkUidPermission(
+                    Manifest.permission.INSTALL_PACKAGES_AS_REGISTERED_APP_STORE,
+                    UserHandle.getUid(userId, ps.getAppId())) == PERMISSION_GRANTED;
         }
         return isAllowlisted;
     }
