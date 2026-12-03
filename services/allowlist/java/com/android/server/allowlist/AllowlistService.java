@@ -318,6 +318,22 @@ public final class AllowlistService extends SystemService {
             callback.sendResult(newResult);
         });
 
+        if (request.getAllowlistId() == AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                && getContext().getResources().getString(
+                        com.android.internal.R.string.config_allowlistProviderServicePackage)
+                        .isBlank()) {
+            // An unconfigured provider has no stores. Still merge any shell entries.
+            Bundle data = new Bundle();
+            data.putParcelableArrayList(
+                    AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                    new ArrayList<>());
+            Bundle result = new Bundle();
+            result.putParcelable(AllowlistManager.KEY_ALLOWLIST_RESPONSE,
+                    new AllowlistResponse(AllowlistManager.RESPONSE_STATUS_SUCCESS, data));
+            wrapperCallback.sendResult(result);
+            return;
+        }
+
         dispatchAllowlistServiceEvent(
                 request.getAllowlistId() == AllowlistManager.ALLOWLIST_ID_TEST,
                 service -> {

@@ -7633,10 +7633,13 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
         Boolean isAllowlisted = mInstallerService.getRegisteredAppStoreController()
                 .isPackageAllowlisted(packageName, ps.getSigningDetails(), userId);
         if (isAllowlisted == null) {
-            // If user state is not yet initialized or the initial query is pending, treat the
-            // package as qualified to prevent premature role revoking by RoleService
-            // during boot or user profile unlocking.
-            return true;
+            // Preserve current role holders while the first query for this user is pending.
+            return Binder.withCleanCallingIdentity(() -> {
+                RoleManager roleManager = mContext.getSystemService(RoleManager.class);
+                return roleManager != null && roleManager.getRoleHoldersAsUser(
+                        RoleManager.ROLE_REGISTERED_APP_STORE, UserHandle.of(userId))
+                        .contains(packageName);
+            });
         }
         return isAllowlisted;
     }
