@@ -17,6 +17,7 @@ package com.android.pacprocessor;
 
 import android.app.Service;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Binder;
 import android.os.IBinder;
 import android.os.Process;
@@ -87,6 +88,15 @@ public class PacService extends Service {
     private class ProxyServiceStub extends IProxyService.Stub {
         @Override
         public String resolvePacFile(String host, String url) throws RemoteException {
+            // PAC scripts are able to make DNS queries for the passed host through dnsResolve(),
+            // isResolvable() and isInNet(), which are made by this process. Proxy is not needed by
+            // callers that aren't allowed to access the network, treat them the same way as when
+            // the PAC processor isn't available.
+            if (checkCallingOrSelfPermission(android.Manifest.permission.INTERNET)
+                    != PackageManager.PERMISSION_GRANTED) {
+                Log.w(TAG, "resolvePacFile: caller doesn't hold the INTERNET permission");
+                return null;
+            }
             try {
                 if (host == null) {
                     throw new IllegalArgumentException("The host must not be null");
