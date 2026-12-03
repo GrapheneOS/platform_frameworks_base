@@ -30,6 +30,8 @@ import android.os.Binder;
 import android.os.Environment;
 import android.os.FileUtils;
 import android.os.Handler;
+import android.os.Process;
+import android.os.UserHandle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.vibrator.persistence.ParsedVibration;
@@ -806,5 +808,33 @@ public class Utils {
                     + ", canRead:" + vibrationFile.canRead());
         }
         return null;
+    }
+
+    /**
+     * Whether the media framework reads the given data source locally: a file path, or a file,
+     * content, resource or data URI. Any other data source can be fetched from the network, either
+     * by the process that uses it or by the media server on behalf of that process.
+     *
+     * @param path the path or the string form of the URI of the data source
+     */
+    @Hide
+    public static boolean isLocalDataSource(@NonNull String path) {
+        if (path.startsWith("/")) {
+            return true;
+        }
+        // Don't rely on the scheme of an Uri object, it doesn't have to match the scheme of its
+        // string form, which is what the remote data source handling is based on
+        final String scheme = Uri.parse(path).getScheme();
+        return scheme == null
+                || ContentResolver.SCHEME_FILE.equals(scheme)
+                || ContentResolver.SCHEME_CONTENT.equals(scheme)
+                || ContentResolver.SCHEME_ANDROID_RESOURCE.equals(scheme)
+                // the media is embedded in the URI itself
+                || "data".equals(scheme);
+    }
+
+    static boolean isRestrictedRemoteDataSource(@NonNull String path) {
+        return UserHandle.getAppId(Process.myUid()) == Process.SYSTEM_UID
+                && !isLocalDataSource(path);
     }
 }
