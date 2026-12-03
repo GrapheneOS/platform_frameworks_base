@@ -20,6 +20,7 @@ import android.content.ContentProvider;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.content.res.Resources.NotFoundException;
 import android.database.Cursor;
@@ -27,6 +28,7 @@ import android.database.CursorWrapper;
 import android.media.AudioAttributes;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
+import android.media.Utils;
 import android.net.Uri;
 import android.os.AsyncTask;
 import android.os.Bundle;
@@ -174,6 +176,18 @@ public final class RingtonePickerActivity extends AlertActivity implements
 
             };
 
+    private boolean isUriForDefaultItemAllowed(Uri uri) {
+        if (Utils.isLocalDataSource(uri.toString())) {
+            return true;
+        }
+        final String launchedFromPackage = getLaunchedFromPackage();
+        if (launchedFromPackage == null) {
+            return false;
+        }
+        return getPackageManager().checkPermission(android.Manifest.permission.INTERNET,
+                launchedFromPackage) == PackageManager.PERMISSION_GRANTED;
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -193,7 +207,16 @@ public final class RingtonePickerActivity extends AlertActivity implements
          * default is clicked
          */
         mHasDefaultItem = intent.getBooleanExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
-        mUriForDefaultItem = intent.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI);
+        Uri uriForDefaultItem =
+                intent.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI);
+        // The EXTRA_RINGTONE_DEFAULT_URI is controlled by the untrusted caller, which might not
+        // have the INTERNET permission
+        if (uriForDefaultItem != null && !isUriForDefaultItemAllowed(uriForDefaultItem)) {
+            Log.w(TAG, "Ignoring the remote URI of the default item: the caller is not known to"
+                    + " hold the INTERNET permission");
+            uriForDefaultItem = null;
+        }
+        mUriForDefaultItem = uriForDefaultItem;
         if (mUriForDefaultItem == null) {
             if (mType == RingtoneManager.TYPE_NOTIFICATION) {
                 mUriForDefaultItem = Settings.System.DEFAULT_NOTIFICATION_URI;
