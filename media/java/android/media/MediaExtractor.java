@@ -171,6 +171,9 @@ public final class MediaExtractor {
             }
         }
 
+        if (Utils.isRestrictedRemoteDataSource(path)) {
+            throw new IOException("remote data sources aren't allowed in this process");
+        }
         nativeSetDataSource(
                 MediaHTTPService.createHttpServiceBinderIfNecessary(path),
                 path,
@@ -200,6 +203,9 @@ public final class MediaExtractor {
      * {@link android.Manifest.permission#INTERNET} permission is required.
      */
     public final void setDataSource(@NonNull String path) throws IOException {
+        if (Utils.isRestrictedRemoteDataSource(path)) {
+            throw new IOException("remote data sources aren't allowed in this process");
+        }
         nativeSetDataSource(
                 MediaHTTPService.createHttpServiceBinderIfNecessary(path),
                 path,

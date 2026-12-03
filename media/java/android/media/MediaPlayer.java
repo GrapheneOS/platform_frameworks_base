@@ -1231,6 +1231,9 @@ public class MediaPlayer extends PlayerBase
         if ("file".equals(scheme)) {
             path = uri.getPath();
         } else if (scheme != null) {
+            if (Utils.isRestrictedRemoteDataSource(path)) {
+                throw new IOException("remote data sources aren't allowed in this process");
+            }
             // handle non-file sources
             nativeSetDataSource(
                 MediaHTTPService.createHttpServiceBinderIfNecessary(path, cookies),
