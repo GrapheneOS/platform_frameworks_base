@@ -545,6 +545,179 @@ class AllowlistServiceTest {
     }
 
     @Test
+    fun testGetAllowlistProviderPackageNames_emptyConfig_excludesEmptyPackage() {
+        doReturn("")
+            .`when`(mockResources).getString(
+                com.android.internal.R.string.config_allowlistProviderServicePackage
+            )
+
+        org.junit.Assert.assertTrue(
+            internalService.getAllowlistProviderPackageNames(UserHandle.USER_SYSTEM).isEmpty()
+        )
+
+        service.binderService.setTestAllowlistProvider("com.android.test.provider")
+        org.junit.Assert.assertEquals(
+            setOf("com.android.test.provider"),
+            internalService.getAllowlistProviderPackageNames(UserHandle.USER_SYSTEM),
+        )
+    }
+
+    @Test
+    @RequiresFlagsEnabled(android.permission.flags.Flags.FLAG_ALLOWLIST_V2_CHANGES_ENABLED)
+    fun testQueryAllowlist_registeredStoreWithoutProvider_returnsEmptySuccessAndMergesShell() {
+        doReturn("")
+            .`when`(mockResources).getString(
+                com.android.internal.R.string.config_allowlistProviderServicePackage
+            )
+        service.binderService.setTestAllowlistProvider("com.android.test.provider")
+
+        val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE, Bundle())
+        var emptyResponse: android.os.allowlist.AllowlistResponse? = null
+        service.binderService.queryAllowlist(
+            request,
+            RemoteCallback { result ->
+                emptyResponse = result?.getParcelable(
+                    AllowlistManager.KEY_ALLOWLIST_RESPONSE,
+                    android.os.allowlist.AllowlistResponse::class.java,
+                )
+            },
+        )
+
+        verify(mockAppBindingService, never()).dispatchAppServiceEvent(
+            any(),
+            anyInt(),
+            any(),
+            anyLong(),
+        )
+        assertNotNull(emptyResponse)
+        org.junit.Assert.assertEquals(
+            AllowlistManager.RESPONSE_STATUS_SUCCESS,
+            emptyResponse!!.status,
+        )
+        val initialPackages = emptyResponse!!.data.getParcelableArrayList(
+            AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+            android.content.pm.SignedPackageWithMetadata::class.java,
+        )
+        assertNotNull(initialPackages)
+        org.junit.Assert.assertTrue(initialPackages!!.isEmpty())
+
+        val meta = Bundle().apply {
+            putString(AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_NAME, "TestDev")
+            putString(
+                AllowlistManager.METADATA_KEY_REGISTERED_STORE_DEVELOPER_URL,
+                "https://example.com",
+            )
+        }
+        val pkgWithMeta = android.content.pm.SignedPackageWithMetadata(
+            android.content.pm.SignedPackage("com.example.store", null),
+            meta,
+        )
+        service.addPackagesWithMetadataToShellAllowlist(
+            AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE,
+            listOf(pkgWithMeta),
+        )
+
+        var mergedResponse: android.os.allowlist.AllowlistResponse? = null
+        service.binderService.queryAllowlist(
+            request,
+            RemoteCallback { result ->
+                mergedResponse = result?.getParcelable(
+                    AllowlistManager.KEY_ALLOWLIST_RESPONSE,
+                    android.os.allowlist.AllowlistResponse::class.java,
+                )
+            },
+        )
+
+        assertNotNull(mergedResponse)
+        org.junit.Assert.assertEquals(
+            AllowlistManager.RESPONSE_STATUS_SUCCESS,
+            mergedResponse!!.status,
+        )
+        val mergedPackages = mergedResponse!!.data.getParcelableArrayList(
+            AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+            android.content.pm.SignedPackageWithMetadata::class.java,
+        )
+        org.junit.Assert.assertEquals(1, mergedPackages?.size)
+        org.junit.Assert.assertEquals(
+            "com.example.store",
+            mergedPackages!![0].signedPackage.packageName,
+        )
+
+        service.clearShellAllowlist(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE)
+        var clearedResponse: android.os.allowlist.AllowlistResponse? = null
+        service.binderService.queryAllowlist(
+            request,
+            RemoteCallback { result ->
+                clearedResponse = result?.getParcelable(
+                    AllowlistManager.KEY_ALLOWLIST_RESPONSE,
+                    android.os.allowlist.AllowlistResponse::class.java,
+                )
+            },
+        )
+
+        verify(mockAppBindingService, never()).dispatchAppServiceEvent(
+            any(),
+            anyInt(),
+            any(),
+            anyLong(),
+        )
+        assertNotNull(clearedResponse)
+        org.junit.Assert.assertEquals(
+            AllowlistManager.RESPONSE_STATUS_SUCCESS,
+            clearedResponse!!.status,
+        )
+        val clearedPackages = clearedResponse!!.data.getParcelableArrayList(
+            AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+            android.content.pm.SignedPackageWithMetadata::class.java,
+        )
+        assertNotNull(clearedPackages)
+        org.junit.Assert.assertTrue(clearedPackages!!.isEmpty())
+    }
+
+    @Test
+    fun testQueryAllowlist_nonRegisteredStoreWithoutProvider_stillDispatches() {
+        doReturn("")
+            .`when`(mockResources).getString(
+                com.android.internal.R.string.config_allowlistProviderServicePackage
+            )
+
+        val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_SEARCH_ENGINE, Bundle())
+        service.binderService.queryAllowlist(request, RemoteCallback {})
+
+        verify(mockAppBindingService, times(1)).dispatchAppServiceEvent(
+            eq(AllowlistProviderServiceFinder::class.java),
+            eq(UserHandle.USER_SYSTEM),
+            any(),
+            anyLong(),
+        )
+    }
+
+    @Test
+    fun testAddAndRemoveListener_registeredStoreWithoutProvider_skipsDispatchAndNotifiesShell() {
+        doReturn("")
+            .`when`(mockResources).getString(
+                com.android.internal.R.string.config_allowlistProviderServicePackage
+            )
+
+        val request = AllowlistRequest(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE, Bundle())
+        service.binderService.addOnAllowlistChangedListener(request, mockListener)
+        service.addPackagesToShellAllowlist(
+            AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE,
+            listOf(android.content.pm.SignedPackage("com.example.store", null)),
+        )
+        service.binderService.removeOnAllowlistChangedListener(mockListener)
+        service.clearShellAllowlist(AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE)
+
+        verify(mockAppBindingService, never()).dispatchAppServiceEvent(
+            any(),
+            anyInt(),
+            any(),
+            anyLong(),
+        )
+        verify(mockListener, times(1)).onAllowlistChanged(eq(request))
+    }
+
+    @Test
     fun testGetServices_returnsSameInstance() {
         assertSame(service.binderService, service.binderService)
     }

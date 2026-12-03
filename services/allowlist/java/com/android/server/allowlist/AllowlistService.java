@@ -125,6 +125,30 @@ public final class AllowlistService extends SystemService {
     @GuardedBy("mLock")
     private final ArraySet<String> mConnectedProviders = new ArraySet<>();
 
+    private boolean isRegularProviderConfigured() {
+        String providerPackage = getContext().getResources().getString(
+                com.android.internal.R.string.config_allowlistProviderServicePackage);
+        return providerPackage != null && !providerPackage.isBlank();
+    }
+
+    private boolean isUnconfiguredRegisteredStoreRequest(@NonNull AllowlistRequest request) {
+        return request.getAllowlistId() == AllowlistManager.ALLOWLIST_ID_REGISTERED_STORE
+                && !isRegularProviderConfigured();
+    }
+
+    @NonNull
+    private static Bundle createEmptyRegisteredStoreResult() {
+        Bundle responseData = new Bundle();
+        responseData.putParcelableArrayList(
+                AllowlistManager.RESPONSE_KEY_ALLOWED_PACKAGES_WITH_METADATA,
+                new ArrayList<SignedPackageWithMetadata>());
+        AllowlistResponse emptyResponse = new AllowlistResponse(
+                AllowlistManager.RESPONSE_STATUS_SUCCESS, responseData);
+        Bundle result = new Bundle();
+        result.putParcelable(AllowlistManager.KEY_ALLOWLIST_RESPONSE, emptyResponse);
+        return result;
+    }
+
     @GuardedBy("mLock")
     @Nullable
     private String getProviderPackageNameLocked(int allowlistId) {
@@ -318,6 +342,11 @@ public final class AllowlistService extends SystemService {
             callback.sendResult(newResult);
         });
 
+        if (isUnconfiguredRegisteredStoreRequest(request)) {
+            wrapperCallback.sendResult(createEmptyRegisteredStoreResult());
+            return;
+        }
+
         dispatchAllowlistServiceEvent(
                 request.getAllowlistId() == AllowlistManager.ALLOWLIST_ID_TEST,
                 service -> {
@@ -354,6 +383,10 @@ public final class AllowlistService extends SystemService {
             record.mRequests.add(request);
             mRequestListeners.computeIfAbsent(request, k -> new ArraySet<>()).add(
                     listener.asBinder());
+        }
+
+        if (isUnconfiguredRegisteredStoreRequest(request)) {
+            return;
         }
 
         dispatchAllowlistServiceEvent(
@@ -397,6 +430,9 @@ public final class AllowlistService extends SystemService {
         }
 
         for (AllowlistRequest request : requestsToRemove) {
+            if (isUnconfiguredRegisteredStoreRequest(request)) {
+                continue;
+            }
             dispatchAllowlistServiceEvent(
                     request.getAllowlistId() == AllowlistManager.ALLOWLIST_ID_TEST,
                     service -> {
@@ -861,8 +897,11 @@ public final class AllowlistService extends SystemService {
                 return providerPackageNames;
             }
 
-            providerPackageNames.add(getContext().getResources().getString(
-                    com.android.internal.R.string.config_allowlistProviderServicePackage));
+            String providerPackage = getContext().getResources().getString(
+                    com.android.internal.R.string.config_allowlistProviderServicePackage);
+            if (providerPackage != null && !providerPackage.isBlank()) {
+                providerPackageNames.add(providerPackage);
+            }
 
             synchronized (mLock) {
                 if (mTestProviderPackageName != null) {
