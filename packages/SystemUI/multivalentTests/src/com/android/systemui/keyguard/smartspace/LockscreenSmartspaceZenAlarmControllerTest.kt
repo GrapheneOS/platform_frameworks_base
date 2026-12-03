@@ -2,6 +2,7 @@ package com.android.systemui.keyguard.smartspace
 
 import android.app.AlarmManager
 import android.app.AlarmManager.AlarmClockInfo
+import android.content.Intent
 import android.os.Handler
 import android.testing.TestableLooper
 import android.testing.TestableLooper.RunWithLooper
@@ -74,6 +75,7 @@ class LockscreenSmartspaceZenAlarmControllerTest : SysuiTestCase() {
                 kosmos.applicationCoroutineScope,
                 Handler(testableLooper.looper),
                 alarmManager,
+                fakeBroadcastDispatcher,
                 clock,
                 nextAlarmController,
                 kosmos.zenModeInteractor,
@@ -140,6 +142,52 @@ class LockscreenSmartspaceZenAlarmControllerTest : SysuiTestCase() {
 
         verify(view).setNextAlarm(any(), eq(formatAlarm(triggerTime)))
         assertThat(kosmos.zenModeInteractor.hasNextAlarm.value).isTrue()
+    }
+
+    @Test
+    fun clockSetBack_nextAlarmAfterTimeWindow_isHiddenUntilItsWithinTimeWindow() {
+        val triggerTime = clock.currentTimeMillis() + TimeUnit.HOURS.toMillis(11)
+        setNextAlarm(triggerTime)
+        verify(view).setNextAlarm(any(), eq(formatAlarm(triggerTime)))
+        verify(alarmManager, never()).setExact(any(), any(), any(), any(), any())
+        clearInvocations(view)
+
+        setClock(clock.currentTimeMillis() - TimeUnit.HOURS.toMillis(2))
+
+        verify(view).setNextAlarm(null, null)
+        verify(view, never()).setNextAlarm(any(), any())
+        assertThat(kosmos.zenModeInteractor.hasNextAlarm.value).isFalse()
+
+        val listener =
+            argumentCaptor<AlarmManager.OnAlarmListener>().run {
+                verify(alarmManager)
+                    .setExact(
+                        eq(AlarmManager.RTC),
+                        eq(triggerTime - TimeUnit.HOURS.toMillis(12)),
+                        any(),
+                        capture(),
+                        any(),
+                    )
+                firstValue
+            }
+        clock.advanceTime(TimeUnit.HOURS.toMillis(1))
+        listener.onAlarm()
+
+        verify(view).setNextAlarm(any(), eq(formatAlarm(triggerTime)))
+        assertThat(kosmos.zenModeInteractor.hasNextAlarm.value).isTrue()
+    }
+
+    @Test
+    fun clockSetForward_nextAlarmWithinTimeWindow_isShown() {
+        val triggerTime = clock.currentTimeMillis() + TimeUnit.HOURS.toMillis(13)
+        setNextAlarm(triggerTime)
+        clearInvocations(view, alarmManager)
+
+        setClock(clock.currentTimeMillis() + TimeUnit.HOURS.toMillis(2))
+
+        verify(view).setNextAlarm(any(), eq(formatAlarm(triggerTime)))
+        assertThat(kosmos.zenModeInteractor.hasNextAlarm.value).isTrue()
+        verify(alarmManager, never()).setExact(any(), any(), any(), any(), any())
     }
 
     @Test
@@ -229,6 +277,15 @@ class LockscreenSmartspaceZenAlarmControllerTest : SysuiTestCase() {
     private fun setNextAlarm(triggerTime: Long) {
         nextAlarmCallback.onNextAlarmChanged(AlarmClockInfo(triggerTime, null))
         testableLooper.processAllMessages()
+    }
+
+    private fun setClock(timeMillis: Long) {
+        clock.setCurrentTimeMillis(timeMillis)
+        fakeBroadcastDispatcher.sendIntentToMatchingReceiversOnly(
+            context,
+            Intent(Intent.ACTION_TIME_CHANGED),
+        )
+        kosmos.runCurrent()
     }
 
     private fun formatAlarm(triggerTime: Long): String {

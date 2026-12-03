@@ -3,6 +3,8 @@ package com.android.systemui.keyguard.smartspace
 import android.app.AlarmManager
 import android.app.AlarmManager.AlarmClockInfo
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.text.format.DateFormat
@@ -11,6 +13,7 @@ import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.keyguard.KeyguardUpdateMonitorCallback
 import com.android.systemui.CoreStartable
+import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
@@ -39,6 +42,7 @@ constructor(
     @Application private val applicationScope: CoroutineScope,
     @Main private val handler: Handler,
     private val alarmManager: AlarmManager,
+    private val broadcastDispatcher: BroadcastDispatcher,
     private val systemClock: SystemClock,
     private val nextAlarmController: NextAlarmController,
     private val zenModeInteractor: ZenModeInteractor,
@@ -98,6 +102,13 @@ constructor(
                 views.forEach { updateDnd(it) }
             }
         }
+        applicationScope.launch {
+            // The next alarm doesn't change when the clock is set, but it can then be outside of
+            // the time window.
+            broadcastDispatcher.broadcastFlow(IntentFilter(Intent.ACTION_TIME_CHANGED)).collect {
+                scheduleShowNextAlarm()
+            }
+        }
     }
 
     private fun updateDnd(view: SmartspaceView) {
@@ -114,7 +125,12 @@ constructor(
 
     private fun onNextAlarmChanged(alarm: AlarmClockInfo?) {
         nextAlarm = alarm
+        scheduleShowNextAlarm()
+    }
+
+    private fun scheduleShowNextAlarm() {
         alarmManager.cancel(showNextAlarmListener)
+        val alarm = nextAlarm
         if (alarm != null) {
             val showTime = alarm.triggerTime - TimeUnit.HOURS.toMillis(ALARM_VISIBILITY_HOURS)
             if (showTime > systemClock.currentTimeMillis()) {
