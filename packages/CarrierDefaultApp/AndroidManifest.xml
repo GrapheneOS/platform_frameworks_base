@@ -76,6 +76,7 @@
         </activity-alias>
 
         <receiver android:name="com.android.carrierdefaultapp.SlicePurchaseBroadcastReceiver"
+                  android:permission="android.permission.MODIFY_PHONE_STATE"
                   android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
@@ -86,6 +87,7 @@
         </receiver>
         <activity android:name="com.android.carrierdefaultapp.SlicePurchaseActivity"
                   android:label="@string/slice_purchase_app_label"
+                  android:permission="android.permission.MODIFY_PHONE_STATE"
                   android:exported="true"
                   android:configChanges="keyboardHidden|orientation|screenSize">
             <intent-filter>
