@@ -385,7 +385,9 @@ public class AutofillFeatureFlags {
     // AUTOFILL FOR ALL APPS DEFAULTS
     private static final boolean DEFAULT_AFAA_ON_UNIMPORTANT_VIEW_ENABLED = true;
     private static final boolean DEFAULT_AFAA_ON_IMPORTANT_VIEW_ENABLED = true;
-    private static final String DEFAULT_AFAA_DENYLIST = "";
+    // Settings excludes the fields that take the lock screen credential from autofill, which is
+    // otherwise still triggered for them, see isTriggerFillRequestOnUnimportantViewEnabled().
+    private static final String DEFAULT_AFAA_DENYLIST = "com.android.settings:;";
     private static final String DEFAULT_AFAA_ALLOWLIST = "";
     private static final String DEFAULT_AFAA_NON_AUTOFILLABLE_IME_ACTIONS = "3,4";
     private static final boolean DEFAULT_AFAA_SHOULD_ENABLE_AUTOFILL_ON_ALL_VIEW_TYPES = true;
