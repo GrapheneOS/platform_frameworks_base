@@ -1,9 +1,12 @@
 package com.android.providers.settings;
 
 import android.ext.settings.ConnChecksSetting;
+import android.ext.settings.WidevineProvisioningSettings;
 import android.os.SystemProperties;
 import android.provider.Settings;
 import android.util.Log;
+
+import com.android.internal.util.ParseUtils;
 
 class SettingsParserState {
     private static final String TAG = "SettingsParserState";
@@ -12,6 +15,7 @@ class SettingsParserState {
 
     private String captivePortalHttpsUrl;
     private String captivePortalMode;
+    private String widevineProvisioningServer;
 
     SettingsParserState(int type) {
         this.type = type;
@@ -26,6 +30,13 @@ class SettingsParserState {
         switch (type) {
             case SettingsState.SETTINGS_TYPE_GLOBAL: {
                 switch (key) {
+                    case Settings.Global.WIDEVINE_PROVISIONING_SERVER:
+                        if (!SystemProperties.get(
+                                WidevineProvisioningSettings.SERVER_SETTING.getKey()).isEmpty()) {
+                            return false;
+                        }
+                        widevineProvisioningServer = val;
+                        return true;
                     case Settings.Global.CAPTIVE_PORTAL_HTTPS_URL:
                         captivePortalHttpsUrl = val;
                         // fallthrough
@@ -70,6 +81,14 @@ class SettingsParserState {
         switch (type) {
             case SettingsState.SETTINGS_TYPE_GLOBAL: {
                 maybeMigrateConnChecksSetting();
+                if (widevineProvisioningServer != null && SystemProperties.get(
+                        WidevineProvisioningSettings.SERVER_SETTING.getKey()).isEmpty()) {
+                    int mode = ParseUtils.parseInt(widevineProvisioningServer,
+                            WidevineProvisioningSettings.WV_GRAPHENEOS_PROXY);
+                    WidevineProvisioningSettings.SERVER_SETTING.put(
+                            mode == WidevineProvisioningSettings.WV_STANDARD_SERVER
+                                    ? mode : WidevineProvisioningSettings.WV_GRAPHENEOS_PROXY);
+                }
                 return;
             }
             case SettingsState.SETTINGS_TYPE_SECURE: {
