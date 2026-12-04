@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<configuration>
+    <target_preparer class="com.android.tradefed.targetprep.RootTargetPreparer" />
+    <target_preparer class="com.android.tradefed.targetprep.suite.SuiteApkInstaller">
+        <option name="test-file-name" value="WidevineProvisioningTestApp.apk" />
+        <option name="cleanup-apks" value="true" />
+    </target_preparer>
+    <test class="com.android.tradefed.testtype.HostTest">
+        <option name="jar" value="WidevineProvisioningTests.jar" />
+    </test>
+</configuration>
