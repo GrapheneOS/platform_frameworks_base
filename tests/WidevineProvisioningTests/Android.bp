@@ -1,0 +1,18 @@
+java_test_host {
+    name: "WidevineProvisioningTests",
+    srcs: ["host/**/*.java"],
+    libs: ["tradefed"],
+    device_common_data: [":WidevineProvisioningTestApp"],
+    test_suites: ["general-tests"],
+}
+
+android_test_helper_app {
+    name: "WidevineProvisioningTestApp",
+    srcs: ["app/**/*.java"],
+    manifest: "AndroidManifest.xml",
+    static_libs: [
+        "androidx.test.ext.junit",
+        "androidx.test.runner",
+    ],
+    sdk_version: "current",
+}
