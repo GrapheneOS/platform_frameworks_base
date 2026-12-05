@@ -40,7 +40,8 @@ object KeyguardStatusBarViewBinder {
     @JvmStatic
     fun bind(view: KeyguardStatusBarView, viewModel: KeyguardStatusBarViewModel): DisposableHandle {
 
-        val systemInfoView = view.requireViewById<View>(R.id.system_icons_container)
+        // The event chip covers the whole end side, including the user avatar
+        val systemInfoView = view.requireViewById<View>(R.id.status_icon_area)
         val resources = view.resources
         val translationXIn =
             resources.getDimensionPixelSize(
