@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -125,6 +126,9 @@ fun CredentialPasswordView(
                             imeAction = ImeAction.Done,
                         ),
                     onKeyboardAction = { onSubmit() },
+                    // The default mode reveals the last typed character regardless of the
+                    // "Show passwords" settings
+                    textObfuscationMode = TextObfuscationMode.System,
                     shape = RoundedCornerShape(28.dp),
                     colors =
                         OutlinedTextFieldDefaults.colors(
