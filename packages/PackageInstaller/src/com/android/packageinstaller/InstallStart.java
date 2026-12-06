@@ -169,13 +169,18 @@ public class InstallStart extends Activity {
         // 2. An installer is a privileged app and it has set the
         // EXTRA_NOT_UNKNOWN_SOURCE flag to be true in the intent.
         // 3. An installer has the INSTALL_PACKAGES_AS_REGISTERED_APP_STORE permission.
+        // 4. An installer that is trusted by the profile owner initiated the installation via the
+        // PackageInstaller APIs.
         final boolean isIntentInstall =
                 Intent.ACTION_VIEW.equals(intentAction)
                         || Intent.ACTION_INSTALL_PACKAGE.equals(intentAction);
         final boolean isTrustedSource =
                 (!isIntentInstall && isInstallPkgPermissionGranted)
                         || isPrivilegedAndKnown
-                        || isInstallAsRegisteredAppStorePermissionGranted;
+                        || isInstallAsRegisteredAppStorePermissionGranted
+                        || AdminTrustedInstaller.isTrustedSessionInstaller(
+                                getSystemService(DevicePolicyManager.class), isIntentInstall,
+                                sourceInfo, originatingUid);
 
         // In general case, the originatingUid is callingUid. If callingUid is INVALID_UID, return
         // InstallAborted in the check above. When the originatingUid is INVALID_UID here, it means
