@@ -61,6 +61,7 @@ import com.android.systemui.bouncer.ui.BouncerColors.surfaceColor
 import com.android.systemui.bouncer.ui.viewmodel.BouncerOverlayContentViewModel
 import com.android.systemui.bouncer.ui.viewmodel.BouncerUserActionsViewModel
 import com.android.systemui.bouncer.ui.viewmodel.FaceAuthRetryButtonViewModel
+import com.android.systemui.bouncer.ui.viewmodel.PasswordBouncerViewModel
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.lifecycle.rememberViewModel
@@ -171,7 +172,13 @@ private fun ContentScope.BouncerOverlay(
         }
 
     DisposableEffect(Unit) { onDispose { viewModel.onUiDestroyed() } }
-    val insets = WindowInsets.navigationBars.union(WindowInsets.ime)
+    val insets =
+        if (viewModel.authMethodViewModel is PasswordBouncerViewModel) {
+            WindowInsets.navigationBars.union(WindowInsets.ime)
+        } else {
+            // Don't make room for an IME that's still shown for an app behind the lockscreen.
+            WindowInsets.navigationBars
+        }
     Box(
         modifier
             .fillMaxSize()
