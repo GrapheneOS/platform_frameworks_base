@@ -16,6 +16,7 @@
 
 package com.android.systemui.deviceentry.domain.interactor
 
+import android.content.applicationContext
 import com.android.systemui.authentication.domain.interactor.authenticationInteractor
 import com.android.systemui.deviceentry.data.repository.deviceEntryRepository
 import com.android.systemui.flags.fakeSystemPropertiesHelper
@@ -27,6 +28,7 @@ import com.android.systemui.keyguard.domain.interactor.lockAfterDelayInteractor
 import com.android.systemui.keyguard.domain.interactor.trustInteractor
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.Kosmos.Fixture
+import com.android.systemui.kosmos.backgroundScope
 import com.android.systemui.kosmos.testScope
 import com.android.systemui.lifecycle.activateIn
 import com.android.systemui.log.table.logcatTableLogBuffer
@@ -36,6 +38,11 @@ import com.android.systemui.securelockdevice.domain.interactor.secureLockDeviceI
 import com.android.systemui.user.data.repository.userSwitcherRepository
 import com.android.systemui.user.domain.interactor.selectedUserInteractor
 import com.android.systemui.util.settings.data.repository.userAwareSecureSettingsRepository
+import com.android.systemui.util.wakelock.WakeLock
+import com.android.systemui.util.wakelock.WakeLockFake
+
+/** Held by [DeviceUnlockedInteractor] during the explicit GC that follows a delayed lock. */
+var Kosmos.deviceUnlockedInteractorGcWakeLock: WakeLock by Fixture { WakeLockFake() }
 
 val Kosmos.deviceUnlockedInteractor by Fixture {
     DeviceUnlockedInteractor(
@@ -58,6 +65,11 @@ val Kosmos.deviceUnlockedInteractor by Fixture {
             userSwitcherRepository = userSwitcherRepository,
             keyguardSoundInteractor = { keyguardSoundInteractor },
             biometricSecondFactorInteractor = biometricSecondFactorInteractor,
+            backgroundScope = backgroundScope,
+            wakeLockBuilder =
+                WakeLockFake.Builder(applicationContext).apply {
+                    setWakeLock(deviceUnlockedInteractorGcWakeLock)
+                },
         )
         .apply {
             if (SceneContainerFlag.isEnabled) {
