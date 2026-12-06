@@ -946,12 +946,14 @@ public class ZygoteProcess implements IZygoteProcess {
             boolean ok = true;
             for (var type : ZygoteType.values()) {
                 ZygoteState zygoteState = mZygoteStates[type.ordinal()];
-                if (zygoteState == null && isLazilyStarted(type)) {
+                if (zygoteState == null) {
+                    // Not connected yet (primary zygote on single-ABI devices during boot), or
+                    // absent (no secondary zygote on single-ABI devices).
                     // maybeSetApiDenylistExemptions() is called during initial attemptConnectionToZygote()
                     continue;
                 }
 
-                if (!maybeSetApiDenylistExemptions(mZygoteStates[type.ordinal()], true)) {
+                if (!maybeSetApiDenylistExemptions(zygoteState, true)) {
                     ok = false;
                 }
             }
@@ -959,15 +961,6 @@ public class ZygoteProcess implements IZygoteProcess {
                 informZygotesOfUsapPoolStatus();
             }
             return ok;
-        }
-    }
-
-    private static boolean isLazilyStarted(ZygoteType type) {
-        switch (type) {
-            case ZygoteType.Compat:
-                return true;
-            default:
-                return false;
         }
     }
 
