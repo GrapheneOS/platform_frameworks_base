@@ -950,12 +950,31 @@ public class VoiceInteractionManagerService extends SystemService {
                 // Eventually it will be an error to not specify this.
                 setCurInteractor(new ComponentName(curInteractorInfo.getServiceInfo().packageName,
                         curInteractorInfo.getServiceInfo().name), userHandle);
-            } else {
+            // The interactor set from the assistant role remains valid when no recognizer is set,
+            // which is always the case when there's no preinstalled recognizer.
+            } else if (!isInteractorInstalled(curInteractorStr, userHandle)) {
                 // No voice interactor, so clear the setting.
                 setCurInteractor(null, userHandle);
             }
 
             initRecognizer(userHandle);
+        }
+
+        private static boolean isInteractorInstalled(@Nullable String interactorStr,
+                @UserIdInt int userHandle) {
+            ComponentName interactor = TextUtils.isEmpty(interactorStr)
+                    ? null : ComponentName.unflattenFromString(interactorStr);
+            if (interactor == null) {
+                return false;
+            }
+            try {
+                return AppGlobals.getPackageManager().getServiceInfo(interactor,
+                        PackageManager.MATCH_DIRECT_BOOT_AWARE
+                                | PackageManager.MATCH_DIRECT_BOOT_UNAWARE, userHandle) != null;
+            } catch (RemoteException e) {
+                Slog.e(TAG, "", e);
+                return false;
+            }
         }
 
         public void initRecognizer(int userHandle) {
