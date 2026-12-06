@@ -42,6 +42,7 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -100,6 +101,86 @@ class ClockInteractorTest : SysuiTestCase() {
     }
 
     @Test
+    fun is24HourFormatTrue_singleDigitHour_usesLocalePattern_zeroPadded() = kosmos.runTest {
+        fakeSystemClock.setCurrentTimeMillis(MORNING_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+        val clockTexts = checkNotNull(formattedClockTexts)
+
+        // en_US's 24-hour pattern is "HH:mm".
+        assertThat(clockTexts.clockTextAmPmShown).isEqualTo("08:12")
+        assertThat(clockTexts.clockTextAmPmGone).isEqualTo("08:12")
+    }
+
+    @Test
+    fun is24HourFormatTrue_singleDigitHour_usesLocalePattern_notPadded() = kosmos.runTest {
+        Locale.setDefault(Locale.JAPAN)
+        fakeSystemClock.setCurrentTimeMillis(MORNING_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+
+        // ja_JP's 24-hour pattern is "H:mm": the locale, not a fixed pattern, decides padding.
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("8:12")
+    }
+
+    @Test
+    fun is24HourFormatTrue_usesLocaleSeparator() = kosmos.runTest {
+        Locale.setDefault(Locale.forLanguageTag("fi-FI"))
+        fakeSystemClock.setCurrentTimeMillis(MORNING_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+
+        // fi_FI's 24-hour pattern is "H.mm".
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("8.12")
+    }
+
+    @Test
+    fun is24HourFormatTrue_localeChanged_updatesPattern() = kosmos.runTest {
+        fakeSystemClock.setCurrentTimeMillis(MORNING_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("08:12")
+
+        Locale.setDefault(Locale.forLanguageTag("fi-FI"))
+        kosmos.fakeConfigurationRepository.onAnyConfigurationChange()
+
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("8.12")
+    }
+
+    @Test
+    fun is24HourFormatFalse_dayPeriodBeforeTime_removedWithItsSeparator() = kosmos.runTest {
+        Locale.setDefault(Locale.KOREA)
+        fakeSystemClock.setCurrentTimeMillis(CURRENT_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(false)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+        val clockTexts = checkNotNull(formattedClockTexts)
+
+        // ko_KR's 12-hour pattern is "a h:mm".
+        assertThat(clockTexts.clockTextAmPmShown).isEqualTo("오후 11:12")
+        assertThat(clockTexts.clockTextAmPmGone).isEqualTo("11:12")
+    }
+
+    @Test
+    fun is24HourFormatFalse_dayPeriodRemoved_keepsQuotedText() = kosmos.runTest {
+        Locale.setDefault(Locale.forLanguageTag("bg-BG"))
+        fakeSystemClock.setCurrentTimeMillis(CURRENT_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(false)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+        val clockTexts = checkNotNull(formattedClockTexts)
+
+        // bg_BG's 12-hour pattern is "h:mm 'ч'. a": "ч." (hours) belongs to the time.
+        assertThat(clockTexts.clockTextAmPmShown).isEqualTo("11:12 ч. pm")
+        assertThat(clockTexts.clockTextAmPmGone).isEqualTo("11:12 ч.")
+    }
+
+    @Test
     fun formattedClockTexts_updatesWhenTimeTick() = kosmos.runTest {
         fakeSystemClock.setCurrentTimeMillis(CURRENT_TIME_MILLIS)
         whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
@@ -141,7 +222,7 @@ class ClockInteractorTest : SysuiTestCase() {
         TimeZone.setDefault(TimeZone.getTimeZone(ZoneId.of("Asia/Tokyo")))
         sendIntentActionBroadcast(Intent.ACTION_TIMEZONE_CHANGED)
 
-        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("8:12")
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("08:12")
     }
 
     @Test
@@ -155,7 +236,7 @@ class ClockInteractorTest : SysuiTestCase() {
         Locale.setDefault(Locale.TRADITIONAL_CHINESE)
         kosmos.fakeConfigurationRepository.onAnyConfigurationChange()
 
-        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("11:12\u202F下午")
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("下午11:12")
     }
 
     @Test
@@ -169,7 +250,7 @@ class ClockInteractorTest : SysuiTestCase() {
         Locale.setDefault(Locale.Builder().setLanguage("my").build())
         kosmos.fakeConfigurationRepository.onAnyConfigurationChange()
 
-        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("၁၁:၁၂\u202Fညနေ")
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("ညနေ ၁၁:၁၂")
     }
 
     @Test
@@ -205,6 +286,21 @@ class ClockInteractorTest : SysuiTestCase() {
         secureSettings.setInt(ClockRepositoryImpl.CLOCK_SECONDS_TUNER_KEY, 0)
 
         assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("23:12")
+    }
+
+    @Test
+    @EnableFlags(ClockModernization.FLAG_NAME)
+    fun showSeconds_is24HourFormatTrue_singleDigitHour_usesLocalePattern() = kosmos.runTest {
+        val secureSettings = kosmos.secureSettingsRepository
+        fakeSystemClock.setCurrentTimeMillis(MORNING_TIME_MILLIS)
+        whenever(dateFormatUtil.is24HourFormat).thenReturn(true)
+
+        val formattedClockTexts by collectLastValue(underTest.formattedClockTexts)
+
+        secureSettings.setInt(ClockRepositoryImpl.CLOCK_SECONDS_TUNER_KEY, 1)
+
+        // en_US's 24-hour pattern with seconds is "HH:mm:ss".
+        assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("08:12:19")
     }
 
     @Test
@@ -293,7 +389,7 @@ class ClockInteractorTest : SysuiTestCase() {
                 },
             )
 
-            assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("8:12")
+            assertThat(formattedClockTexts?.clockTextAmPmShown).isEqualTo("08:12")
             assertThat(formattedDateTexts?.shorterDate).isEqualTo("May 9")
             assertThat(formattedDateTexts?.longerDate).isEqualTo("Thu, May 9")
         }
@@ -378,5 +474,8 @@ class ClockInteractorTest : SysuiTestCase() {
 
     companion object {
         private const val CURRENT_TIME_MILLIS = 16641673939408L
+
+        /** [CURRENT_TIME_MILLIS] moved to 08:12:19 UTC, to show whether the hour is padded. */
+        private val MORNING_TIME_MILLIS = CURRENT_TIME_MILLIS + 9.hours.inWholeMilliseconds
     }
 }
