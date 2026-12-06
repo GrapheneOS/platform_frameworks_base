@@ -298,6 +298,7 @@ public class VoiceInteractionManagerService extends SystemService {
         if (DEBUG_USER) Slog.d(TAG, "onUserUnlocking(" + user + ")");
 
         mServiceStub.initForUser(user.getUserIdentifier());
+        mServiceStub.syncAssistantRoleForUser(user.getUserIdentifier());
         mServiceStub.switchImplementationIfNeeded(false);
     }
 
@@ -1014,6 +1015,19 @@ public class VoiceInteractionManagerService extends SystemService {
             mCurUser = userHandle;
             final UserInfo userInfo = mUserManagerInternal.getUserInfo(mCurUser);
             mCurUserSupported = isUserSupported(userInfo);
+        }
+
+        void syncAssistantRoleForUser(@UserIdInt int userHandle) {
+            if (mRoleObserver == null) {
+                try {
+                    mRoleObserver = mRoleObserverFuture.get();
+                } catch (ExecutionException | InterruptedException e) {
+                    Slogf.wtf(TAG, "Unable to get role observer for user %d", userHandle);
+                    return;
+                }
+            }
+            mRoleObserver.onRoleHoldersChanged(RoleManager.ROLE_ASSISTANT,
+                    UserHandle.of(userHandle));
         }
 
         public void switchUser(@UserIdInt int userHandle) {
