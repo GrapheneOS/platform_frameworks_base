@@ -439,6 +439,7 @@ import android.content.pm.UserPackage;
 import android.content.pm.parsing.FrameworkParsingPackageUtils;
 import android.database.ContentObserver;
 import android.database.Cursor;
+import android.ext.PackageId;
 import android.graphics.Bitmap;
 import android.hardware.usb.UsbManager;
 import android.health.connect.HealthConnectManager;
@@ -22526,6 +22527,7 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
                         ERROR_SETTING_PROFILE_OWNER_FAILED,
                         "Error setting profile owner.");
             }
+            maybeInstallGooglePlayInManagedProfile(userInfo.id, caller.getUserId(), admin);
             setUserSetupComplete(userInfo.id);
 
             startProfileForSetup(userInfo.id, callerPackage);
@@ -22619,6 +22621,7 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
                         ERROR_SETTING_PROFILE_OWNER_FAILED,
                         "Error setting profile owner.");
             }
+            maybeInstallGooglePlayInManagedProfile(userInfo.id, callingUserId, admin);
             setUserSetupComplete(userInfo.id);
             startProfileForSetup(userInfo.id, caller.getPackageName());
 
@@ -22745,6 +22748,91 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
      */
     private void onCreateAndProvisionManagedProfileCompleted(
             ManagedProfileProvisioningParams provisioningParams) {}
+
+    /**
+     * Installs sandboxed Google Play from the parent user into a managed profile that is being
+     * provisioned, if its admin app depends on Google Play services, and makes the profile owner
+     * trust Play Store as an installer. Called after the profile owner is set and before the
+     * profile is started. See {@link ManagedProfileGooglePlay}.
+     *
+     * <p>Failures are logged and don't abort provisioning: a profile without Google Play is what
+     * every admin app got before this was added.
+     */
+    private void maybeInstallGooglePlayInManagedProfile(@UserIdInt int profileUserId,
+            @UserIdInt int parentUserId, @NonNull ComponentName admin) {
+        final boolean installed;
+        try {
+            installed = ManagedProfileGooglePlay.maybeInstall(mManagedProfileGooglePlayPackages,
+                    admin.getPackageName(), parentUserId, profileUserId);
+        } catch (RuntimeException e) {
+            Slogf.e(LOG_TAG, e, "Unable to install Google Play in user %d", profileUserId);
+            return;
+        }
+        if (!installed) {
+            return;
+        }
+        synchronized (getLockObject()) {
+            final ActiveAdmin profileOwner = getProfileOwnerAdminLocked(profileUserId);
+            if (profileOwner == null) {
+                Slogf.wtf(LOG_TAG, "No profile owner in user %d", profileUserId);
+                return;
+            }
+            // Profile owners commonly set DISALLOW_INSTALL_UNKNOWN_SOURCES and prevent the user
+            // from allowing apps to request installs. On other OSes, Play Store is a privileged
+            // app that holds INSTALL_PACKAGES and isn't affected by either. Trusting it in the
+            // profile that it was installed into for this admin gives the same result, without
+            // trusting it anywhere else.
+            profileOwner.trustedInstallerPackages =
+                    new ArrayList<>(List.of(PackageId.PLAY_STORE_NAME));
+            saveSettingsLocked(profileUserId);
+        }
+    }
+
+    private final ManagedProfileGooglePlay.Packages mManagedProfileGooglePlayPackages =
+            new ManagedProfileGooglePlay.Packages() {
+        @Override
+        public ApplicationInfo getApplicationInfo(String packageName, @UserIdInt int userId) {
+            try {
+                return mIPackageManager.getApplicationInfo(packageName,
+                        PackageManager.MATCH_DIRECT_BOOT_AWARE
+                                | PackageManager.MATCH_DIRECT_BOOT_UNAWARE,
+                        userId);
+            } catch (RemoteException e) {
+                // Does not happen, same process
+                throw e.rethrowAsRuntimeException();
+            }
+        }
+
+        @Override
+        public int installExistingPackage(String packageName, @UserIdInt int userId) {
+            try {
+                // Unlike in maybeInstallDevicePolicyManagementRoleHolderInUser(), restricted
+                // permissions are not allowlisted
+                return mIPackageManager.installExistingPackageAsUser(packageName, userId,
+                        /* installFlags= */ 0, PackageManager.INSTALL_REASON_POLICY,
+                        /* whiteListedPermissions= */ null);
+            } catch (RemoteException e) {
+                // Does not happen, same process
+                throw e.rethrowAsRuntimeException();
+            }
+        }
+    };
+
+    @Override
+    public boolean isTrustedInstallerPackage(String packageName) {
+        Objects.requireNonNull(packageName, "packageName is null");
+        if (!mHasFeature) {
+            return false;
+        }
+        Preconditions.checkCallAuthorization(
+                hasCallingOrSelfPermission(permission.INSTALL_PACKAGES));
+        final int userId = mInjector.userHandleGetCallingUserId();
+        synchronized (getLockObject()) {
+            final ActiveAdmin profileOwner = getProfileOwnerAdminLocked(userId);
+            return profileOwner != null && profileOwner.trustedInstallerPackages != null
+                    && profileOwner.trustedInstallerPackages.contains(packageName);
+        }
+    }
 
     private void maybeInstallDevicePolicyManagementRoleHolderInUser(@UserIdInt int targetUserId,
             CallerIdentity caller) {

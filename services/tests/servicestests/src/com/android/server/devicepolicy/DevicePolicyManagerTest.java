@@ -832,6 +832,32 @@ public class DevicePolicyManagerTest extends DpmTestBase {
                 () -> dpm.setActiveAdmin(admin1, false, CALLER_USER_HANDLE + 1));
     }
 
+    @Test
+    public void testIsTrustedInstallerPackage() throws Exception {
+        final String store = "com.android.vending";
+        setAsProfileOwner(admin1);
+
+        // Only installers are allowed to query it
+        assertExpectException(
+                SecurityException.class,
+                /* messageRegex= */ null,
+                () -> dpm.isTrustedInstallerPackage(store));
+
+        mContext.callerPermissions.add(permission.INSTALL_PACKAGES);
+        assertThat(dpm.isTrustedInstallerPackage(store)).isFalse();
+
+        synchronized (dpms.getLockObject()) {
+            dpms.getProfileOwnerAdminLocked(CALLER_USER_HANDLE).trustedInstallerPackages =
+                    new ArrayList<>(List.of(store));
+        }
+        assertThat(dpm.isTrustedInstallerPackage(store)).isTrue();
+        assertThat(dpm.isTrustedInstallerPackage("com.example.other")).isFalse();
+
+        // Profile owner policy of one user doesn't apply to other users
+        mContext.binder.callingUid = UserHandle.getUid(UserHandle.USER_SYSTEM, 20123);
+        assertThat(dpm.isTrustedInstallerPackage(store)).isFalse();
+    }
+
     private void clearSetActiveAdminInteractions() {
         clearInvocations(mContext.spiedContext);
     }
