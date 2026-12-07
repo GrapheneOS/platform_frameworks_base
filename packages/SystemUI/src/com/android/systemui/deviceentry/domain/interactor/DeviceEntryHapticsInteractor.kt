@@ -109,12 +109,14 @@ constructor(
     }
 
     private val playSuccessHapticOnDeviceEntryFromBiometricSource: Flow<Unit> =
-        merge(
-                deviceEntrySourceInteractor.deviceEntryFromBiometricSource.map {},
-                // A fingerprint match that needs the biometric second factor isn't a device entry,
-                // but it gets the success haptic like one.
-                biometricSecondFactorRequired,
-            )
+        filterSuccessHaptic(deviceEntrySourceInteractor.deviceEntryFromBiometricSource)
+
+    val playSuccessHapticOnBiometricSecondFactorRequired: Flow<Unit> =
+        filterSuccessHaptic(biometricSecondFactorRequired)
+            .dumpWhileCollecting("playSuccessHapticOnBiometricSecondFactorRequired")
+
+    private fun filterSuccessHaptic(events: Flow<*>): Flow<Unit> =
+        events
             .sample(
                 combine(
                     powerButtonSideFpsEnrolled,

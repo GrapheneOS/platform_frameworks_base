@@ -193,18 +193,26 @@ class DeviceEntryHapticsInteractorTest : SysuiTestCase() {
     fun biometricSecondFactorRequired_vibrateSuccess() =
         kosmos.runTest {
             val playSuccessHaptic by
+                collectLastValue(
+                    deviceEntryHapticsInteractor.playSuccessHapticOnBiometricSecondFactorRequired
+                )
+            val playSuccessHapticOnDeviceEntry by
                 collectLastValue(deviceEntryHapticsInteractor.playSuccessHapticOnDeviceEntry)
             enrollFingerprint(FingerprintSensorType.UDFPS_ULTRASONIC)
             runCurrent()
             biometricSecondFactorRequired()
             assertThat(playSuccessHaptic).isNotNull()
+            // Would play the unlock sound, which the bouncer plays after the second factor PIN.
+            assertThat(playSuccessHapticOnDeviceEntry).isNull()
         }
 
     @Test
     fun powerButtonFPS_powerDown_biometricSecondFactorRequired_doNotVibrateSuccess() =
         kosmos.runTest {
             val playSuccessHaptic by
-                collectLastValue(deviceEntryHapticsInteractor.playSuccessHapticOnDeviceEntry)
+                collectLastValue(
+                    deviceEntryHapticsInteractor.playSuccessHapticOnBiometricSecondFactorRequired
+                )
             enrollFingerprint(FingerprintSensorType.POWER_BUTTON)
             kosmos.fakeKeyEventRepository.setPowerButtonDown(true)
             runCurrent()
