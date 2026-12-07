@@ -72,6 +72,9 @@ public final class UserRestrictionsUtilsTest {
     private static final List<Pair<String, Boolean>> BASELINE_RESTRICTIONS = Arrays.asList(
             Pair.create(UserManager.DISALLOW_RECORD_AUDIO, false),
             Pair.create(UserManager.DISALLOW_WALLPAPER, false),
+            Pair.create(UserManager.DISALLOW_CAMERA_PERMANENTLY, false),
+            Pair.create(UserManager.DISALLOW_MICROPHONE_PERMANENTLY, false),
+            Pair.create(UserManager.DISALLOW_LOCATION_PERMANENTLY, false),
             Pair.create(UserManager.DISALLOW_ADJUST_VOLUME, true));
 
     private static final int TEST_USER_ID = 10;
@@ -140,6 +143,98 @@ public final class UserRestrictionsUtilsTest {
         assertRestrictions(newRestrictions("a", "b", "d", "e"), a);
 
         assertThrows(IllegalArgumentException.class, () -> UserRestrictionsUtils.merge(a, a));
+    }
+
+    @Test
+    public void testIsPermanentRestriction() {
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_CAMERA_PERMANENTLY)).isTrue();
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY)).isTrue();
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_LOCATION_PERMANENTLY)).isTrue();
+
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_CAMERA)).isFalse();
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_SHARE_LOCATION)).isFalse();
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(
+                UserManager.DISALLOW_RECORD_AUDIO)).isFalse();
+        expect.that(UserRestrictionsUtils.isPermanentRestriction(null)).isFalse();
+    }
+
+    @Test
+    public void testIsValidRestriction_permanentRestrictions() {
+        expect.that(UserRestrictionsUtils.isValidRestriction(
+                UserManager.DISALLOW_CAMERA_PERMANENTLY)).isTrue();
+        expect.that(UserRestrictionsUtils.isValidRestriction(
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY)).isTrue();
+        expect.that(UserRestrictionsUtils.isValidRestriction(
+                UserManager.DISALLOW_LOCATION_PERMANENTLY)).isTrue();
+    }
+
+    @Test
+    public void testRetainPermanentRestrictions() {
+        Bundle prev = newRestrictions(UserManager.DISALLOW_CAMERA_PERMANENTLY,
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY, UserManager.DISALLOW_FUN);
+        Bundle next = newRestrictions(UserManager.DISALLOW_ADJUST_VOLUME);
+        next.putBoolean(UserManager.DISALLOW_CAMERA_PERMANENTLY, false);
+
+        UserRestrictionsUtils.retainPermanentRestrictions(prev, next);
+
+        // Only the permanent restrictions are carried over.
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_CAMERA_PERMANENTLY,
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY, UserManager.DISALLOW_ADJUST_VOLUME),
+                next);
+    }
+
+    @Test
+    public void testRetainPermanentRestrictions_nullPrevRestrictions() {
+        Bundle next = newRestrictions(UserManager.DISALLOW_ADJUST_VOLUME);
+
+        UserRestrictionsUtils.retainPermanentRestrictions(null, next);
+
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_ADJUST_VOLUME), next);
+    }
+
+    @Test
+    public void testRetainPermanentRestrictions_locationImpliesShareLocation() {
+        Bundle prev = newRestrictions(UserManager.DISALLOW_LOCATION_PERMANENTLY,
+                UserManager.DISALLOW_SHARE_LOCATION);
+        Bundle next = new Bundle();
+        next.putBoolean(UserManager.DISALLOW_SHARE_LOCATION, false);
+
+        UserRestrictionsUtils.retainPermanentRestrictions(prev, next);
+
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_LOCATION_PERMANENTLY,
+                UserManager.DISALLOW_SHARE_LOCATION), next);
+    }
+
+    @Test
+    public void testRetainPermanentRestrictions_newLocationRestrictionImpliesShareLocation() {
+        Bundle next = newRestrictions(UserManager.DISALLOW_LOCATION_PERMANENTLY);
+
+        UserRestrictionsUtils.retainPermanentRestrictions(new Bundle(), next);
+
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_LOCATION_PERMANENTLY,
+                UserManager.DISALLOW_SHARE_LOCATION), next);
+    }
+
+    @Test
+    public void testWithoutPermanentRestrictions() {
+        Bundle in = newRestrictions(UserManager.DISALLOW_CAMERA_PERMANENTLY,
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+                UserManager.DISALLOW_LOCATION_PERMANENTLY, UserManager.DISALLOW_FUN);
+
+        Bundle out = UserRestrictionsUtils.withoutPermanentRestrictions(in);
+
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_FUN), out);
+        // The given bundle is left untouched.
+        assertRestrictions(newRestrictions(UserManager.DISALLOW_CAMERA_PERMANENTLY,
+                UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+                UserManager.DISALLOW_LOCATION_PERMANENTLY, UserManager.DISALLOW_FUN), in);
+
+        expect.that(UserRestrictionsUtils.withoutPermanentRestrictions(null).isEmpty()).isTrue();
     }
 
     private static final List<Pair<String, Boolean>> CAN_DO_CHANGE =
