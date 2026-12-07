@@ -11795,6 +11795,13 @@ public class NotificationManagerService extends SystemService {
             }
         }
 
+        // Silent notifications aren't placed into the silent group anymore, which was handled by
+        // the group check above
+        if (record.getNotification().isSilent()) {
+            if (DBG) Slog.d(TAG, "not sending censored notif due to original being silent");
+            return CensoredSendState.DONT_SEND;
+        }
+
         // Check lock screen display settings.
         if (!shouldShowNotificationOnKeyguardForUser(userId, record)) {
             if (DBG) Slog.d(TAG, "not sending censored notif due lock screen settings");
