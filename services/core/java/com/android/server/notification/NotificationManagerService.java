@@ -11826,11 +11826,16 @@ public class NotificationManagerService extends SystemService {
                 final Uri sound = record.getSound();
                 final boolean hasSoundOrVibration = (sound != null && !Uri.EMPTY.equals(sound))
                         || record.getVibration() != null;
+                final Notification n = record.getNotification();
+                // Group summary is quiet unless it's the one that alerts for its group, group
+                // children are forwarded and alert otherwise
+                final boolean isQuietGroupSummary = n.isGroupSummary()
+                        && n.getGroupAlertBehavior() != Notification.GROUP_ALERT_SUMMARY;
                 // Don't check record.isInterruptive(): for notifications of background users it's
                 // set only for new notifications that aren't group summaries, never for updates
                 if (record.getChannel().getImportance() == IMPORTANCE_LOW
                         || !hasSoundOrVibration
-                        || record.getNotification().isGroupSummary()) {
+                        || isQuietGroupSummary) {
                     if (DBG) Slog.d(TAG, "using SEND_QUIET");
                     return CensoredSendState.SEND_QUIET;
                 }
