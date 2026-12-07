@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
+import androidx.compose.ui.util.fastFilter
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastForEachIndexed
 import androidx.compose.ui.util.fastMap
@@ -93,8 +94,8 @@ fun EllipsizingRow(
                 }
             }
         },
-    ) { measurables, constraints ->
-        if (measurables.isEmpty()) {
+    ) { allMeasurables, constraints ->
+        if (allMeasurables.isEmpty()) {
             return@Layout layout(0, 0) {}
         }
 
@@ -103,7 +104,14 @@ fun EllipsizingRow(
 
         // Measure all children with loose constraints to get their preferred sizes.
         val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-        val allPlaceables = measurables.fastMap { it.measure(childConstraints) }
+        // Items that render nothing (e.g. mobile icons in airplane mode) are left out, they would
+        // still get spacing on both sides otherwise.
+        val measured =
+            allMeasurables
+                .fastMap { it to it.measure(childConstraints) }
+                .fastFilter { (_, placeable) -> placeable.width > 0 }
+        val measurables = measured.fastMap { it.first }
+        val allPlaceables = measured.fastMap { it.second }
 
         // Determine visibility and overflow based on available space.
         val measureResult: MeasureResult =
