@@ -26,6 +26,8 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.content.pm.ProviderInfo
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.net.Uri
@@ -134,6 +136,9 @@ class WindowDecorTaskResourceLoaderTest : ShellTestCase() {
             }
             .whenever(spyContext)
             .createConfigurationContext(any())
+        // No user badge by default
+        whenever(mockPackageManager.getUserBadgedIcon(any<Drawable>(), any<UserHandle>()))
+            .thenAnswer { it.arguments[0] }
         loader =
             WindowDecorTaskResourceLoaderImpl(
                 shellInit = shellInit,
@@ -497,13 +502,9 @@ class WindowDecorTaskResourceLoaderTest : ShellTestCase() {
     fun testGetNameAndHeaderIcon_inAllowlist_withIcon_cachesResult() = runTest {
         val task = createTaskInfo(context.userId, packageName = ALLOWLISTED_PACKAGE)
         val customIcon = mock<Bitmap>()
-        val mockDrawable = mock<Drawable>()
-        doReturn(mockDrawable)
-            .whenever(mockPackageManager)
-            .getUserBadgedIcon(any<Drawable>(), any<UserHandle>())
         doReturn(customIcon)
             .whenever(mockHeaderIconFactory)
-            .createScaledBitmap(mockDrawable, MODE_DEFAULT)
+            .createScaledBitmap(any(), eq(MODE_DEFAULT))
         doReturn(mock<Bitmap>()).whenever(mockVeilIconFactory).createScaledBitmap(any(), any())
 
         task.taskDescription = createTaskDescription(inMemoryIcon = customIcon)
@@ -864,13 +865,9 @@ class WindowDecorTaskResourceLoaderTest : ShellTestCase() {
         customDrawable: Drawable,
         customBitmap: Bitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888),
     ): Bitmap {
-        val badgedDrawable = mock<Drawable>()
-        doReturn(badgedDrawable)
-            .whenever(mockPackageManager)
-            .getUserBadgedIcon(eq(customDrawable), any<UserHandle>())
         doReturn(customBitmap)
             .whenever(mockHeaderIconFactory)
-            .createScaledBitmap(badgedDrawable, MODE_DEFAULT)
+            .createScaledBitmap(customDrawable, MODE_DEFAULT)
         val veilBitmap = Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888)
         doReturn(veilBitmap)
             .whenever(mockVeilIconFactory)
@@ -1035,7 +1032,6 @@ class WindowDecorTaskResourceLoaderTest : ShellTestCase() {
         packageName: String = ALLOWLISTED_PACKAGE,
     ): ActivityManager.RunningTaskInfo {
         val appIconDrawable = mock<Drawable>()
-        val badgedAppIconDrawable = mock<Drawable>()
         val activityInfo =
             ActivityInfo().apply {
                 applicationInfo = ApplicationInfo()
@@ -1055,12 +1051,10 @@ class WindowDecorTaskResourceLoaderTest : ShellTestCase() {
                 )
             )
             .thenReturn(ACTIVITY_LABEL)
-        whenever(mockPackageManager.getUserBadgedIcon(appIconDrawable, UserHandle.of(userId)))
-            .thenReturn(badgedAppIconDrawable)
         whenever(mockIconProvider.getIcon(activityInfo, DENSITY_DPI)).thenReturn(appIconDrawable)
         whenever(mockIconProvider.getIcon(activityInfo, ALTERNATIVE_DENSITY_DPI))
             .thenReturn(appIconDrawable)
-        whenever(mockHeaderIconFactory.createScaledBitmap(badgedAppIconDrawable, MODE_DEFAULT))
+        whenever(mockHeaderIconFactory.createScaledBitmap(appIconDrawable, MODE_DEFAULT))
             .thenReturn(mock())
         whenever(mockVeilIconFactory.createScaledBitmap(appIconDrawable, MODE_DEFAULT))
             .thenReturn(mock())
