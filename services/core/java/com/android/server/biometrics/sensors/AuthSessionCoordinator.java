@@ -35,8 +35,8 @@ import java.util.Set;
 /**
  * Coordinates lockout counter enforcement for all types of biometric strengths across all users.
  *
- * This class is not thread-safe. In general, all calls to this class should be made on the same
- * handler to ensure no collisions.
+ * Biometric service and sensor handlers share this coordinator. Its monitor guards the
+ * session, per-user lockout state and API call history.
  */
 public class AuthSessionCoordinator implements AuthSessionListener {
     private static final String TAG = "AuthSessionCoordinator";
@@ -64,7 +64,7 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     /**
      * A Call indicating that an auth session has started
      */
-    void onAuthSessionStarted(int userId) {
+    private void onAuthSessionStarted(int userId) {
         mAuthOperations.clear();
         mUserId = userId;
         mIsAuthenticating = true;
@@ -73,13 +73,9 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     }
 
     /**
-     * Ends the current auth session and updates the lockout state.
-     *
-     * This can happen two ways.
-     * 1. Manually calling this API
-     * 2. If authStartedFor() was called, and any authentication attempts finish.
+     * Updates lockout state after an attempt finishes and ends the session if it was the last.
      */
-    void endAuthSession() {
+    private void endAuthSession() {
         // User unlocks can also unlock timed lockout Authenticator.Types
         final Map<Integer, Integer> result = mAuthResultCoordinator.getResult();
         for (int authenticator : Arrays.asList(Authenticators.BIOMETRIC_CONVENIENCE,
@@ -110,12 +106,12 @@ public class AuthSessionCoordinator implements AuthSessionListener {
      * Returns the current lockout state for a given user/strength.
      */
     @LockoutTracker.LockoutMode
-    public int getLockoutStateFor(int userId, @Authenticators.Types int strength) {
+    public synchronized int getLockoutStateFor(int userId, @Authenticators.Types int strength) {
         return mMultiBiometricLockoutState.getLockoutState(userId, strength);
     }
 
     @Override
-    public void authStartedFor(int userId, int sensorId, long requestId) {
+    public synchronized void authStartedFor(int userId, int sensorId, long requestId) {
         mRingBuffer.addApiCall(
                 "authStartedFor(userId=" + userId + ", sensorId=" + sensorId + ", requestId="
                         + requestId + ")");
@@ -138,8 +134,8 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     }
 
     @Override
-    public void lockedOutFor(int userId, @Authenticators.Types int biometricStrength, int sensorId,
-            long requestId) {
+    public synchronized void lockedOutFor(int userId, @Authenticators.Types int biometricStrength,
+            int sensorId, long requestId) {
         final String lockedOutStr =
                 "lockOutFor(userId=" + userId + ", biometricStrength=" + biometricStrength
                         + ", sensorId=" + sensorId + ", requestId=" + requestId + ")";
@@ -149,8 +145,8 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     }
 
     @Override
-    public void lockOutTimed(int userId, @Authenticators.Types int biometricStrength, int sensorId,
-            long time, long requestId) {
+    public synchronized void lockOutTimed(int userId, @Authenticators.Types int biometricStrength,
+            int sensorId, long time, long requestId) {
         final String lockedOutStr =
                 "lockOutTimedFor(userId=" + userId + ", biometricStrength=" + biometricStrength
                         + ", sensorId=" + sensorId + "time=" + time + ", requestId=" + requestId
@@ -161,8 +157,8 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     }
 
     @Override
-    public void authEndedFor(int userId, @Authenticators.Types int biometricStrength, int sensorId,
-            long requestId, boolean wasSuccessful) {
+    public synchronized void authEndedFor(int userId, @Authenticators.Types int biometricStrength,
+            int sensorId, long requestId, boolean wasSuccessful) {
         final String authEndedStr =
                 "authEndedFor(userId=" + userId + " ,biometricStrength=" + biometricStrength
                         + ", sensorId=" + sensorId + ", requestId=" + requestId + ", wasSuccessful="
@@ -175,8 +171,8 @@ public class AuthSessionCoordinator implements AuthSessionListener {
     }
 
     @Override
-    public void resetLockoutFor(int userId, @Authenticators.Types int biometricStrength,
-            long requestId) {
+    public synchronized void resetLockoutFor(int userId,
+            @Authenticators.Types int biometricStrength, long requestId) {
         final String resetLockStr =
                 "resetLockoutFor(userId=" + userId + " ,biometricStrength=" + biometricStrength
                         + ", requestId=" + requestId + ")";
@@ -215,7 +211,7 @@ public class AuthSessionCoordinator implements AuthSessionListener {
      * permanent and timed lockout states for each user's authenticators.
      */
     @Override
-    public String toString() {
+    public synchronized String toString() {
         return mRingBuffer + "\n" + mMultiBiometricLockoutState;
     }
 
@@ -235,7 +231,7 @@ public class AuthSessionCoordinator implements AuthSessionListener {
             mApiCallNumber = 0;
         }
 
-        synchronized void addApiCall(String str) {
+        void addApiCall(String str) {
             mApiCalls[mCurr] = str;
             mCurr++;
             mCurr %= mSize;
@@ -243,7 +239,7 @@ public class AuthSessionCoordinator implements AuthSessionListener {
         }
 
         @Override
-        public synchronized String toString() {
+        public String toString() {
             String buffer = "";
             int apiCall = mApiCallNumber > mSize ? mApiCallNumber - mSize : 0;
             for (int i = 0; i < mSize; i++) {
