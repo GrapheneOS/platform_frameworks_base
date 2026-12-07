@@ -99,6 +99,12 @@ public class ZygoteProcess implements IZygoteProcess {
 
     public ZygoteProcess() {
         for (var type : ZygoteType.values()) {
+            if (type == ZygoteType.Secondary) {
+                if (!SystemProperties.get("ro.zygote", "").equals("zygote64_32")) {
+                    // no secondary zygote
+                    continue;
+                }
+            }
             int idx = type.ordinal();
             mZygoteSocketAddresses[idx] = new LocalSocketAddress(type.getSocketName(),
                                        LocalSocketAddress.Namespace.RESERVED);
@@ -1287,8 +1293,7 @@ public class ZygoteProcess implements IZygoteProcess {
     }
 
     /**
-     * Sends messages to the zygotes telling them to change the status of their USAP pools.  If
-     * this notification fails the ZygoteProcess will fall back to the previous behavior.
+     * Sends messages to the zygotes telling them to change the status of their USAP pools.
      */
     private void informZygotesOfUsapPoolStatus() {
         final String command = "1\n--usap-pool-enabled=" + mUsapPoolEnabled + "\n";
@@ -1301,7 +1306,7 @@ public class ZygoteProcess implements IZygoteProcess {
                         zygoteState.mZygoteOutputWriter.write(command);
                         zygoteState.mZygoteOutputWriter.flush();
                     } catch (IOException e) {
-                        mUsapPoolEnabled = !mUsapPoolEnabled;
+                        mUsapPoolEnabled = false;
                         Log.w(LOG_TAG, "Failed to inform zygote " + type + " of USAP pool status", e);
                         if (type == ZygoteType.Primary) {
                             return;
