@@ -90,14 +90,27 @@ public class ZygoteProcess implements IZygoteProcess {
     /**
      * The name of the sockets used to communicate with the zygotes.
      */
-    private final LocalSocketAddress[] mZygoteSocketAddresses = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
+    private LocalSocketAddress[] mZygoteSocketAddressesLazy;
 
     /**
      * The names of the sockets used to communicate with the zygote's USAP pool.
      */
-    private final LocalSocketAddress[] mUsapPoolSocketAddresses = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
+    private LocalSocketAddress[] mUsapPoolSocketAddressesLazy;
+
+    private volatile boolean lazyAddressArraysInited;
 
     public ZygoteProcess() {
+        // This constructor is used to create the primary and secondary Zygotes, which can support
+        // Unspecialized App Process Pools.
+        mUsapPoolSupported = true;
+    }
+
+    // ZygoteProcess is constructed from static initializer of android.os.Process class, which
+    // is part of the boot image. Initializing the arrays eagerly would break android.os.Process
+    // pre-initialization in boot image, since it can't read perform SystemProperties.get there.
+    private void initLazyAddressArrays() {
+        var zygoteSockets = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
+        var usapPoolSockets = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
         for (var type : ZygoteType.values()) {
             if (type == ZygoteType.Secondary) {
                 if (!SystemProperties.get("ro.zygote", "").equals("zygote64_32")) {
@@ -106,15 +119,28 @@ public class ZygoteProcess implements IZygoteProcess {
                 }
             }
             int idx = type.ordinal();
-            mZygoteSocketAddresses[idx] = new LocalSocketAddress(type.getSocketName(),
+            zygoteSockets[idx] = new LocalSocketAddress(type.getSocketName(),
                                        LocalSocketAddress.Namespace.RESERVED);
-            mUsapPoolSocketAddresses[idx] = new LocalSocketAddress(type.getUsapPoolSocketName(),
+            usapPoolSockets[idx] = new LocalSocketAddress(type.getUsapPoolSocketName(),
                                        LocalSocketAddress.Namespace.RESERVED);
         }
+        mZygoteSocketAddressesLazy = zygoteSockets;
+        mUsapPoolSocketAddressesLazy = usapPoolSockets;
+        lazyAddressArraysInited = true;
+    }
 
-        // This constructor is used to create the primary and secondary Zygotes, which can support
-        // Unspecialized App Process Pools.
-        mUsapPoolSupported = true;
+    private LocalSocketAddress[] getZygoteSocketAddresses() {
+        if (!lazyAddressArraysInited) {
+            initLazyAddressArrays();
+        }
+        return mZygoteSocketAddressesLazy;
+    }
+
+    private LocalSocketAddress[] getUsapPoolSocketAddresses() {
+        if (!lazyAddressArraysInited) {
+            initLazyAddressArrays();
+        }
+        return mUsapPoolSocketAddressesLazy;
     }
 
     static ZygoteProcess createChildZygoteProcess(LocalSocketAddress socketAddress) {
@@ -126,7 +152,11 @@ public class ZygoteProcess implements IZygoteProcess {
     private boolean mIsChildZygoteProcess;
 
     private ZygoteProcess(LocalSocketAddress primarySocketAddress) {
-        mZygoteSocketAddresses[ZygoteType.Primary.ordinal()] = primarySocketAddress;
+        var addresses = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
+        addresses[ZygoteType.Primary.ordinal()] = primarySocketAddress;
+        mZygoteSocketAddressesLazy = addresses;
+        mUsapPoolSocketAddressesLazy = new LocalSocketAddress[NUM_ZYGOTE_TYPES];
+        lazyAddressArraysInited = true;
         // This constructor is used to create the primary Zygotes which CAN NOT
         // support Unspecialized App Process Pools.
         mUsapPoolSupported = false;
@@ -134,7 +164,7 @@ public class ZygoteProcess implements IZygoteProcess {
 
     @Override
     public LocalSocketAddress getPrimarySocketAddress() {
-        return mZygoteSocketAddresses[ZygoteType.Primary.ordinal()];
+        return getZygoteSocketAddresses()[ZygoteType.Primary.ordinal()];
     }
 
     /**
@@ -1099,7 +1129,7 @@ public class ZygoteProcess implements IZygoteProcess {
                 Log.v(LOG_TAG, "attemptConnectionToZygote " + type, new Throwable());
             }
             zygoteState =
-                    ZygoteState.connect(mZygoteSocketAddresses[typeIdx], mUsapPoolSocketAddresses[typeIdx]);
+                    ZygoteState.connect(getZygoteSocketAddresses()[typeIdx], getUsapPoolSocketAddresses()[typeIdx]);
             mZygoteStates[typeIdx] = zygoteState;
 
             maybeSetApiDenylistExemptions(zygoteState, false);
@@ -1146,7 +1176,7 @@ public class ZygoteProcess implements IZygoteProcess {
                 return primaryZygoteState;
             }
 
-            if (mZygoteSocketAddresses[ZygoteType.Secondary.ordinal()] != null) {
+            if (getZygoteSocketAddresses()[ZygoteType.Secondary.ordinal()] != null) {
                 // The primary zygote didn't match. Try the secondary.
                 ZygoteState secondaryZygoteState = attemptConnectionToSecondaryZygote();
 
@@ -1300,7 +1330,7 @@ public class ZygoteProcess implements IZygoteProcess {
 
         synchronized (mLock) {
             for (var type : ZygoteType.values()) {
-                if (mZygoteSocketAddresses[type.ordinal()] != null) {
+                if (getZygoteSocketAddresses()[type.ordinal()] != null) {
                     try {
                         ZygoteState zygoteState = attemptConnectionToZygote(type);
                         zygoteState.mZygoteOutputWriter.write(command);
