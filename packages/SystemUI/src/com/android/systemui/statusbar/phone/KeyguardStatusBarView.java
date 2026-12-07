@@ -45,7 +45,6 @@ import androidx.annotation.VisibleForTesting;
 
 import com.android.internal.policy.SystemBarUtils;
 import com.android.settingslib.Utils;
-import com.android.systemui.agenticon.shared.StatusBarAgentIcon;
 import com.android.systemui.headline.shared.StatusBarHeadline;
 import com.android.systemui.plugins.DarkIconDispatcher.DarkReceiver;
 import com.android.systemui.res.R;
@@ -242,12 +241,7 @@ public class KeyguardStatusBarView extends RelativeLayout {
     }
 
     private void updateFirstStartSideItemMargin() {
-        View firstStartSideItem;
-        if (StatusBarAgentIcon.isEnabled()) {
-            firstStartSideItem = mAgentIconPlaceholder;
-        } else {
-            firstStartSideItem = mCarrierLabel;
-        }
+        View firstStartSideItem = mAgentIconPlaceholder;
 
         MarginLayoutParams lp = (MarginLayoutParams) firstStartSideItem.getLayoutParams();
         int marginStart = calculateMargin(
