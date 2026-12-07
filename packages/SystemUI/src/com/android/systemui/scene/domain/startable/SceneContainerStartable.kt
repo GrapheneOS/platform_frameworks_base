@@ -451,6 +451,22 @@ constructor(
                         }
 
                         launch {
+                            deviceEntryHapticsInteractor
+                                .playSuccessHapticOnBiometricSecondFactorRequired
+                                .collect {
+                                    // The bouncer plays the unlock sound once the second factor PIN
+                                    // is verified.
+                                    msdlPlayer.playToken(
+                                        MSDLToken.UNLOCK,
+                                        InteractionProperties.SoundControlProperties(
+                                            playAudio = false,
+                                            vibrationAttributes = hardwareVibrationAttributes,
+                                        ),
+                                    )
+                                }
+                        }
+
+                        launch {
                             deviceEntryHapticsInteractor.playErrorHaptic.collect { currentScene ->
                                 msdlPlayer.playToken(MSDLToken.FAILURE, authInteractionProperties)
                             }
