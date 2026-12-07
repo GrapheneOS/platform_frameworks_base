@@ -11823,7 +11823,11 @@ public class NotificationManagerService extends SystemService {
                 return CensoredSendState.SEND_QUIET;
             case SEND_NORMAL:
                 if (DBG) Slog.d(TAG, "dndState is SEND_NORMAL");
+                final Uri sound = record.getSound();
+                final boolean hasSoundOrVibration = (sound != null && !Uri.EMPTY.equals(sound))
+                        || record.getVibration() != null;
                 if (record.getChannel().getImportance() == IMPORTANCE_LOW
+                        || !hasSoundOrVibration
                         || !record.isInterruptive()) {
                     if (DBG) Slog.d(TAG, "using SEND_QUIET");
                     return CensoredSendState.SEND_QUIET;
