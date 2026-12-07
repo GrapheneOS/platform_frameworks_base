@@ -26,8 +26,10 @@ import android.content.pm.PackageManager.NameNotFoundException
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Icon
 import android.os.Handler
@@ -503,10 +505,8 @@ class WindowDecorTaskResourceLoaderImpl(
                         ?: activityInfo?.let { iconProvider.getIcon(it, densityDpi) }
                         ?: pm.getDefaultActivityIcon()
 
-                val badgedAppIconDrawable =
-                    pm.getUserBadgedIcon(appIconDrawable, taskInfo.userHandle())
-                val appIcon =
-                    headerIconFactory.createScaledBitmap(badgedAppIconDrawable, MODE_DEFAULT)
+                val appIcon = headerIconFactory.createScaledBitmap(appIconDrawable, MODE_DEFAULT)
+                badgeWithUserBadge(appIcon, pm, taskInfo.userHandle())
                 val veilIcon = veilIconFactory.createScaledBitmap(appIconDrawable, MODE_DEFAULT)
 
                 // tdResources utilized here is only non-null for allowlisted apps. See
@@ -576,6 +576,23 @@ class WindowDecorTaskResourceLoaderImpl(
         baseIntent.component ?: throw NameNotFoundException("No component on the task ($this)")
 
     private fun RunningTaskInfo.userHandle() = UserHandle.of(userId)
+
+    /**
+     * Draws the badge of [user] over [target]. A badged icon drawable can't be passed to the icon
+     * factory instead, it isn't adaptive and would be shrunk and wrapped into a white background.
+     */
+    private fun badgeWithUserBadge(target: Bitmap, pm: PackageManager, user: UserHandle) {
+        val placeholder =
+            object : ColorDrawable(Color.TRANSPARENT) {
+                override fun getIntrinsicWidth() = target.width
+
+                override fun getIntrinsicHeight() = target.height
+            }
+        val badge = pm.getUserBadgedIcon(placeholder, user)
+        if (badge === placeholder) return
+        badge.setBounds(0, 0, target.width, target.height)
+        badge.draw(Canvas(target))
+    }
 
     private fun badgeWithBitmap(target: Bitmap, badge: Bitmap) {
         val canvas = Canvas(target)
