@@ -61,6 +61,20 @@ class PixelHealthHooks extends PackageHooks {
 
     @Override
     public boolean shouldBlockPackageVisibility(int userId, PackageStateInternal otherPkg, boolean isSelfToOther) {
+        if (!isSelfToOther) {
+            AndroidPackage otherAPkg = otherPkg.getPkg();
+            if (otherAPkg == null) {
+                return false;
+            }
+
+            if (PackageExt.get(otherAPkg).getPackageId() == PackageId.PLAY_STORE) {
+                Context ctx = ActivityThread.currentActivityThread().getSystemContext();
+                ContentResolver cr = ctx.getContentResolver();
+                return !PlayStoreHooks.isInstallAllowed(PackageId.PIXEL_HEALTH_NAME, cr);
+            }
+            return false;
+        }
+
         if (!isUserInstalledPkg(otherPkg)) {
             return false;
         }
@@ -70,29 +84,7 @@ class PixelHealthHooks extends PackageHooks {
             return false;
         }
 
-        if (isSelfToOther) {
-            // hide all other user apps from Pixel Health app
-            return true;
-        }
-
-        AndroidPackage otherAPkg = otherPkg.getPkg();
-        if (otherAPkg == null) {
-            return true;
-        }
-
-        if (PackageExt.get(otherAPkg).getPackageId() == PackageId.PLAY_STORE) {
-            Context ctx = ActivityThread.currentActivityThread().getSystemContext();
-            ContentResolver cr = ctx.getContentResolver();
-            return !PlayStoreHooks.isInstallAllowed(PackageId.PIXEL_HEALTH_NAME, cr);
-        }
-
-        RoleManagerLocal roleManager = Objects.requireNonNull(
-                LocalManagerRegistry.getManager(RoleManagerLocal.class)
-        );
-        Set<String> homeRoleHolders = roleManager.getRolesAndHolders(userId).get(RoleManager.ROLE_HOME);
-        // Don't block visiblity from current launcher to Pixel Health app. Association restrictions
-        // between them remain enforced.
-        boolean isAllowed = homeRoleHolders != null && homeRoleHolders.contains(otherAPkg.getPackageName());
-        return !isAllowed;
+        // hide all other user apps from Pixel Health app
+        return true;
     }
 }

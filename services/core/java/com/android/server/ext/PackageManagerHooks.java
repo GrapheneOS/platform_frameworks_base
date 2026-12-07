@@ -203,6 +203,7 @@ public class PackageManagerHooks {
                     case PackageId.G_EUICC_LPA:
                     case PackageId.PIXEL_CAMERA_SERVICES:
                     case PackageId.ANDROID_AUTO:
+                    case PackageId.PIXEL_HEALTH:
                         return true;
                 }
             }
