@@ -1464,6 +1464,15 @@ class ContextImpl extends Context {
             return options;
         }
 
+        final int displayId = getAssociatedDisplayId();
+        if (GmsCompat.isEnabled()) {
+            // Explicitly setting Display.DEFAULT_DISPLAY is unnecessary and fails without
+            // the privileged START_ACTIVITIES_FROM_BACKGROUND permission in some cases
+            if (displayId == Display.DEFAULT_DISPLAY) {
+                return options;
+            }
+        }
+
         final ActivityOptions activityOptions;
         if (options != null) {
             activityOptions = ActivityOptions.fromBundle(options);
@@ -1474,7 +1483,7 @@ class ContextImpl extends Context {
         } else {
             activityOptions = ActivityOptions.makeBasic();
         }
-        return activityOptions.setLaunchDisplayId(getAssociatedDisplayId()).toBundle();
+        return activityOptions.setLaunchDisplayId(displayId).toBundle();
     }
 
     @Override
