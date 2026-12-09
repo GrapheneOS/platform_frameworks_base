@@ -16006,6 +16006,31 @@ public class DevicePolicyManager {
     }
 
     /**
+     * Returns whether the profile owner of the calling user trusts {@code packageName} as an
+     * installer, i.e. whether its PackageInstaller session installs are exempt from unknown
+     * sources restrictions in the calling user.
+     *
+     * <p>Currently, a package becomes trusted only when the OS installs sandboxed Google Play into
+     * a managed profile during provisioning, because the profile owner depends on it.
+     *
+     * @throws SecurityException if the caller doesn't hold
+     * {@link android.Manifest.permission#INSTALL_PACKAGES}
+     */
+    @Hide
+    @RequiresPermission(android.Manifest.permission.INSTALL_PACKAGES)
+    public boolean isTrustedInstallerPackage(@NonNull String packageName) {
+        throwIfParentInstance("isTrustedInstallerPackage");
+        if (mService != null) {
+            try {
+                return mService.isTrustedInstallerPackage(packageName);
+            } catch (RemoteException re) {
+                throw re.rethrowFromSystemServer();
+            }
+        }
+        return false;
+    }
+
+    /**
      * Called by device owner or profile owner of an organization-owned managed profile to retrieve
      * device logs from before the device's last reboot.
      * <p>

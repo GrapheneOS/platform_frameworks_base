@@ -122,6 +122,7 @@ class ActiveAdmin {
     private static final String TAG_PROVIDER = "provider";
     private static final String TAG_PACKAGE_LIST_ITEM = "item";
     private static final String TAG_KEEP_UNINSTALLED_PACKAGES = "keep-uninstalled-packages";
+    private static final String TAG_TRUSTED_INSTALLER_PACKAGES = "trusted-installer-packages";
     private static final String TAG_USER_RESTRICTIONS = "user-restrictions";
     private static final String TAG_DEFAULT_ENABLED_USER_RESTRICTIONS =
             "default-enabled-user-restrictions";
@@ -270,6 +271,11 @@ class ActiveAdmin {
 
     // List of package names to keep cached.
     List<String> keepUninstalledPackages;
+
+    // List of third-party installer packages whose PackageInstaller session installs are exempt
+    // from unknown sources restrictions in this admin's user. Currently only set by the OS during
+    // managed profile provisioning, see ManagedProfileGooglePlay.
+    List<String> trustedInstallerPackages;
 
     // List of packages for which the user cannot invoke "clear data" or "force stop".
     List<String> protectedPackages;
@@ -547,6 +553,7 @@ class ActiveAdmin {
         writePackageListToXml(
                 out, TAG_PERMITTED_NOTIFICATION_LISTENERS, permittedNotificationListeners);
         writePackageListToXml(out, TAG_KEEP_UNINSTALLED_PACKAGES, keepUninstalledPackages);
+        writePackageListToXml(out, TAG_TRUSTED_INSTALLER_PACKAGES, trustedInstallerPackages);
         writePackageListToXml(out, TAG_METERED_DATA_DISABLED_PACKAGES, meteredDisabledPackages);
         writePackageListToXml(out, TAG_PROTECTED_PACKAGES, protectedPackages);
         writePackageListToXml(out, TAG_SUSPENDED_PACKAGES, suspendedPackages);
@@ -855,6 +862,8 @@ class ActiveAdmin {
                 permittedNotificationListeners = readPackageList(parser, tag);
             } else if (TAG_KEEP_UNINSTALLED_PACKAGES.equals(tag)) {
                 keepUninstalledPackages = readPackageList(parser, tag);
+            } else if (TAG_TRUSTED_INSTALLER_PACKAGES.equals(tag)) {
+                trustedInstallerPackages = readPackageList(parser, tag);
             } else if (TAG_METERED_DATA_DISABLED_PACKAGES.equals(tag)) {
                 meteredDisabledPackages = readPackageList(parser, tag);
             } else if (TAG_PROTECTED_PACKAGES.equals(tag)) {
@@ -1326,6 +1335,11 @@ class ActiveAdmin {
         if (keepUninstalledPackages != null) {
             pw.print("keepUninstalledPackages=");
             pw.println(keepUninstalledPackages);
+        }
+
+        if (trustedInstallerPackages != null) {
+            pw.print("trustedInstallerPackages=");
+            pw.println(trustedInstallerPackages);
         }
 
         if (meteredDisabledPackages != null) {
