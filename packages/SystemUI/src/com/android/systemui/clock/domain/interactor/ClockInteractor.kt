@@ -18,8 +18,11 @@ package com.android.systemui.clock.domain.interactor
 
 import android.content.Context
 import android.content.Intent
+import android.icu.lang.UCharacter
 import android.icu.text.DateFormat
+import android.icu.text.DateTimePatternGenerator
 import android.icu.text.DisplayContext
+import android.icu.text.SimpleDateFormat
 import android.icu.util.TimeZone as TimeZoneIcu
 import android.provider.AlarmClock
 import com.android.systemui.clock.data.repository.ClockRepository
@@ -29,7 +32,6 @@ import com.android.systemui.plugins.ActivityStarter
 import com.android.systemui.res.R
 import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.util.time.DateFormatUtil
-import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
@@ -139,58 +141,76 @@ constructor(
     }
 
     private fun createFormatters(showSeconds: Boolean, timeZone: TimeZone): ClockFormatters {
+        val clockTextFormatString = getClockTextFormatString(showSeconds)
         return ClockFormatters(
-            clockTextAmPmShown =
-                createSimpleDateFormat(
-                    getClockTextFormatString(showSeconds = showSeconds, amPmShown = true),
-                    timeZone,
-                ),
+            clockTextAmPmShown = createSimpleDateFormat(clockTextFormatString, timeZone),
             clockTextAmPmGone =
-                createSimpleDateFormat(
-                    getClockTextFormatString(showSeconds = showSeconds, amPmShown = false),
-                    timeZone,
-                ),
+                createSimpleDateFormat(removeDayPeriod(clockTextFormatString), timeZone),
             longerDate = createDateFormat(longerDateFormatString, timeZone),
             shorterDate = createDateFormat(shorterDateFormatString, timeZone),
         )
     }
 
-    private fun getClockTextFormatString(showSeconds: Boolean, amPmShown: Boolean): String {
-        var formatString =
-            if (dateFormatUtil.is24HourFormat) {
-                "H:mm"
-            } else {
-                "h:mm"
-            }
-
-        if (showSeconds) {
-            formatString += ":ss"
-        }
-
-        if (amPmShown && !dateFormatUtil.is24HourFormat) {
-            // Note that we always put the AM/PM marker at the end of the string, and this could be
-            // wrong for certain languages.
-            formatString += "\u202Fa"
-        }
-
-        return formatString
+    /**
+     * Returns the locale's pattern for the time in the user's 12- or 24-hour format. The locale
+     * decides the hour's padding ("HH:mm" in en_US, "H:mm" in ja), the separator ("H.mm" in fi) and
+     * where the day period goes ("h:mm a" in en_US, "a h:mm" in ko).
+     */
+    private fun getClockTextFormatString(showSeconds: Boolean): String {
+        val skeleton = if (dateFormatUtil.is24HourFormat) "Hm" else "hm"
+        return DateTimePatternGenerator.getInstance(Locale.getDefault())
+            .getBestPattern(if (showSeconds) skeleton + "s" else skeleton)
     }
 
+    /**
+     * Returns [pattern] without its day period fields ("a", "b" or "B", e.g. "PM" or "in the
+     * evening"), each with the whitespace that separated it from the time. Quoted text is kept.
+     */
+    private fun removeDayPeriod(pattern: String): String {
+        val result = StringBuilder(pattern.length)
+        var quoted = false
+        // Set after a leading day period, whose separating whitespace follows it.
+        var dropWhitespace = false
+        var i = 0
+        while (i < pattern.length) {
+            val c = pattern[i]
+            if (c == '\'') {
+                quoted = !quoted
+            } else if (!quoted && (c == 'a' || c == 'b' || c == 'B')) {
+                while (i < pattern.length && pattern[i] == c) i++
+                while (result.isNotEmpty() && UCharacter.isUWhiteSpace(result.last().code)) {
+                    result.setLength(result.length - 1)
+                }
+                dropWhitespace = result.isEmpty()
+                continue
+            } else if (dropWhitespace && !quoted && UCharacter.isUWhiteSpace(c.code)) {
+                i++
+                continue
+            }
+            dropWhitespace = false
+            result.append(c)
+            i++
+        }
+        return result.toString()
+    }
+
+    // ICU rather than java.text, which prints nothing for the "b" and "B" day periods.
     private fun createSimpleDateFormat(formatString: String, timeZone: TimeZone): SimpleDateFormat {
         return SimpleDateFormat(formatString, Locale.getDefault()).apply {
-            this.timeZone = timeZone
+            this.timeZone = timeZone.toIcuTimeZone()
         }
     }
 
     private fun createDateFormat(formatString: String?, timeZone: TimeZone): DateFormat {
-        val icuTimeZone =
-            TimeZoneIcu.getFrozenTimeZone(timeZone.id).takeIf { it != TimeZoneIcu.UNKNOWN_ZONE }
-                ?: TimeZoneIcu.getDefault()
         return DateFormat.getInstanceForSkeleton(formatString, Locale.getDefault()).apply {
             setContext(DisplayContext.CAPITALIZATION_FOR_STANDALONE)
-            this.timeZone = icuTimeZone
+            this.timeZone = timeZone.toIcuTimeZone()
         }
     }
+
+    private fun TimeZone.toIcuTimeZone(): TimeZoneIcu =
+        TimeZoneIcu.getFrozenTimeZone(id).takeIf { it != TimeZoneIcu.UNKNOWN_ZONE }
+            ?: TimeZoneIcu.getDefault()
 }
 
 /**
@@ -198,8 +218,7 @@ constructor(
  * should be used on the UI.
  *
  * Note that ALL OF THESE are not thread-safe:
- * - https://developer.android.com/reference/kotlin/android/icu/text/DateFormat#synchronization
- * - https://docs.oracle.com/javase/8/docs/api/java/text/SimpleDateFormat.html
+ * https://developer.android.com/reference/kotlin/android/icu/text/DateFormat#synchronization
  */
 private data class ClockFormatters(
     /** Formats the visible text on the clock, with AM/PM shown. */
