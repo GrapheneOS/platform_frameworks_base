@@ -295,6 +295,39 @@ public class RecentTasksTest extends WindowTestsBase {
     }
 
     @Test
+    @DisableFlags(Flags.FLAG_ENABLE_FRESH_START_ON_REBOOT)
+    public void testLoadRecentTasks_clearRecentsOnRebootEnabled_clearsStorageOncePerBoot() {
+        mRecentTasks.mClearRecentsOnRebootOverride = true;
+        mTaskPersister.mUserTaskIdsOverride = new SparseBooleanArray();
+        mTaskPersister.mUserTasksOverride = new ArrayList<>();
+        mRecentTasks.unloadUserDataFromMemoryLocked(TEST_USER_0_ID);
+        clearInvocations(mTaskPersister);
+
+        mRecentTasks.loadRecentTasksIfNeeded(TEST_USER_0_ID);
+        verify(mTaskPersister, times(1)).clearPersistentStorage(eq(TEST_USER_0_ID));
+        assertThat(mRecentTasks.usersWithRecentsLoadedLocked()).asList().contains(TEST_USER_0_ID);
+        // Removing the obsolete task snapshots requires a TaskPersister cleanup pass
+        verify(mTaskPersister).wakeup(eq(null), anyBoolean());
+
+        // Stopping and starting the user again without a reboot keeps its recents
+        reset(mTaskPersister);
+        mRecentTasks.unloadUserDataFromMemoryLocked(TEST_USER_0_ID);
+        mRecentTasks.loadRecentTasksIfNeeded(TEST_USER_0_ID);
+        verify(mTaskPersister, never()).clearPersistentStorage(anyInt());
+    }
+
+    @Test
+    @DisableFlags(Flags.FLAG_ENABLE_FRESH_START_ON_REBOOT)
+    public void testLoadRecentTasks_clearRecentsOnRebootDisabled_doesNotClearStorage() {
+        mTaskPersister.mUserTaskIdsOverride = new SparseBooleanArray();
+        mTaskPersister.mUserTasksOverride = new ArrayList<>();
+        mRecentTasks.unloadUserDataFromMemoryLocked(TEST_USER_0_ID);
+
+        mRecentTasks.loadRecentTasksIfNeeded(TEST_USER_0_ID);
+        verify(mTaskPersister, never()).clearPersistentStorage(anyInt());
+    }
+
+    @Test
     public void testAddDocumentTasksNoMultiple_expectNoTrim() {
         // Add same non-multiple-task document tasks will remove the task (to re-add it) but not
         // trim it
@@ -1904,11 +1937,17 @@ public class RecentTasksTest extends WindowTestsBase {
 
     private static class TestRecentTasks extends RecentTasks {
         private boolean mIsTrimmableOverride;
+        boolean mClearRecentsOnRebootOverride;
 
         public boolean mLastAllowed;
 
         TestRecentTasks(ActivityTaskManagerService service, TaskPersister taskPersister) {
             super(service, taskPersister);
+        }
+
+        @Override
+        boolean isClearRecentsOnRebootEnabled(int userId) {
+            return mClearRecentsOnRebootOverride;
         }
 
         @Override
