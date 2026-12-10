@@ -2016,6 +2016,52 @@ public class UserManager {
             "disallow_camera_toggle";
 
     /**
+     * Specifies that camera access is permanently blocked for the user, as if the user had
+     * blocked it via the system toggle, without being able to unblock it.
+     *
+     * <p>Unlike other user restrictions, this restriction can't be cleared once it has been set.
+     * It can only be set on a full user other than the system user, the main user and guests, and
+     * it then also applies to the profiles of that user, including ones created later. It can't
+     * be set by a device or profile owner.
+     *
+     * <p>The default value is <code>false</code>.
+     *
+     * @see android.hardware.SensorPrivacyManager
+     */
+    @Hide
+    public static final String DISALLOW_CAMERA_PERMANENTLY = "no_camera_permanently";
+
+    /**
+     * Specifies that microphone access is permanently blocked for the user, as if the user had
+     * blocked it via the system toggle, without being able to unblock it.
+     *
+     * <p>Unlike other user restrictions, this restriction can't be cleared once it has been set.
+     * It can only be set on a full user other than the system user, the main user and guests, and
+     * it then also applies to the profiles of that user, including ones created later. It can't
+     * be set by a device or profile owner.
+     *
+     * <p>The default value is <code>false</code>.
+     *
+     * @see android.hardware.SensorPrivacyManager
+     */
+    @Hide
+    public static final String DISALLOW_MICROPHONE_PERMANENTLY = "no_microphone_permanently";
+
+    /**
+     * Specifies that location is permanently turned off for the user. Setting this restriction
+     * also sets {@link #DISALLOW_SHARE_LOCATION}, which can't be cleared afterwards either.
+     *
+     * <p>Unlike other user restrictions, this restriction can't be cleared once it has been set.
+     * It can only be set on a full user other than the system user, the main user and guests, and
+     * it then also applies to the profiles of that user, including ones created later. It can't
+     * be set by a device or profile owner.
+     *
+     * <p>The default value is <code>false</code>.
+     */
+    @Hide
+    public static final String DISALLOW_LOCATION_PERMANENTLY = "no_location_permanently";
+
+    /**
      * This is really not a user restriction in the normal sense. This can't be set to a user,
      * via UserManager nor via DevicePolicyManager. This is not even set in UserSettingsUtils.
      * This is defined here purely for convenience within the settings app.
@@ -2285,6 +2331,9 @@ public class UserManager {
             DISALLOW_BLUETOOTH,
             DISALLOW_BLUETOOTH_SHARING,
             DISALLOW_CAMERA,
+            DISALLOW_CAMERA_PERMANENTLY,
+            DISALLOW_MICROPHONE_PERMANENTLY,
+            DISALLOW_LOCATION_PERMANENTLY,
             DISALLOW_CAMERA_TOGGLE,
             DISALLOW_CELLULAR_2G,
             DISALLOW_CHANGE_NEAR_FIELD_COMMUNICATION_RADIO,

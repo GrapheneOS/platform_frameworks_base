@@ -151,6 +151,9 @@ public class UserRestrictionsUtils {
             UserManager.DISALLOW_CONFIG_PRIVATE_DNS,
             UserManager.DISALLOW_MICROPHONE_TOGGLE,
             UserManager.DISALLOW_CAMERA_TOGGLE,
+            UserManager.DISALLOW_CAMERA_PERMANENTLY,
+            UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+            UserManager.DISALLOW_LOCATION_PERMANENTLY,
             UserManager.DISALLOW_CHANGE_WIFI_STATE,
             UserManager.DISALLOW_WIFI_TETHERING,
             UserManager.DISALLOW_GRANT_ADMIN,
@@ -260,8 +263,20 @@ public class UserRestrictionsUtils {
     private static final Set<String> IMMUTABLE_BY_OWNERS = Sets.newArraySet(
             UserManager.DISALLOW_RECORD_AUDIO,
             UserManager.DISALLOW_WALLPAPER,
+            UserManager.DISALLOW_CAMERA_PERMANENTLY,
+            UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+            UserManager.DISALLOW_LOCATION_PERMANENTLY,
             UserManager.DISALLOW_OEM_UNLOCK,
             UserManager.DISALLOW_ADD_GUEST
+    );
+
+    /**
+     * User restrictions that can't be cleared once they have been set on a user.
+     */
+    private static final Set<String> PERMANENT_RESTRICTIONS = Sets.newArraySet(
+            UserManager.DISALLOW_CAMERA_PERMANENTLY,
+            UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+            UserManager.DISALLOW_LOCATION_PERMANENTLY
     );
 
     /**
@@ -511,6 +526,40 @@ public class UserRestrictionsUtils {
      */
     public static boolean contains(@Nullable Bundle in, String restriction) {
         return in != null && in.getBoolean(restriction);
+    }
+
+    /**
+     * @return true if a restriction can't be cleared once it has been set on a user.
+     */
+    public static boolean isPermanentRestriction(String restriction) {
+        return PERMANENT_RESTRICTIONS.contains(restriction);
+    }
+
+    /**
+     * Keeps the permanent restrictions of {@code prevRestrictions} set in {@code newRestrictions},
+     * along with the restrictions that are implied by permanent restrictions.
+     */
+    public static void retainPermanentRestrictions(@Nullable Bundle prevRestrictions,
+            @NonNull Bundle newRestrictions) {
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            if (contains(prevRestrictions, restriction)) {
+                newRestrictions.putBoolean(restriction, true);
+            }
+        }
+        if (newRestrictions.getBoolean(UserManager.DISALLOW_LOCATION_PERMANENTLY)) {
+            newRestrictions.putBoolean(UserManager.DISALLOW_SHARE_LOCATION, true);
+        }
+    }
+
+    /**
+     * @return a copy of {@code restrictions} without the permanent restrictions.
+     */
+    public static @NonNull Bundle withoutPermanentRestrictions(@Nullable Bundle restrictions) {
+        final Bundle result = nonNull(restrictions).deepCopy();
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            result.remove(restriction);
+        }
+        return result;
     }
 
     public static void merge(@NonNull Bundle dest, @Nullable Bundle in) {
