@@ -17,6 +17,7 @@
 package com.android.systemui.bouncer.data.repository
 
 import android.telephony.TelephonyManager
+import android.telephony.UiccCardInfo
 import android.telephony.euicc.EuiccManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SmallTest
@@ -45,6 +46,7 @@ import org.mockito.MockitoAnnotations
 class SimBouncerRepositoryTest : SysuiTestCase() {
     @Mock lateinit var euiccManager: EuiccManager
     @Mock lateinit var keyguardUpdateMonitor: KeyguardUpdateMonitor
+    @Mock lateinit var telephonyManager: TelephonyManager
 
     private val dispatcher = StandardTestDispatcher()
     private val testScope = TestScope(dispatcher)
@@ -72,6 +74,7 @@ class SimBouncerRepositoryTest : SysuiTestCase() {
                 subscriptionManager = fakeSubscriptionManagerProxy,
                 broadcastDispatcher = fakeBroadcastDispatcher,
                 euiccManager = euiccManager,
+                telephonyManager = telephonyManager,
             )
     }
 
@@ -114,6 +117,38 @@ class SimBouncerRepositoryTest : SysuiTestCase() {
     fun isLockedEsim_notEmbedded() =
         testScope.runTest {
             fakeSubscriptionManagerProxy.setActiveSubscriptionInfo(subId = 2, isEmbedded = false)
+            val isLockedEsim =
+                emitSubscriptionIdAndCollectLastValue(underTest.isLockedEsim, subId = 2)
+            assertThat(isLockedEsim).isFalse()
+        }
+
+    @Test
+    fun isLockedEsim_notEmbedded_onEuicc() =
+        testScope.runTest {
+            whenever(euiccManager.isEnabled).thenReturn(true)
+            whenever(telephonyManager.uiccCardsInfo)
+                .thenReturn(listOf(uiccCardInfo(isEuicc = true)))
+            fakeSubscriptionManagerProxy.setActiveSubscriptionInfo(
+                subId = 2,
+                isEmbedded = false,
+                cardId = CARD_ID,
+            )
+            val isLockedEsim =
+                emitSubscriptionIdAndCollectLastValue(underTest.isLockedEsim, subId = 2)
+            assertThat(isLockedEsim).isTrue()
+        }
+
+    @Test
+    fun isLockedEsim_notEmbedded_notOnEuicc() =
+        testScope.runTest {
+            whenever(euiccManager.isEnabled).thenReturn(true)
+            whenever(telephonyManager.uiccCardsInfo)
+                .thenReturn(listOf(uiccCardInfo(isEuicc = false)))
+            fakeSubscriptionManagerProxy.setActiveSubscriptionInfo(
+                subId = 2,
+                isEmbedded = false,
+                cardId = CARD_ID,
+            )
             val isLockedEsim =
                 emitSubscriptionIdAndCollectLastValue(underTest.isLockedEsim, subId = 2)
             assertThat(isLockedEsim).isFalse()
@@ -195,5 +230,20 @@ class SimBouncerRepositoryTest : SysuiTestCase() {
         }
         runCurrent()
         return value
+    }
+
+    private fun uiccCardInfo(isEuicc: Boolean) =
+        UiccCardInfo(
+            /* isEuicc = */ isEuicc,
+            /* cardId = */ CARD_ID,
+            /* eid = */ null,
+            /* physicalSlotIndex = */ 0,
+            /* isRemovable = */ false,
+            /* isMultipleEnabledProfilesSupported = */ false,
+            /* portList = */ emptyList(),
+        )
+
+    private companion object {
+        const val CARD_ID = 1
     }
 }
