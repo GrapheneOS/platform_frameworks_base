@@ -25,6 +25,7 @@ import android.content.IntentFilter;
 import android.os.UserHandle;
 import android.telephony.SubscriptionInfo;
 import android.telephony.SubscriptionManager;
+import android.telephony.TelephonyManager;
 import android.telephony.euicc.EuiccManager;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -107,7 +108,15 @@ class KeyguardEsimArea extends Button implements View.OnClickListener {
             return false;
         }
         SubscriptionInfo sub = SubscriptionManager.from(context).getActiveSubscriptionInfo(subId);
-        return  sub != null && sub.isEmbedded();
+        return  sub != null && (sub.isEmbedded() || isOnEuicc(context, sub));
+    }
+
+    // SubscriptionInfo.isEmbedded() is set only by eUICC LPA, which is disabled by default
+    private static boolean isOnEuicc(Context context, SubscriptionInfo sub) {
+        TelephonyManager telephonyManager = context.getSystemService(TelephonyManager.class);
+        return telephonyManager != null && sub.getCardId() > TelephonyManager.UNSUPPORTED_CARD_ID
+                && telephonyManager.getUiccCardsInfo().stream().anyMatch(
+                        info -> info.isEuicc() && info.getCardId() == sub.getCardId());
     }
 
     @Override
@@ -135,7 +144,9 @@ class KeyguardEsimArea extends Button implements View.OnClickListener {
             0 /* requestCode */,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_MUTABLE_UNAUDITED, UserHandle.SYSTEM);
-        mEuiccManager.switchToSubscription(
+        EuiccManager euiccManager = sub.getCardId() > TelephonyManager.UNSUPPORTED_CARD_ID
+                ? mEuiccManager.createForCardId(sub.getCardId()) : mEuiccManager;
+        euiccManager.switchToSubscription(
                 SubscriptionManager.INVALID_SUBSCRIPTION_ID, sub.getPortIndex(), callbackIntent);
     }
 }

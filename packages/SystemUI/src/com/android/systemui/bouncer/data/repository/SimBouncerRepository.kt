@@ -93,6 +93,7 @@ constructor(
     private val subscriptionManager: SubscriptionManagerProxy,
     broadcastDispatcher: BroadcastDispatcher,
     euiccManager: EuiccManager?,
+    private val telephonyManager: TelephonyManager,
 ) : SimBouncerRepository {
     private val isPukScreenAvailable: Boolean =
         resources.getBoolean(com.android.internal.R.bool.config_enable_puk_unlock_screen)
@@ -164,13 +165,23 @@ constructor(
     override val isLockedEsim: StateFlow<Boolean?> =
         activeSubscriptionInfo
             .map { info ->
-                info?.let { euiccManager != null && euiccManager.isEnabled && info.isEmbedded }
+                info?.let {
+                    euiccManager != null &&
+                        euiccManager.isEnabled &&
+                        (info.isEmbedded || withContext(backgroundDispatcher) { isOnEuicc(info) })
+                }
             }
             .stateIn(
                 scope = applicationScope,
                 started = SharingStarted.Eagerly,
                 initialValue = null,
             )
+
+    // SubscriptionInfo.isEmbedded is set only by eUICC LPA, which is disabled by default
+    @SuppressLint("MissingPermission")
+    private fun isOnEuicc(info: SubscriptionInfo): Boolean =
+        info.cardId > TelephonyManager.UNSUPPORTED_CARD_ID &&
+            telephonyManager.uiccCardsInfo.any { it.isEuicc && it.cardId == info.cardId }
 
     override val isSimPukLocked: StateFlow<Boolean> =
         simBouncerModel
