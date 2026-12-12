@@ -34,6 +34,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.GosPackageState;
+import android.content.pm.GosPackageStateFlag;
 import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.SharedLibraryInfo;
@@ -460,6 +461,21 @@ public class PackageSetting extends SettingBase implements PackageStateInternal 
     public void setGosPackageState(@UserIdInt int userId, @NonNull GosPackageState state) {
         modifyUserState(userId).setGosPackageState(state);
         onChanged();
+    }
+
+    public static boolean isSystemTerminal(PackageState ps) {
+        return "com.android.virtualization.terminal".equals(ps.getPackageName())
+                && ps.isSystem() && !ps.hasSharedUser();
+    }
+
+    public GosPackageState initialGosPackageState(GosPackageState state) {
+        final int initialized = 0; // Terminal keeps this package flag after opting out.
+        if (isSystemTerminal(this) && !state.hasPackageFlag(initialized)) {
+            long flags = state.flagStorage1 | (1L << GosPackageStateFlag.STORAGE_SCOPES_ENABLED);
+            return new GosPackageState(flags, state.packageFlagStorage | (1L << initialized),
+                    state.storageScopes, state.contactScopes);
+        }
+        return state;
     }
 
     public PackageSetting setForceQueryableOverride(boolean forceQueryableOverride) {
@@ -1237,7 +1253,7 @@ public class PackageSetting extends SettingBase implements PackageStateInternal 
                 .setStopped(stopped)
                 .setNotLaunched(notLaunched)
                 .setHidden(hidden)
-                .setGosPackageState(gosPackageState)
+                .setGosPackageState(initialGosPackageState(gosPackageState))
                 .setDistractionFlags(distractionFlags)
                 .setLastDisableAppCaller(lastDisableAppCaller)
                 .setEnabledComponents(enabledComponents)

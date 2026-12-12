@@ -1059,6 +1059,13 @@ class PermissionPolicy : Policy() {
             val pkgHooks = PackageExt.get(androidPackage).hooks()
             androidPackage.requestedPermissions.forEach { permissionName ->
                 val appId = packageState.appId
+                if (permissionName == Manifest.permission.MANAGE_EXTERNAL_STORAGE &&
+                        com.android.server.pm.PackageSetting.isSystemTerminal(packageState)) {
+                    // A static grant would bypass Storage Scopes with the default app op.
+                    updatePermissionFlags(appId, userId, permissionName,
+                            PermissionFlags.PROTECTION_GRANTED, 0)
+                    return@forEach
+                }
                 evaluatePermissionState(
                     appId,
                     userId,

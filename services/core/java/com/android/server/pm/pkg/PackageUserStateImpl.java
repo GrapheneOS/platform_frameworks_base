@@ -145,8 +145,8 @@ public class PackageUserStateImpl extends WatchableImpl implements PackageUserSt
 
     private @CurrentTimeMillisLong long mFirstInstallTimeMillis;
 
-    @NonNull
-    private GosPackageState mGosPackageState = GosPackageState.DEFAULT;
+    @Nullable
+    private GosPackageState mGosPackageState;
 
     // TODO(b/239050028): Remove, enforce notifying parent through PMS commit method
     @Nullable
@@ -183,7 +183,7 @@ public class PackageUserStateImpl extends WatchableImpl implements PackageUserSt
     }
 
     public PackageUserStateImpl(@NonNull Watchable watchable, PackageUserStateImpl other) {
-        mGosPackageState = other.mGosPackageState;
+        mGosPackageState = other.getGosPackageState();
         mWatchable = watchable;
         mBooleans = other.mBooleans;
         mDisabledComponentsWatched = other.mDisabledComponentsWatched == null
@@ -937,6 +937,11 @@ public class PackageUserStateImpl extends WatchableImpl implements PackageUserSt
 
     @DataClass.Generated.Member
     public @NonNull GosPackageState getGosPackageState() {
+        // New users have no package restrictions to deserialize.
+        if (mGosPackageState == null) {
+            mGosPackageState = mWatchable instanceof com.android.server.pm.PackageSetting ps
+                    ? ps.initialGosPackageState(GosPackageState.DEFAULT) : GosPackageState.DEFAULT;
+        }
         return mGosPackageState;
     }
 
