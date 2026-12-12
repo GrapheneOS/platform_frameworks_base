@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.mobile.util
 
 import android.telephony.SubscriptionInfo
 import android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID
+import android.telephony.TelephonyManager
 
 /** Fake of [SubscriptionManagerProxy] for easy testing */
 class FakeSubscriptionManagerProxy(
@@ -36,9 +37,17 @@ class FakeSubscriptionManagerProxy(
     }
 
     /** Sets the active subscription info. */
-    fun setActiveSubscriptionInfo(subId: Int, isEmbedded: Boolean = false) {
+    fun setActiveSubscriptionInfo(
+        subId: Int,
+        isEmbedded: Boolean = false,
+        cardId: Int = TelephonyManager.UNINITIALIZED_CARD_ID,
+    ) {
         activeSubscriptionInfo =
-            SubscriptionInfo.Builder().setId(subId).setEmbedded(isEmbedded).build()
+            SubscriptionInfo.Builder()
+                .setId(subId)
+                .setEmbedded(isEmbedded)
+                .setCardId(cardId)
+                .build()
     }
 }
 

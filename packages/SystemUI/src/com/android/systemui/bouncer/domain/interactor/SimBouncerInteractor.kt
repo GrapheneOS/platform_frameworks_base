@@ -183,7 +183,14 @@ constructor(
             )
         applicationScope.launch(context = backgroundDispatcher) {
             if (euiccManager != null) {
-                euiccManager.switchToSubscription(
+                val cardId = activeSubscription.cardId
+                val manager =
+                    if (cardId > TelephonyManager.UNSUPPORTED_CARD_ID) {
+                        euiccManager.createForCardId(cardId)
+                    } else {
+                        euiccManager
+                    }
+                manager.switchToSubscription(
                     INVALID_SUBSCRIPTION_ID,
                     activeSubscription.portIndex,
                     callbackIntent,
