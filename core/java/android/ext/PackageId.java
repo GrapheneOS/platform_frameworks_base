@@ -57,6 +57,8 @@ public interface PackageId {
 
     @Hide String SYSTEM_KEYBOARD = "com.android.inputmethod.latin";
 
+    @Hide String PIXEL_MODEM_SERVICE_NAME = "com.google.android.modem.pms";
+
     // These ids are used for GmsCompat testing on dev builds
     @Hide int GMSCOMPAT_TEST_PACKAGE_1 = 15;
     @Hide int GMSCOMPAT_TEST_PACKAGE_2 = 16;
