@@ -7539,6 +7539,12 @@
     <!-- Notification content for Do not disturb sync [CHAR LIMIT=NONE] -->
     <string name="do_not_disturb_sync_notification_content">Synced from your nearby device</string>
 
+    <!-- Title of the MANAGE_AUTOMATION permission. -->
+    <string name="permlab_manageAutomation">manage automation rules</string>
+    <!-- Description of the MANAGE_AUTOMATION permission. -->
+    <string name="permdesc_manageAutomation">Allows the app to create, edit and
+        remove automation rules that run actions automatically when triggers occur.</string>
+
     <!-- Computer Control Cross-device strings -->
     <!-- Text on the toast shown on the peripheral when disconnected from the hub device [CHAR LIMIT=NONE] -->
     <string name="computer_control_text_disconnected">Lost connection to <xliff:g id="device_name" example="Phone">%1$s</xliff:g>. Your task is still in progress.</string>

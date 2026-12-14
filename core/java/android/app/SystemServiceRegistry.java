@@ -34,6 +34,8 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
 import android.app.ContextImpl.ServiceInitializationState;
+import android.app.automation.AutomationManager;
+import android.app.automation.IAutomationManager;
 import android.app.admin.DevicePolicyManager;
 import android.app.admin.IDevicePolicyManager;
 import android.app.admin.dataleakprevention.DataLeakPreventionManager;
@@ -1124,6 +1126,16 @@ public final class SystemServiceRegistry {
 
                 return new UserManager(ctx, service);
             }});
+
+        registerService(Context.AUTOMATION_SERVICE, AutomationManager.class,
+                new CachedServiceFetcher<AutomationManager>() {
+                    @Override
+                    public AutomationManager createService(ContextImpl ctx)
+                            throws ServiceNotFoundException {
+                        IBinder b = ServiceManager.getServiceOrThrow(Context.AUTOMATION_SERVICE);
+                        return new AutomationManager(ctx.getOuterContext(),
+                                IAutomationManager.Stub.asInterface(b));
+                    }});
 
         registerService(Context.APP_OPS_SERVICE, AppOpsManager.class,
                 new CachedServiceFetcher<AppOpsManager>() {

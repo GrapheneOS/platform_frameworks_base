@@ -143,6 +143,7 @@ import com.android.server.art.ArtModuleServiceInitializer;
 import com.android.server.art.DexUseManagerLocal;
 import com.android.server.attention.AttentionManagerService;
 import com.android.server.audio.AudioService;
+import com.android.server.automation.AutomationManagerService;
 import com.android.server.autofill.AutofillManagerService;
 import com.android.server.backup.BackupManagerService;
 import com.android.server.biometrics.AuthService;
@@ -2417,6 +2418,14 @@ public final class SystemServer implements Dumpable {
             SystemNotificationChannels.createAll(context);
             notification = INotificationManager.Stub.asInterface(
                     ServiceManager.getService(Context.NOTIFICATION_SERVICE));
+            t.traceEnd();
+
+            t.traceBegin("StartAutomationManagerService");
+            try {
+                mSystemServiceManager.startService(AutomationManagerService.class);
+            } catch (Throwable e) {
+                reportWtf("starting AutomationManagerService", e);
+            }
             t.traceEnd();
 
             t.traceBegin("StartDeviceMonitor");

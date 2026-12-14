@@ -4694,6 +4694,7 @@ public abstract class Context {
                 // @hide: STATS_COMPANION_SERVICE,
                 COMPANION_DEVICE_SERVICE,
                 VIRTUAL_DEVICE_SERVICE,
+                // @hide: AUTOMATION_SERVICE,
                 CROSS_PROFILE_APPS_SERVICE,
                 // @hide: SYSTEM_UPDATE_SERVICE,
                 // @hide: TIME_DETECTOR_SERVICE,
@@ -6295,6 +6296,13 @@ public abstract class Context {
      * @see android.os.UserManager
      */
     public static final String USER_SERVICE = "user";
+
+    /**
+     * Use with {@link #getSystemService(String)} to retrieve an
+     * {@link android.app.automation.AutomationManager}.
+     */
+    @Hide
+    public static final String AUTOMATION_SERVICE = "automation";
 
     /**
      * Use with {@link #getSystemService(String)} to retrieve a

@@ -727,6 +727,9 @@ public class NotificationManagerService extends SystemService {
     private PostNotificationTrackerFactory mPostNotificationTrackerFactory;
     NotificationRuleManager mNotificationRuleManager;
     private NotificationManagerInternal mInternalService;
+    private final java.util.concurrent.CopyOnWriteArrayList<
+            java.util.function.Consumer<StatusBarNotification>>
+            mAutomationPostedListeners = new java.util.concurrent.CopyOnWriteArrayList<>();
     NotificationManagerPrivate mNotificationManagerPrivate;
 
     private LockPatternUtils mLockUtils;
@@ -9631,6 +9634,18 @@ public class NotificationManagerService extends SystemService {
         }
 
         @Override
+        public void addNotificationPostedListener(
+                java.util.function.Consumer<StatusBarNotification> l) {
+            mAutomationPostedListeners.addIfAbsent(l);
+        }
+
+        @Override
+        public void removeNotificationPostedListener(
+                java.util.function.Consumer<StatusBarNotification> l) {
+            mAutomationPostedListeners.remove(l);
+        }
+
+        @Override
         public void addZenModeCallback(ZenModeHelper.Callback callback) {
             if (refactorModesCode()) {
                 throw new IllegalStateException("refactor_modes_code is enabled");
@@ -15629,6 +15644,19 @@ public class NotificationManagerService extends SystemService {
             @NonNull PostNotificationTracker tracker,
             @Nullable NotificationRecordLogger.NotificationReported report) {
         List<Runnable> listenerCalls = mListeners.prepareNotifyPostedLocked(r, old, true);
+        if (!mAutomationPostedListeners.isEmpty()) {
+            final StatusBarNotification posted = r.getSbn();
+            mHandler.post(() -> {
+                for (java.util.function.Consumer<StatusBarNotification> l
+                        : mAutomationPostedListeners) {
+                    try {
+                        l.accept(posted);
+                    } catch (RuntimeException e) {
+                        Slog.w(TAG, "Automation notification listener failed", e);
+                    }
+                }
+            });
+        }
         mHandler.post(() -> {
             for (Runnable listenerCall : listenerCalls) {
                 listenerCall.run();

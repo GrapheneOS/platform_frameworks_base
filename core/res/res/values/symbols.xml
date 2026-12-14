@@ -6924,5 +6924,8 @@
 
   <!-- Whether the device enables the Wear Activity Prewarming Service -->
   <java-symbol type="bool" name="config_enableWearActivityPrewarmingService" />
+
+  <java-symbol type="string" name="permlab_manageAutomation" />
+  <java-symbol type="string" name="permdesc_manageAutomation" />
 </resources>
 

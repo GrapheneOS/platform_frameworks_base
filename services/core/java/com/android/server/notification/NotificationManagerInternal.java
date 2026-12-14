@@ -176,4 +176,15 @@ public interface NotificationManagerInternal {
     boolean hasZenModeConfig(UserHandle userHandle);
 
     // END TODO(b/501407192): remove when refactor_modes_code is cleaned up
+
+    /**
+     * Registers a system-server listener that is called (on the notification handler thread) for
+     * each notification that is newly posted or updated. Used by the Automation service.
+     */
+    void addNotificationPostedListener(
+            java.util.function.Consumer<android.service.notification.StatusBarNotification> l);
+
+    /** Removes a listener added with {@link #addNotificationPostedListener}. */
+    void removeNotificationPostedListener(
+            java.util.function.Consumer<android.service.notification.StatusBarNotification> l);
 }
