@@ -579,6 +579,17 @@ public final class BatteryStatsService extends IBatteryStats.Stub
     public void onSystemReady() {
         mStats.onSystemReady(mContext);
         mPowerStatsScheduler.start();
+
+        updateChargeLimitLevel();
+        android.ext.power.BatteryChargeLimit.getSetting().registerObserver(mContext, mHandler,
+                setting -> updateChargeLimitLevel());
+        android.ext.power.BatteryChargeLimit.getModeSetting().registerObserver(mContext, mHandler,
+                setting -> updateChargeLimitLevel());
+    }
+
+    private void updateChargeLimitLevel() {
+        boolean enabled = android.ext.power.BatteryChargeLimit.isChargeLimitEnabled(mContext);
+        mStats.setChargeLimitLevel(enabled ? android.ext.power.BatteryChargeLimit.CHARGE_LEVEL : 0);
     }
 
     private final class LocalService extends BatteryStatsInternal {

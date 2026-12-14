@@ -76,4 +76,15 @@
     <string name="dynamic_island_update_ready">Restart</string>
     <string name="dynamic_island_firewall_short">Blocked</string>
     <string name="dynamic_island_recorder_paused">Paused</string>
+
+    <!-- Charge to 100% once tile & Until-the-first-alarm notification -->
+    <string name="quick_settings_charge_full_label">Charge to 100%</string>
+    <string name="quick_settings_charge_full_secondary_on">Until unplugged</string>
+    <string name="quick_settings_charge_full_secondary_off">Limited to <xliff:g id="percent">%1$s</xliff:g></string>
+    <string name="quick_settings_charge_full_secondary_limit_off">Charge limit is off</string>
+    <string name="charge_until_alarm_channel">Charging until the first alarm</string>
+    <string name="charge_until_alarm_title">Charging until your first alarm</string>
+    <string name="charge_until_alarm_text">Waits at 80%% and is full by <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="charge_until_alarm_text_no_alarm">No alarm is set, so charging finishes around your usual wake-up time.</string>
+    <string name="charge_until_alarm_charge_now">Charge now to <xliff:g id="level">%1$s</xliff:g></string>
 </resources>

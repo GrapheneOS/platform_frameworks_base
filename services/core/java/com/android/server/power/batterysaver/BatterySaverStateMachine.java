@@ -25,6 +25,7 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.ext.power.BatteryChargeLimit;
 import android.content.Intent;
 import android.content.res.Resources;
 import android.database.ContentObserver;
@@ -353,6 +354,12 @@ public class BatterySaverStateMachine {
             cr.registerContentObserver(Settings.Global.getUriFor(
                     Settings.Global.LOW_POWER_MODE_STICKY_AUTO_DISABLE_LEVEL),
                     false, mSettingsObserver, UserHandle.USER_SYSTEM);
+            cr.registerContentObserver(Settings.Global.getUriFor(
+                    Settings.Global.BATTERY_CHARGE_LIMIT),
+                    false, mSettingsObserver, UserHandle.USER_SYSTEM);
+            cr.registerContentObserver(Settings.Global.getUriFor(
+                    Settings.Global.BATTERY_CHARGE_MODE),
+                    false, mSettingsObserver, UserHandle.USER_SYSTEM);
 
 
             synchronized (mLock) {
@@ -409,8 +416,14 @@ public class BatterySaverStateMachine {
                 mDynamicPowerSavingsDefaultDisableThreshold);
         final boolean isStickyAutoDisableEnabled = getGlobalSetting(
                 Settings.Global.LOW_POWER_MODE_STICKY_AUTO_DISABLE_ENABLED, 1) != 0;
-        final int stickyAutoDisableThreshold = getGlobalSetting(
+        int stickyAutoDisableThreshold = getGlobalSetting(
                 Settings.Global.LOW_POWER_MODE_STICKY_AUTO_DISABLE_LEVEL, 90);
+        if (BatteryChargeLimit.isChargeLimitEnabled(mContext)) {
+            // With the charge limit, the battery never gets above the limit, so a higher
+            // threshold would keep Battery Saver on forever.
+            stickyAutoDisableThreshold = Math.min(stickyAutoDisableThreshold,
+                    BatteryChargeLimit.CHARGE_LEVEL);
+        }
 
         setSettingsLocked(lowPowerModeEnabled, lowPowerModeEnabledSticky,
                 lowPowerModeTriggerLevel,

@@ -14965,6 +14965,20 @@ public final class Settings {
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String BATTERY_CHARGE_LIMIT = "battery_charge_limit";
 
+        /**
+         * GraphiumOS: what the charger does, see android.ext.power.BatteryChargeLimit.MODE_*.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BATTERY_CHARGE_MODE = "battery_charge_mode";
+
+        /**
+         * GraphiumOS: 80 or 100, the level to charge to when "Until first alarm" is skipped.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BATTERY_CHARGE_SKIP_LEVEL = "battery_charge_skip_level";
+
         @Hide
         @Protected(restrictReads = false, readWrite = {KnownSystemPackage.SETTINGS,
                 KnownSystemPackage.SETUP_WIZARD})

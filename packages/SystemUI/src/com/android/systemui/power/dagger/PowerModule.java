@@ -28,6 +28,7 @@ import com.android.systemui.broadcast.BroadcastSender;
 import com.android.systemui.dagger.SysUISingleton;
 import com.android.systemui.dagger.qualifiers.Main;
 import com.android.systemui.plugins.ActivityStarter;
+import com.android.systemui.power.ChargeModeController;
 import com.android.systemui.power.EnhancedEstimates;
 import com.android.systemui.power.EnhancedEstimatesImpl;
 import com.android.systemui.power.PowerNotificationWarnings;
@@ -62,6 +63,12 @@ public interface PowerModule {
     @IntoMap
     @ClassKey(PowerUI.class)
     CoreStartable bindPowerUIStartable(PowerUI impl);
+
+    /** GraphiumOS: "Charge now" notification for charging until the first alarm. */
+    @Binds
+    @IntoMap
+    @ClassKey(ChargeModeController.class)
+    CoreStartable bindChargeModeControllerStartable(ChargeModeController impl);
 
     @Binds
     @IntoMap

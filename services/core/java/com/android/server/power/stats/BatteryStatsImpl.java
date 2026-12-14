@@ -13147,6 +13147,15 @@ public class BatteryStatsImpl extends BatteryStats {
         return false;
     }
 
+    // Battery level the device stops charging at because of the charge limit, 0 when the limit
+    // is off. Set by BatteryStatsService.
+    private volatile int mChargeLimitLevel;
+
+    /** Sets the charge limit level, or 0 when there is no charge limit. */
+    public void setChargeLimitLevel(int level) {
+        mChargeLimitLevel = level;
+    }
+
     @GuardedBy("this")
     private boolean shouldResetOnUnplugLocked(int batteryStatus, int batteryLevel) {
         if (mNoAutoReset) return false;
@@ -13156,6 +13165,9 @@ public class BatteryStatsImpl extends BatteryStats {
             // Allow resetting due to currently being at high battery level
             if (batteryStatus == BatteryManager.BATTERY_STATUS_FULL) return true;
             if (batteryLevel >= mBatteryStatsConfig.getHighBatteryLevelAfterCharge()) return true;
+            // With the charge limit on, reaching the limit is a full charge
+            int chargeLimitLevel = mChargeLimitLevel;
+            if (chargeLimitLevel > 0 && batteryLevel >= chargeLimitLevel) return true;
         }
         if (mBatteryStatsConfig.shouldResetOnUnplugAfterSignificantCharge()) {
             // Allow resetting after a significant charge (from a very low level to a now very

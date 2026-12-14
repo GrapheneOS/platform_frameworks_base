@@ -53,6 +53,11 @@ interface GraphiumTilesModule {
     @StringKey(SystemClonerTile.TILE_SPEC)
     fun bindSystemClonerTile(tile: SystemClonerTile): QSTileImpl<*>
 
+    @Binds
+    @IntoMap
+    @StringKey(ChargeFullTile.TILE_SPEC)
+    fun bindChargeFullTile(tile: ChargeFullTile): QSTileImpl<*>
+
     companion object {
         private fun config(
             spec: String,
@@ -113,6 +118,18 @@ interface GraphiumTilesModule {
                 R.drawable.ic_device_switch,
                 R.string.quick_settings_system_cloner_label,
                 TileCategory.PRIVACY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(ChargeFullTile.TILE_SPEC)
+        fun provideChargeFullTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                ChargeFullTile.TILE_SPEC,
+                R.drawable.ic_qs_charge_full,
+                R.string.quick_settings_charge_full_label,
+                TileCategory.UTILITIES,
                 uiEventLogger,
             )
     }

@@ -31,6 +31,7 @@ import com.android.systemui.dynamicisland.domain.model.IslandAction
 import com.android.systemui.dynamicisland.domain.model.IslandAnimation
 import com.android.systemui.dynamicisland.domain.model.IslandContent
 import com.android.systemui.dynamicisland.domain.model.IslandPriority
+import com.android.systemui.power.ChargeModeController
 import com.android.systemui.res.R
 import com.android.systemui.statusbar.policy.BatteryController
 import java.io.PrintWriter
@@ -78,16 +79,17 @@ constructor(
     }
 
     private fun show(level: Int) {
-        val limitEnabled = BatteryChargeLimit.isChargeLimitEnabled(context)
+        val mode = BatteryChargeLimit.getMode(context)
+        val optimizationOn = BatteryChargeLimit.isOptimizationEnabled(context)
         val actions =
-            if (limitEnabled && level < 100) {
+            if (optimizationOn && level < 100) {
                 listOf(
                     IslandAction(
                         label = context.getString(R.string.dynamic_island_charge_full_once),
                         icon = context.getDrawable(R.drawable.ic_qs_charge_full),
                     ) {
                         context.sendBroadcastAsUser(
-                            Intent(ACTION_CHARGE_FULL_ONCE)
+                            Intent(ChargeModeController.ACTION_CHARGE_FULL_ONCE)
                                 .setPackage(context.packageName),
                             UserHandle.SYSTEM,
                         )
@@ -104,7 +106,7 @@ constructor(
                     priority = IslandPriority.CHARGING,
                     transientMs = 4_000L,
                     title = context.getString(R.string.dynamic_island_charging),
-                    subtitle = levelText(level, limitEnabled),
+                    subtitle = levelText(level, mode),
                     shortLabel = "$level%",
                     icon = context.getDrawable(android.R.drawable.ic_lock_idle_charging),
                     progress = level / 100f,
@@ -119,15 +121,18 @@ constructor(
         }
     }
 
-    /** "63%", "63% · limit 80%", or "63% · full in 40 min". */
-    private fun levelText(level: Int, limitEnabled: Boolean): String {
+    /** "63%", "63% · limit 80%", "63% · until alarm", or "63% · full in 40 min". */
+    private fun levelText(level: Int, mode: Int): String {
         val limit = BatteryChargeLimit.CHARGE_LEVEL
-        if (limitEnabled) {
+        if (mode == BatteryChargeLimit.MODE_LIMIT) {
             return if (level >= limit) {
                 context.getString(R.string.dynamic_island_charging_limit_reached, limit)
             } else {
                 context.getString(R.string.dynamic_island_charging_limit_active, level, limit)
             }
+        }
+        if (mode == BatteryChargeLimit.MODE_UNTIL_ALARM) {
+            return context.getString(R.string.dynamic_island_charging_until_alarm, level)
         }
         val remainingMs =
             context.getSystemService(BatteryManager::class.java)?.computeChargeTimeRemaining() ?: -1L
@@ -164,6 +169,5 @@ constructor(
     private companion object {
         // kept a while so it can wait its turn; the island shows it for 4 s
         const val SHOW_MS = 60_000L
-        const val ACTION_CHARGE_FULL_ONCE = "com.android.systemui.power.ACTION_CHARGE_FULL_ONCE"
     }
 }

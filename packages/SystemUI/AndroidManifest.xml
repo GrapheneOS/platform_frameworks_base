@@ -642,6 +642,9 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".power.ChargeModeController$ChargeNowReceiver"
+            android:exported="false" />
+
         <service android:name=".recordissue.IssueRecordingServiceLegacy"
                 android:foregroundServiceType="systemExempted"/>
 
