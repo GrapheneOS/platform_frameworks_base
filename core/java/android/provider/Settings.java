@@ -7665,6 +7665,626 @@ public final class Settings {
         public static final String DYNAMIC_ISLAND_FIREWALL = "dynamic_island_firewall";
 
         /**
+         * Whether the lock screen charging line also shows power, voltage, current and temperature. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_CHARGING_STATS = "lockscreen_charging_stats";
+
+        /**
+         * Whether SystemUI shows the microphone and camera privacy indicator. Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String PRIVACY_INDICATOR_MIC_CAMERA = "privacy_indicator_mic_camera";
+
+        /**
+         * Whether SystemUI shows the location privacy indicator. Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String PRIVACY_INDICATOR_LOCATION = "privacy_indicator_location";
+
+        /**
+         * Whether SystemUI shows the screen projection privacy indicator. Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String PRIVACY_INDICATOR_SCREEN_PROJECTION = "privacy_indicator_screen_projection";
+
+        /**
+         * Whether screen recordings made from SystemUI have no maximum length or file size.
+         * Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SCREEN_RECORD_UNLIMITED = "screen_record_unlimited";
+
+        /**
+         * Whether touches are blocked while the proximity sensor is covered on the lock screen. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String POCKET_DETECTION = "pocket_detection";
+
+        /**
+         * Whether pocket detection also works while the phone is unlocked. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String POCKET_MODE_ALWAYS = "pocket_mode_always";
+
+        /**
+         * How long the proximity sensor must stay covered before pocket mode starts, in seconds,
+         * at least 3. Default: 3.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String POCKET_DELAY = "pocket_delay";
+
+        /**
+         * Whether dragging a finger sideways along the status bar changes the brightness.
+         * Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_BRIGHTNESS_SWIPE = "status_bar_brightness_swipe";
+
+        /**
+         * Whether dragging down from the right half of the status bar opens quick settings
+         * directly. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QUICK_PULL_DOWN = "quick_pull_down";
+
+        /**
+         * Whether the three navigation buttons are mirrored, for example recent apps on the left
+         * and back on the right. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NAV_BAR_INVERT = "nav_bar_invert";
+
+        /**
+         * Whether Smart Pixels turns one pixel in four off to spare an OLED screen. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SMART_PIXELS = "smart_pixels";
+
+        /**
+         * Whether Smart Pixels uses its stronger pattern, every second pixel instead of one in
+         * four. Only has an effect while {@link #SMART_PIXELS} is on. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SMART_PIXELS_STRONG = "smart_pixels_strong";
+
+        /**
+         * How many columns of tiles the quick settings panel has, from 2 to 6. 0 keeps the
+         * number the device chooses. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_COLUMNS = "qs_columns";
+
+        /**
+         * Whether quick settings tiles hide their second line of text. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_HIDE_SECONDARY_LABEL = "qs_hide_secondary_label";
+
+        /**
+         * Whether the recents menu of the launcher has a "Close app" entry that ends the app's
+         * background processes. Any app may read it, only Settings may change it. Default: off.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String RECENTS_KILL_APP = "recents_kill_app";
+
+        /**
+         * Whether the recents overview shows device RAM usage near the bottom action bar.
+         * Any app may read it, only Settings may change it. Default: on.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String RECENTS_RAM_USAGE = "recents_ram_usage";
+
+        /**
+         * The most notification icons the status bar shows before it adds a "+" for the rest.
+         * 0 keeps the number the device chooses. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_MAX_NOTIF_ICONS = "status_bar_max_notif_icons";
+
+        /**
+         * Whether a thin battery level bar is drawn across the top of the screen. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BATTERY_BAR = "battery_bar";
+
+        /**
+         * Whether the edges of the screen glow when a new notification arrives while the screen
+         * is on. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String EDGE_LIGHT = "edge_light";
+
+        /**
+         * Whether a ripple spreads over the screen when a charger is plugged in while the
+         * screen is on. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION = "charging_animation";
+
+        /**
+         * Whether only calls, alarms, messages, conversations, reminders and events slide in as
+         * heads-up notifications. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String HEADS_UP_ESSENTIAL_ONLY = "heads_up_essential_only";
+
+        /**
+         * How opaque the background of a notification is, as a percentage from 0 to 100. Default: 100.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NOTIFICATION_ROW_ALPHA = "notification_row_alpha";
+
+        /**
+         * Whether a GraphiumOS logo icon is shown in the status bar. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_LOGO = "status_bar_logo";
+
+        /**
+         * Whether the quick settings brightness slider shows the brightness as a percentage. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BRIGHTNESS_PERCENT = "brightness_percent";
+
+        /**
+         * The size of the text on quick settings tiles as a percentage, from 70 to 130. Default: 100.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_LABEL_SIZE = "qs_label_size";
+
+        /**
+         * Whether the quick settings brightness slider gives haptic feedback while it is dragged.
+         * Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BRIGHTNESS_SLIDER_HAPTICS = "brightness_slider_haptics";
+
+        /**
+         * Whether every quick settings tile needs the device to be unlocked on a secure lock screen, also the ones that normally work while locked. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_TILES_REQUIRE_UNLOCK = "qs_tiles_require_unlock";
+
+        /**
+         * Whether apps may be installed over a newer version of themselves, a downgrade. Off
+         * keeps the normal rule. A downgrade lets the older version read the data of the newer
+         * one, so only turn it on when you need it. Default: off.
+         * @hide
+         */
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String ALLOW_APP_DOWNGRADE = "allow_app_downgrade";
+
+        /**
+         * Whether the files app's storage provider lists Android/data, Android/obb and
+         * Android/sandbox, which are normally hidden. Any app may read it, only Settings may
+         * change it. Default: off.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NO_STORAGE_RESTRICT = "no_storage_restrict";
+
+        /**
+         * Whether a status bar icon shows that mobile data is turned off while a SIM card is
+         * ready. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String DATA_DISABLED_INDICATOR = "data_disabled_indicator";
+
+
+        /**
+         * Whether a status bar icon shows the Wi-Fi standard (4, 5, 6 or 7) of the connected network. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String WIFI_STANDARD_INDICATOR = "wifi_standard_indicator";
+
+        /**
+         * How opaque the background behind quick settings and the notification shade is, as a percentage from 0 to 100. Default: 100.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_PANEL_ALPHA = "qs_panel_alpha";
+
+        /**
+         * Whether notification icons in the status bar show the app icon in color instead of the white silhouette. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_COLORED_ICONS = "status_bar_colored_icons";
+
+        /**
+         * How long a heads-up notification stays on screen, in seconds. 0 keeps the device default. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String HEADS_UP_TIMEOUT = "heads_up_timeout";
+
+        /**
+         * Where the brightness slider sits in quick settings: 0 above the tiles, 1 below them. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BRIGHTNESS_SLIDER_POSITION = "brightness_slider_position";
+
+        /**
+         * Whether heads-up notifications use the short collapsed layout, without action buttons.
+         * Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String COMPACT_HEADS_UP = "compact_heads_up";
+
+        /**
+         * Whether the three navigation buttons sit together in the middle of the bar instead of spread out, with 3-button navigation. The launcher draws the bar on some builds and reads it too, so any app may read it; only Settings may change it. Default: off.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NAV_BAR_COMPACT = "nav_bar_compact";
+
+        /**
+         * Whether the quick settings brightness slider hides the automatic brightness button.
+         * Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BRIGHTNESS_HIDE_AUTO_BUTTON = "brightness_hide_auto_button";
+
+        /**
+         * How round the corners of quick settings tiles and the brightness slider are: 1 squarer,
+         * 2 rounder, any other value keeps the device's own shape. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_TILE_SHAPE = "qs_tile_shape";
+
+        /**
+         * Whether the status bar shows 4G instead of LTE for the mobile data type, on any carrier. Any app may read it, only Settings may change it. Default: off.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SHOW_4G_FOR_LTE = "show_4g_for_lte";
+
+        /**
+         * Whether the phone vibrates briefly when a fingerprint unlocks it. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String FINGERPRINT_SUCCESS_VIBRATION = "fingerprint_success_vibration";
+
+        /**
+         * Whether the phone vibrates twice when a fingerprint is not recognized. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String FINGERPRINT_ERROR_VIBRATION = "fingerprint_error_vibration";
+
+        /**
+         * How long quick settings tile animations last, in milliseconds. 0 keeps the device's own
+         * animations. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_TILE_ANIM_DURATION = "qs_tile_anim_duration";
+
+        /**
+         * The easing of quick settings tile animations: 1 linear, 2 overshoot, 3 decelerate, 0 or
+         * anything else the standard one. Only used together with a duration or when not 0.
+         * Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_TILE_ANIM_INTERPOLATOR = "qs_tile_anim_interpolator";
+
+        /**
+         * A date shown before the time in the status bar clock: 1 weekday and day, 2 month and
+         * day, any other value no date. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CLOCK_DATE = "clock_date";
+
+        /**
+         * How the AM or PM of the status bar clock looks: 1 normal, 2 small, 3 hidden, any other
+         * value the device's own style. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CLOCK_AM_PM_STYLE = "clock_am_pm_style";
+
+        /**
+         * Whether quick settings tiles also hide their title, on top of hiding the second line
+         * with {@link #QS_HIDE_SECONDARY_LABEL}. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_HIDE_PRIMARY_LABEL = "qs_hide_primary_label";
+
+        /**
+         * Which GraphiumOS logo the status bar shows: 0 ring, 1 dot, 2 rounded square. Only used
+         * while {@link #STATUS_BAR_LOGO} is on. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_LOGO_STYLE = "status_bar_logo_style";
+
+        /**
+         * Where the status bar logo sits: 0 with the status icons on the right, 1 before the
+         * clock on the left. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String STATUS_BAR_LOGO_POSITION = "status_bar_logo_position";
+
+        /**
+         * The weight of the clock in the quick settings header: 0 default, 1 bold, 2 light,
+         * 3 thin. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_HEADER_CLOCK_STYLE = "qs_header_clock_style";
+
+        /**
+         * The screen on and off animation when it is not a biometric unlock: 0 stock, 1 lift, 2 circle from the center, 3 vertical wipe, 4 horizontal wipe. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SCREEN_OFF_ANIMATION = "screen_off_animation";
+
+        /**
+         * Whether the always-on display shows the dimmed wallpaper, on any device. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String AOD_WALLPAPER = "aod_wallpaper";
+
+        /**
+         * The font of the lock screen clock, also read by Wallpaper & style's clock previews: 0 default, 1 sans serif, 2 serif, 3 condensed, 4 monospace, 5 Roboto Flex, 6 casual, 7 cursive. Default: 0.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_CLOCK_FONT = "lockscreen_clock_font";
+
+        /**
+         * The brightness slider in quick settings: 0 stock, 1 thin, 2 thick. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BRIGHTNESS_SLIDER_STYLE = "brightness_slider_style";
+
+        /**
+         * The look of notifications: 0 stock, 1 accent border, 2 thin neutral border. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NOTIFICATION_STYLE = "notification_style";
+
+        /**
+         * The shape of the power menu buttons: 0 circles, 1 rounded squares, 2 squares. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String POWER_MENU_STYLE = "power_menu_style";
+
+        /**
+         * Whether the volume panel opens on the left edge of the screen instead of the right. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String VOLUME_PANEL_LEFT = "volume_panel_left";
+
+        /**
+         * Whether the navigation buttons use outlined icons. The launcher draws them on some builds, so any app may read it. Default: off.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NAV_BAR_OUTLINE_ICONS = "nav_bar_outline_icons";
+
+        /**
+         * The status bar Wi-Fi icon: 0 device default, 1 classic, 2 rounded. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String WIFI_ICON_STYLE = "wifi_icon_style";
+
+        /**
+         * The mobile signal icon: 0 device default, 1 classic bars, 2 rounded bars. Settings draws it too, so any app may read it. Default: 0.
+         * @hide
+         */
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String SIGNAL_ICON_STYLE = "signal_icon_style";
+
+        /**
+         * The color of the fingerprint and lock icon on the lock screen: 0 default, 1 accent, 2 white. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String FINGERPRINT_ICON_COLOR = "fingerprint_icon_color";
+
+        /**
+         * Whether the lock screen fingerprint and lock icon morphs from one to the other. Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String FINGERPRINT_ICON_ANIMATION = "fingerprint_icon_animation";
+
+        /**
+         * Whether a biometric unlock shows the ripple from the sensor. Default: on.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String UNLOCK_RIPPLE = "unlock_ripple";
+
+        /**
+         * Whether the lock screen shows the album art of the playing music behind its content. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_MEDIA_ART = "lockscreen_media_art";
+
+        /**
+         * The filter of the lock screen album art: 0 none, 1 grayscale, 2 blur, 3 grayscale and blur. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_MEDIA_ART_FILTER = "lockscreen_media_art_filter";
+
+        /**
+         * How opaque the lock screen album art is, as a percentage from 10 to 100. Default: 100.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_MEDIA_ART_ALPHA = "lockscreen_media_art_alpha";
+
+        /**
+         * The blur radius of the lock screen album art in dp, when the filter blurs. Default: 25.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_MEDIA_ART_BLUR = "lockscreen_media_art_blur";
+
+        /**
+         * The status bar battery: 0 the stock icon, 1 a circle that fills with the level.
+         * Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String BATTERY_STYLE = "battery_style";
+
+        /**
+         * The look of the quick settings tiles: 0 stock, 1 translucent, 2 outlined. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_PANEL_STYLE = "qs_panel_style";
+
+        /**
+         * Which part of the status bar opens quick settings directly when pulled down: 0 none
+         * (the notifications everywhere), 1 the right half, 2 the left half, 3 the whole bar.
+         * Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QUICK_PULL_DOWN_MODE = "quick_pull_down_mode";
+
+        /**
+         * The media player in quick settings: 0 stock, 1 compact single row. Default: 0.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_MEDIA_STYLE = "qs_media_style";
+
+        /**
+         * Whether a phone turned sideways shows quick settings and the notifications side by side. Default: off.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LANDSCAPE_SPLIT_SHADE = "landscape_split_shade";
+
+
+        /**
          * How lively the Dynamic Island animation is, from 0 (calm) to 100 (very bouncy). Default: 70.
          */
         @Hide

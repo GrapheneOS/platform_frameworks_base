@@ -310,7 +310,10 @@ public abstract class QSTileImpl<TState extends State> implements QSTile, Lifecy
     }
 
     void handleAction(Action action, Runnable handler) {
-        if (isAllowedWhenLocked(action)) {
+        // "Require unlock for all tiles" (Graphium > Extra features) overrides the tiles that
+        // normally work on the lock screen.
+        if (isAllowedWhenLocked(action)
+                && !android.ext.settings.ExtSettings.QS_TILES_REQUIRE_UNLOCK.get(mContext)) {
             handler.run();
             return;
         }

@@ -59,7 +59,7 @@ class QSColumnsInteractorTest : SysuiTestCase() {
                 R.integer.quick_settings_split_shade_num_columns,
                 3,
             )
-            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository)
+            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository, context)
         }
     private lateinit var underTest: QSColumnsInteractor
 

@@ -5521,4 +5521,11 @@
     <string name="dynamic_island_media_pause">Pause</string>
     <string name="dynamic_island_media_next">Next</string>
 
+    <!-- Content description of the status bar icon that says mobile data is turned off -->
+    <string name="data_disabled_description">Mobile data is off</string>
+    <!-- Content description of the Wi-Fi standard status bar icon. [CHAR LIMIT=NONE] -->
+    <string name="wifi_standard_description">Wi-Fi <xliff:g id="standard" example="6">%1$d</xliff:g></string>
+    <!-- Content description of the GraphiumOS logo icon in the status bar -->
+    <string name="graphium_logo_description">GraphiumOS</string>
+
 </resources>

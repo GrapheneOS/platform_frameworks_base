@@ -275,12 +275,50 @@ public class AdvancedProtectionService extends IAdvancedProtectionService.Stub {
     @EnforcePermission(Manifest.permission.QUERY_ADVANCED_PROTECTION_MODE)
     public boolean isAdvancedProtectionEnabled() {
         isAdvancedProtectionEnabled_enforcePermission();
+        final int callingUid = Binder.getCallingUid();
         final long identity = Binder.clearCallingIdentity();
         try {
-            return isAdvancedProtectionEnabledInternal();
+            return isAdvancedProtectionEnabledInternal() && !isHiddenFromApp(callingUid);
         } finally {
             Binder.restoreCallingIdentity(identity);
         }
+    }
+
+    /**
+     * Secure setting: comma separated packages that aren't told that Advanced Protection is on.
+     * Also used by Settings (App info).
+     */
+    public static final String HIDDEN_FROM_APPS_SETTING = "advanced_protection_hidden_apps";
+
+    /** GraphiumOS: whether the user chose that this app isn't told about Advanced Protection. */
+    private boolean isHiddenFromApp(int uid) {
+        if (!UserHandle.isApp(uid)) {
+            return false;
+        }
+        final int userId = UserHandle.getUserId(uid);
+        final String list = android.provider.Settings.Secure.getStringForUser(
+                mContext.getContentResolver(), HIDDEN_FROM_APPS_SETTING, userId);
+        if (list == null || list.isEmpty()) {
+            return false;
+        }
+        final String[] packages = mContext.getPackageManager().getPackagesForUid(uid);
+        if (packages == null) {
+            return false;
+        }
+        for (String hidden : list.split(",")) {
+            for (String pkg : packages) {
+                if (pkg.equals(hidden)) {
+                    try {
+                        // system apps always see the real state
+                        return !mContext.getPackageManager()
+                                .getApplicationInfoAsUser(pkg, 0, userId).isSystemApp();
+                    } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     // Without permission check

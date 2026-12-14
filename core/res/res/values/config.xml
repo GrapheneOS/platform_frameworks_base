@@ -1025,7 +1025,7 @@
     <integer name="config_reduceBrightColorsStrengthMin">25</integer>
 
     <!-- Maximum strength, in percentage, supported by bright color reduction. -->
-    <integer name="config_reduceBrightColorsStrengthMax">90</integer>
+    <integer name="config_reduceBrightColorsStrengthMax">97</integer>
 
     <!-- Default intensity level, in percentage, of color filter when activated. -->
     <integer name="config_colorFilterDefaultIntensity">40</integer>
@@ -2503,6 +2503,10 @@
 
     <!-- The default volume for the notification stream -->
     <integer name="config_audio_notif_vol_default">5</integer>
+
+    <!-- GraphiumOS: the number of volume steps for the media (music) stream (finer volume
+         control than the 15 steps of the audio policy). 0 keeps the default of the audio policy. -->
+    <integer name="config_audio_music_vol_steps">30</integer>
 
     <!-- The number of volume steps for the ring stream -->
     <integer name="config_audio_ring_vol_steps">7</integer>

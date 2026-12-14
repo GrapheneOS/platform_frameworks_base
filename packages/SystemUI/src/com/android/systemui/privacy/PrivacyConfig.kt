@@ -17,9 +17,13 @@
 package com.android.systemui.privacy
 
 import android.content.Context
+import android.database.ContentObserver
+import android.ext.settings.ExtSettings
 import android.location.flags.Flags.locationIndicatorsEnabled
 import android.location.flags.Flags.locationIndicatorsOutline
+import android.os.UserHandle
 import android.provider.DeviceConfig
+import android.provider.Settings
 import com.android.internal.annotations.VisibleForTesting
 import com.android.internal.annotations.WeaklyReferencedCallback
 import com.android.internal.config.sysui.SystemUiDeviceConfigFlags
@@ -93,23 +97,65 @@ constructor(
 
     private val callbacks = mutableListOf<WeakReference<Callback>>()
 
-    var micCameraAvailable = isMicCameraEnabled()
+    // Each indicator can also be turned off by the user (Graphium > Privacy indicators).
+    var micCameraAvailable = micCameraOn()
         private set
 
-    val locationAvailable = isLocationIndicatorEnabled(context)
-
-    var mediaProjectionAvailable = isMediaProjectionEnabled()
+    var locationAvailable = locationOn()
         private set
 
-    private var sensorsAvailable =
-        android.ext.settings.ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
+    var mediaProjectionAvailable = mediaProjectionOn()
+        private set
+
+    /** "Sensors indicator" (Graphium > Extra features). */
+    private var sensorsAvailable = ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
+
+    private fun micCameraOn() =
+        isMicCameraEnabled() && ExtSettings.PRIVACY_INDICATOR_MIC_CAMERA.get(context)
+
+    private fun locationOn() =
+        isLocationIndicatorEnabled(context) && ExtSettings.PRIVACY_INDICATOR_LOCATION.get(context)
+
+    private fun mediaProjectionOn() =
+        isMediaProjectionEnabled() && ExtSettings.PRIVACY_INDICATOR_SCREEN_PROJECTION.get(context)
+
+    private val settingsObserver =
+        object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) {
+                uiExecutor.execute { refreshFromSettings() }
+            }
+        }
+
+    private fun refreshFromSettings() {
+        val mic = micCameraOn()
+        if (mic != micCameraAvailable) {
+            micCameraAvailable = mic
+            callbacks.forEach { it.get()?.onFlagMicCameraChanged(mic) }
+        }
+        val location = locationOn()
+        if (location != locationAvailable) {
+            locationAvailable = location
+            callbacks.forEach { it.get()?.onFlagLocationChanged(location) }
+        }
+        val sensors = ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
+        if (sensors != sensorsAvailable) {
+            sensorsAvailable = sensors
+            // The item monitor checks this setting itself; any flag change makes it recompute.
+            callbacks.forEach { it.get()?.onFlagLocationChanged(locationAvailable) }
+        }
+        val projection = mediaProjectionOn()
+        if (projection != mediaProjectionAvailable) {
+            mediaProjectionAvailable = projection
+            callbacks.forEach { it.get()?.onFlagMediaProjectionChanged(projection) }
+        }
+    }
 
     private val devicePropertiesChangedListener =
         DeviceConfig.OnPropertiesChangedListener { properties ->
             if (DeviceConfig.NAMESPACE_PRIVACY == properties.namespace) {
                 // Running on the ui executor so can iterate on callbacks
                 if (properties.keyset.contains(MIC_CAMERA)) {
-                    micCameraAvailable = properties.getBoolean(MIC_CAMERA, DEFAULT_MIC_CAMERA)
+                    micCameraAvailable = micCameraOn()
                     callbacks.forEach { it.get()?.onFlagMicCameraChanged(micCameraAvailable) }
                 }
 
@@ -118,8 +164,7 @@ constructor(
                 }
 
                 if (properties.keyset.contains(MEDIA_PROJECTION)) {
-                    mediaProjectionAvailable =
-                        properties.getBoolean(MEDIA_PROJECTION, DEFAULT_MEDIA_PROJECTION)
+                    mediaProjectionAvailable = mediaProjectionOn()
                     callbacks.forEach {
                         it.get()?.onFlagMediaProjectionChanged(mediaProjectionAvailable)
                     }
@@ -134,25 +179,19 @@ constructor(
             uiExecutor,
             devicePropertiesChangedListener,
         )
-        context.contentResolver.registerContentObserver(
-            android.provider.Settings.Secure.getUriFor(
-                android.provider.Settings.Secure.PRIVACY_INDICATOR_SENSORS
-            ),
-            false,
-            object : android.database.ContentObserver(null) {
-                override fun onChange(selfChange: Boolean) {
-                    uiExecutor.execute {
-                        val sensors =
-                            android.ext.settings.ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
-                        if (sensors != sensorsAvailable) {
-                            sensorsAvailable = sensors
-                            callbacks.forEach { it.get()?.onFlagLocationChanged(locationAvailable) }
-                        }
-                    }
-                }
-            },
-            android.os.UserHandle.USER_ALL,
-        )
+        for (name in listOf(
+            Settings.Secure.PRIVACY_INDICATOR_MIC_CAMERA,
+            Settings.Secure.PRIVACY_INDICATOR_LOCATION,
+            Settings.Secure.PRIVACY_INDICATOR_SCREEN_PROJECTION,
+            Settings.Secure.PRIVACY_INDICATOR_SENSORS,
+        )) {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(name),
+                false,
+                settingsObserver,
+                UserHandle.USER_ALL,
+            )
+        }
     }
 
     private fun isMicCameraEnabled(): Boolean {

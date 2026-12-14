@@ -908,7 +908,17 @@ public class PackageInstallerService extends IPackageInstaller.Stub implements
             }
         }
 
-        if (Build.IS_DEBUGGABLE || PackageManagerServiceUtils.isSystemOrRoot(callingUid)) {
+        // "Allow application downgrade" (Graphium > Extra features): the user lets installs go to
+        // an older version. This is set here, in the system server, after the checks on what the
+        // caller may ask for, so it applies to every installer.
+        final boolean userAllowsDowngrade = android.provider.Settings.Secure.getIntForUser(
+                mContext.getContentResolver(), android.provider.Settings.Secure.ALLOW_APP_DOWNGRADE,
+                0, userId) != 0;
+        if (userAllowsDowngrade) {
+            params.installFlags |= PackageManager.INSTALL_REQUEST_DOWNGRADE;
+        }
+        if (Build.IS_DEBUGGABLE || PackageManagerServiceUtils.isSystemOrRoot(callingUid)
+                || userAllowsDowngrade) {
             params.installFlags |= PackageManager.INSTALL_ALLOW_DOWNGRADE;
         } else {
             params.installFlags &= ~PackageManager.INSTALL_ALLOW_DOWNGRADE;

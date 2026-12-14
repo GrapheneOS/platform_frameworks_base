@@ -33,6 +33,13 @@ import java.util.Arrays;
  */
 public class ReduceBrightColorsTintController extends TintController {
 
+    /**
+     * Safety floor for the per-channel scale applied by Extra Dim. However strong the strength
+     * and whatever the coefficients are, the screen is never scaled below 5% so that it can
+     * always be read well enough to turn Extra Dim off.
+     */
+    private static final float MIN_COMPONENT_VALUE = 0.05f;
+
     private final float[] mMatrix = new float[16];
     private final float[] mCoefficients = new float[3];
 
@@ -134,8 +141,8 @@ public class ReduceBrightColorsTintController extends TintController {
     private float computeComponentValue(int strengthLevel) {
         final float percentageStrength = strengthLevel / 100f;
         final float squaredPercentageStrength = percentageStrength * percentageStrength;
-        return clamp(
+        return Math.max(MIN_COMPONENT_VALUE, clamp(
                 squaredPercentageStrength * mCoefficients[0] + percentageStrength * mCoefficients[1]
-                        + mCoefficients[2]);
+                        + mCoefficients[2]));
     }
 }

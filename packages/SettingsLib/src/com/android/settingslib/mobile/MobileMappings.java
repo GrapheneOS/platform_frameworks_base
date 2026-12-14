@@ -258,6 +258,12 @@ public class MobileMappings {
                 config.hideLtePlus = b.getBoolean(
                         CarrierConfigManager.KEY_HIDE_LTE_PLUS_DATA_ICON_BOOL);
             }
+            // "4G icon" (Graphium > Extra features): show 4G for LTE whatever the carrier says.
+            // Read by key because this library only sees the public settings API.
+            if (android.provider.Settings.Secure.getInt(context.getContentResolver(),
+                    "show_4g_for_lte", 0) != 0) {
+                config.show4gForLte = true;
+            }
 
             SubscriptionManager subscriptionManager =
                     context.getSystemService(SubscriptionManager.class);

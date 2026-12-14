@@ -31,6 +31,36 @@ public class WifiIcons {
     /**
      * Check the aconfig flag to decide on which icons to use. Can be removed once the flag is gone
      */
+    /** The rounded status bar Wi-Fi icons, levels 0 to 4. */
+    public static final int[] WIFI_ROUNDED_ICONS = {
+            R.drawable.ic_wifi_0,
+            R.drawable.ic_wifi_1,
+            R.drawable.ic_wifi_2,
+            R.drawable.ic_wifi_2,
+            R.drawable.ic_wifi_3
+    };
+
+    /** The classic framework Wi-Fi icons, levels 0 to 4. */
+    public static final int[] WIFI_CLASSIC_ICONS = {
+            com.android.internal.R.drawable.ic_wifi_signal_0,
+            com.android.internal.R.drawable.ic_wifi_signal_1,
+            com.android.internal.R.drawable.ic_wifi_signal_2,
+            com.android.internal.R.drawable.ic_wifi_signal_3,
+            com.android.internal.R.drawable.ic_wifi_signal_4
+    };
+
+    /**
+     * The status bar Wi-Fi icon for a level, in the style chosen in Graphium > Extra features:
+     * 1 classic, 2 rounded, 0 the device default.
+     */
+    public static int statusBarIcon(android.content.Context context, int level) {
+        switch (android.ext.settings.ExtSettings.WIFI_ICON_STYLE.get(context)) {
+            case 1: return WIFI_CLASSIC_ICONS[level];
+            case 2: return WIFI_ROUNDED_ICONS[level];
+            default: return WIFI_FULL_ICONS[level];
+        }
+    }
+
     private static int[] getIconsBasedOnFlag() {
         if (newStatusBarIcons()) {
             // TODO(b/396664075):

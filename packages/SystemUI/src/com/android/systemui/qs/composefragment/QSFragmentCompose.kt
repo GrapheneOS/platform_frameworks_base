@@ -676,6 +676,22 @@ constructor(
     private fun ContentScope.QuickQuickSettingsElement(modifier: Modifier = Modifier) {
         val qqsPadding = viewModel.qqsHeaderHeight
         val bottomPadding = viewModel.qqsBottomPadding
+        // In split pull-down modes (1 = left notifications / right QS, 2 = left QS / right
+        // notifications), hide the QQS tiles so the notification shade shows only notifications.
+        val pullDownMode =
+            com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting(
+                android.provider.Settings.Secure.QUICK_PULL_DOWN_MODE
+            ) {
+                android.ext.settings.ExtSettings.QUICK_PULL_DOWN_MODE.get(it)
+            }
+        val legacyQuickPullDown =
+            com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting(
+                android.provider.Settings.Secure.QUICK_PULL_DOWN
+            ) {
+                if (android.ext.settings.ExtSettings.QUICK_PULL_DOWN.get(it)) 1 else 0
+            }
+        val effectivePullDownMode = if (pullDownMode != 0) pullDownMode else legacyQuickPullDown
+        val hideQqsTiles = effectivePullDownMode == 1 || effectivePullDownMode == 2
         DisposableEffect(Unit) {
             qqsVisible.value = true
 
@@ -698,7 +714,7 @@ constructor(
                                 topFromRoot + coordinates.size.height,
                             )
                             if (squishiness == 1f) {
-                                viewModel.qqsHeight = coordinates.size.height
+                                viewModel.qqsHeight = maxOf(1, coordinates.size.height)
                             }
                         }
                         // Use an approach layout to determien the height without squishiness, as
@@ -707,11 +723,16 @@ constructor(
                         .approachLayout(isMeasurementApproachInProgress = { squishiness < 1f }) {
                             measurable,
                             constraints ->
-                            viewModel.qqsHeight = lookaheadSize.height
+                            viewModel.qqsHeight = maxOf(1, lookaheadSize.height)
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) { placeable.place(0, 0) }
                         }
-                        .padding(top = { qqsPadding }, bottom = { bottomPadding })
+                        .padding(
+                            top = { qqsPadding },
+                            bottom = {
+                                if (hideQqsTiles && !viewModel.qqsMediaVisible) 0 else bottomPadding
+                            },
+                        )
             ) {
                 // When always compose is false, this will always be true, and we'll be
                 // listening whenever this is composed. When always compose is true, we
@@ -768,11 +789,18 @@ constructor(
                                 )
                                 .padding(horizontal = qsHorizontalMargin())
                     ) {
-                        QuickQuickSettingsLayout(
-                            tiles = Tiles,
-                            media = Media,
-                            mediaInRow = viewModel.qqsMediaInRow,
-                        )
+                        if (hideQqsTiles) {
+                            Box {
+                                GridAnchor()
+                                Media()
+                            }
+                        } else {
+                            QuickQuickSettingsLayout(
+                                tiles = Tiles,
+                                media = Media,
+                                mediaInRow = viewModel.qqsMediaInRow,
+                            )
+                        }
                     }
                 }
             }
@@ -894,11 +922,21 @@ constructor(
                             }
                         val Media =
                             @Composable {
+                                // "Media player size" (Graphium > Extra features).
+                                val mediaStyle =
+                                    com.android.systemui.qs.panels.ui.compose.infinitegrid
+                                        .rememberLiveSetting(
+                                            android.provider.Settings.Secure.QS_MEDIA_STYLE
+                                        ) {
+                                            android.ext.settings.ExtSettings.QS_MEDIA_STYLE.get(it)
+                                        }
                                 if (viewModel.qsMediaVisible) {
                                     MediaObject(
                                         mediaHost = viewModel.qsMediaHost,
                                         mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                        mediaPresentationStyle = MediaPresentationStyle.Default,
+                                        mediaPresentationStyle =
+                                            if (mediaStyle == 1) MediaPresentationStyle.Compact
+                                            else MediaPresentationStyle.Default,
                                         onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
                                         behavior = viewModel.qsMediaUiBehavior,
                                         visible = isListening,
@@ -1449,12 +1487,19 @@ fun QuickSettingsLayout(
     media: @Composable () -> Unit,
     mediaInRow: Boolean,
 ) {
+    // "Brightness slider position" (Graphium > Extra features): above or below the tiles.
+    val brightnessBelow =
+        com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting(
+            android.provider.Settings.Secure.BRIGHTNESS_SLIDER_POSITION
+        ) {
+            android.ext.settings.ExtSettings.BRIGHTNESS_SLIDER_POSITION.get(it)
+        } == 1
     if (mediaInRow) {
         Column(
             verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            brightness()
+            if (!brightnessBelow) brightness()
             Row(
                 horizontalArrangement = spacedBy(QuickSettingsShade.Dimensions.HorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1462,14 +1507,16 @@ fun QuickSettingsLayout(
                 Box(modifier = Modifier.weight(1f)) { tiles() }
                 Box(modifier = Modifier.weight(1f)) { media() }
             }
+            if (brightnessBelow) brightness()
         }
     } else {
         Column(
             verticalArrangement = spacedBy(QuickSettingsShade.Dimensions.VerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            brightness()
+            if (!brightnessBelow) brightness()
             tiles()
+            if (brightnessBelow) brightness()
             media()
         }
     }

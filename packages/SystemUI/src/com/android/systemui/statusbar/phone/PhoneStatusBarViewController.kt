@@ -273,12 +273,26 @@ private constructor(
 
     init {
         // These should likely be done in `onInit`, not `init`.
+        // GraphiumOS: the brightness swipe and quick pull-down work in both touch models; with
+        // event forwarding modernised, the status bar's Compose content keeps its own taps.
         mView.setTouchEventHandler(
-            if (StatusBarEventForwardingModernization.isEnabled) {
-                null
-            } else {
-                PhoneStatusBarViewTouchHandler()
-            }
+            StatusBarBrightnessSwipe(
+                mView,
+                if (StatusBarEventForwardingModernization.isEnabled) {
+                    StatusBarBrightnessSwipe.PassThrough
+                } else {
+                    PhoneStatusBarViewTouchHandler()
+                },
+                // In legacy mode, QuickSettingsControllerImpl handles quick pull-down natively
+                // with 1-to-1 finger tracking via isOpenQsEvent(); only use the status bar
+                // callback when event forwarding is modernised.
+                onQuickPullDown =
+                    if (StatusBarEventForwardingModernization.isEnabled) {
+                        { shadeController.animateExpandQs() }
+                    } else {
+                        null
+                    },
+            )
         )
         statusBarContentInsetsProvider?.let {
             mView.setHasCornerCutoutFetcher { it.currentRotationHasCornerCutout() }
@@ -324,12 +338,25 @@ private constructor(
         }
     }
 
+    /** The GraphiumOS logo before the clock, for the "Left" logo position. */
+    private var startLogo: com.android.systemui.graphiumlogo.StatusBarStartLogoView? = null
+
     private fun addDarkReceivers() {
         darkIconDispatcher.addDarkReceiver(clock)
+        val startSide =
+            mView.findViewById<android.view.ViewGroup>(R.id.status_bar_start_side_except_heads_up)
+        if (startSide != null && startLogo == null) {
+            startLogo =
+                com.android.systemui.graphiumlogo.StatusBarStartLogoView(mView.context).also {
+                    startSide.addView(it, 0)
+                }
+        }
+        startLogo?.let { darkIconDispatcher.addDarkReceiver(it) }
     }
 
     private fun removeDarkReceivers() {
         darkIconDispatcher.removeDarkReceiver(clock)
+        startLogo?.let { darkIconDispatcher.removeDarkReceiver(it) }
     }
 
     @Deprecated(

@@ -137,13 +137,22 @@ constructor(
                     )
                     .onStart { emit(Unit) },
                 secureSettings
-                    .observerFlow(UserHandle.USER_ALL, Settings.Secure.DOZE_ALWAYS_ON)
+                    .observerFlow(
+                        UserHandle.USER_ALL,
+                        Settings.Secure.DOZE_ALWAYS_ON,
+                        Settings.Secure.AOD_WALLPAPER,
+                    )
                     .onStart { emit(Unit) },
                 configurationInteractor.onAnyConfigurationChange,
                 ::Triple,
             )
             .map {
                 val aodEnabled = secureSettings.getInt(Settings.Secure.DOZE_ALWAYS_ON, 0) == 1
+                // "Wallpaper on the always-on display" (Graphium > Extra features) shows it on
+                // any device, whatever the device configuration says.
+                if (aodEnabled && android.ext.settings.ExtSettings.AOD_WALLPAPER.get(context)) {
+                    return@map true
+                }
                 val wallpaperEnabled =
                     secureSettings.getInt(Settings.Secure.DOZE_ALWAYS_ON_WALLPAPER_ENABLED, 0) == 1
                 aodEnabled && wallpaperEnabled && configEnabled()

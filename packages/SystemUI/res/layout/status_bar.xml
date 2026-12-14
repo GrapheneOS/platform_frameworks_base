@@ -157,6 +157,23 @@
                     android:layout_marginEnd="@dimen/status_bar_user_chip_end_margin"
                     layout="@layout/status_bar_user_chip_container" />
 
+                <!-- GraphiumOS: internet speed indicator, shown by the secure setting
+                     status_bar_network_speed -->
+                <com.android.systemui.statusbar.policy.NetworkSpeedView
+                    android:id="@+id/network_speed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginEnd="4dp"
+                    android:gravity="end|center_vertical"
+                    android:includeFontPadding="false"
+                    android:lineSpacingMultiplier="0.9"
+                    android:maxLines="2"
+                    android:fontFeatureSettings="tnum"
+                    android:textAppearance="@style/TextAppearance.StatusBar.Default"
+                    android:textSize="9sp"
+                    android:visibility="gone" />
+
                 <include layout="@layout/system_icons"
                      android:layout_gravity="center_vertical"
                      android:layout_width="wrap_content"

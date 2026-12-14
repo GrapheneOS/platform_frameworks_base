@@ -128,6 +128,15 @@ public class HeadsUpManagerImpl
     private final int mMinimumDisplayTimeForUserInitiated;
     private final int mStickyForSomeTimeAutoDismissTime;
     private final int mAutoDismissTime;
+
+    /**
+     * How long a heads-up notification stays: "Heads-up duration" (Graphium > Extra features) in
+     * seconds, or the device default for 0.
+     */
+    private int autoDismissTime() {
+        final int seconds = android.ext.settings.ExtSettings.HEADS_UP_TIMEOUT.get(mContext);
+        return seconds > 0 ? seconds * 1000 : mAutoDismissTime;
+    }
     private final DelayableExecutor mExecutor;
 
     private final int mExtensionTime;
@@ -1544,7 +1553,7 @@ public class HeadsUpManagerImpl
 
             FinishTimeUpdater finishTimeCalculator = () -> {
                 RemainingDuration remainingDuration =
-                        mAvalancheController.getDuration(this, mAutoDismissTime);
+                        mAvalancheController.getDuration(this, autoDismissTime());
 
                 if (remainingDuration instanceof RemainingDuration.HideImmediately) {
                     return 0;

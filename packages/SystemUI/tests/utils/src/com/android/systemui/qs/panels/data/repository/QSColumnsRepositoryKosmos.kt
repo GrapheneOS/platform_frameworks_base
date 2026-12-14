@@ -21,4 +21,4 @@ import com.android.systemui.common.ui.data.repository.configurationRepository
 import com.android.systemui.kosmos.Kosmos
 
 var Kosmos.qsColumnsRepository by
-    Kosmos.Fixture { QSColumnsRepository(mainResources, configurationRepository) }
+    Kosmos.Fixture { QSColumnsRepository(mainResources, configurationRepository, applicationContext) }

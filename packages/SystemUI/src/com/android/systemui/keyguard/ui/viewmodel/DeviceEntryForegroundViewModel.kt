@@ -62,6 +62,11 @@ constructor(
         }
 
     private fun getColor(usingBackgroundProtection: Boolean): Int {
+        // "Fingerprint and lock icon color" (Graphium > Extra features).
+        when (android.ext.settings.ExtSettings.FINGERPRINT_ICON_COLOR.get(context)) {
+            1 -> return Utils.getColorAttrDefaultColor(context, android.R.attr.colorAccent)
+            2 -> return android.graphics.Color.WHITE
+        }
         return if (usingBackgroundProtection) {
             Utils.getColorAttrDefaultColor(context, android.R.attr.textColorPrimary)
         } else {

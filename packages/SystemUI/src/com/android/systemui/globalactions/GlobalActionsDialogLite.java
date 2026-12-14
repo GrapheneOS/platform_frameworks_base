@@ -1740,6 +1740,7 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
             Action action = getItem(position);
             Context context = parent.getContext();
             View view = action.create(context, convertView, parent, LayoutInflater.from(context));
+            applyPowerMenuStyle(view);
 
             if (Flags.enableInsetFocusRings()
                     && mResources.getBoolean(
@@ -3306,5 +3307,27 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
                     @Assisted("onRefreshCallback") @NonNull Runnable onRefreshCallback,
                     @Assisted("rescheduleBurnInTimeout") @NonNull Runnable rescheduleBurnInTimeout);
         }
+    }
+
+    /**
+     * "Power menu style" (Graphium > Extra features): the shape of the round power menu buttons,
+     * 1 rounded square, 2 square; 0 keeps the circles.
+     */
+    static void applyPowerMenuStyle(View view) {
+        final View icon = view.findViewById(com.android.internal.R.id.icon);
+        if (icon == null || !(icon.getBackground()
+                instanceof android.graphics.drawable.GradientDrawable)) {
+            return;
+        }
+        final int style = android.ext.settings.ExtSettings.POWER_MENU_STYLE.get(view.getContext());
+        final android.graphics.drawable.GradientDrawable background =
+                (android.graphics.drawable.GradientDrawable) icon.getBackground().mutate();
+        if (style == 0) {
+            background.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            return;
+        }
+        final float density = view.getResources().getDisplayMetrics().density;
+        background.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+        background.setCornerRadius(style == 1 ? 18 * density : 4 * density);
     }
 }

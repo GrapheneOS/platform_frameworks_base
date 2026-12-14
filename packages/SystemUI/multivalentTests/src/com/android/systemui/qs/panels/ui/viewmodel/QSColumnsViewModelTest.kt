@@ -74,7 +74,7 @@ class QSColumnsViewModelTest : SysuiTestCase() {
                 R.integer.quick_settings_infinite_grid_tile_max_width,
                 4,
             )
-            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository)
+            qsColumnsRepository = QSColumnsRepository(mainResources, configurationRepository, context)
         }
 
     @Test

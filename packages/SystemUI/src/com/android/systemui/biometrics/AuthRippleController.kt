@@ -130,6 +130,10 @@ constructor(
     }
 
     private fun showUnlockRippleInternal(biometricSourceType: BiometricSourceType) {
+        // "Unlock ripple" (Graphium > Extra features) can turn the ripple off.
+        if (!android.ext.settings.ExtSettings.UNLOCK_RIPPLE.get(sysuiContext)) {
+            return
+        }
         val keyguardNotShowing = !keyguardStateController.isShowing
         val unlockNotAllowed =
             !keyguardUpdateMonitor.isUnlockingWithBiometricAllowed(biometricSourceType)

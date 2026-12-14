@@ -2997,6 +2997,13 @@ public class NotificationManagerService extends SystemService {
             // postNotificationsWhenExitLockDownMode after we put false into mUserInLockDownMode
             if (userInLockDownModeNext) {
                 cancelNotificationsWhenEnterLockDownMode(userId);
+                // GraphiumOS: optionally delete the notification history in lockdown mode
+                if ((Settings.Secure.getIntForUser(
+                        NotificationManagerService.this.getContext().getContentResolver(),
+                        NotificationHistoryManager.WIPE_SETTING, 0, userId)
+                        & NotificationHistoryManager.WIPE_ON_LOCKDOWN) != 0) {
+                    mHistoryManager.wipeHistory(userId);
+                }
             }
             mUserInLockDownMode.put(userId, userInLockDownModeNext);
 

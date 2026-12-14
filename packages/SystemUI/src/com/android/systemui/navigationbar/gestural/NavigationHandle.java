@@ -20,10 +20,15 @@ import android.animation.ArgbEvaluator;
 import android.animation.ObjectAnimator;
 import android.annotation.ColorInt;
 import android.content.Context;
+import android.database.ContentObserver;
 import android.content.res.Resources;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.Drawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
 import android.view.ContextThemeWrapper;
@@ -46,6 +51,17 @@ public class NavigationHandle extends View implements ButtonInterface {
     private final float mAdditionalHeightForAnimation;
     private final float mShrinkWidthForAnimation;
     private boolean mRequiresInvalidate;
+
+    /** Secure setting, 1 to hide the gesture pill. Also used by Settings. */
+    public static final String HIDE_SETTING = "hide_gesture_pill";
+    private boolean mHidden;
+    private final ContentObserver mHideObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateHidden();
+                }
+            };
     private boolean mShrink;
 
     private ObjectAnimator mPulseAnimator = null;
@@ -100,8 +116,36 @@ public class NavigationHandle extends View implements ButtonInterface {
     }
 
     @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getContext().getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(HIDE_SETTING), false, mHideObserver,
+                UserHandle.USER_ALL);
+        updateHidden();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        getContext().getContentResolver().unregisterContentObserver(mHideObserver);
+        super.onDetachedFromWindow();
+    }
+
+    private void updateHidden() {
+        final boolean hidden = Settings.Secure.getIntForUser(getContext().getContentResolver(),
+                HIDE_SETTING, 0, UserHandle.USER_CURRENT) != 0;
+        if (hidden != mHidden) {
+            mHidden = hidden;
+            invalidate();
+        }
+    }
+
+    @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        // The pill is only not drawn: the gesture area keeps working.
+        if (mHidden) {
+            return;
+        }
 
         // Draw that bar
         int navHeight = getHeight();

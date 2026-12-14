@@ -16,6 +16,7 @@
 
 package com.android.systemui.statusbar.notification.icon.ui.viewmodel
 
+import android.content.applicationContext
 import android.content.res.mainResources
 import com.android.systemui.dump.dumpManager
 import com.android.systemui.keyguard.domain.interactor.keyguardInteractor
@@ -40,5 +41,6 @@ val Kosmos.notificationIconContainerStatusBarViewModel by Kosmos.Fixture {
         keyguardInteractor = keyguardInteractor,
         resources = mainResources,
         shadeInteractor = shadeInteractor,
+        context = applicationContext,
     )
 }

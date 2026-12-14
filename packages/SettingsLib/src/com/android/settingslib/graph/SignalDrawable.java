@@ -74,6 +74,8 @@ public class SignalDrawable extends DrawableWrapper {
 
     // Check the config for which icon we want to use
     private static final int ICON_RES = SignalDrawable.getInitialIconRes();
+    /** Whether this drawable shows the rounded bars (see {@link #useRoundedIcons}). */
+    private final boolean mRounded;
 
     private final Context mContext;
     // The resource ID of the currently loaded mobile signal strength drawable.
@@ -101,10 +103,11 @@ public class SignalDrawable extends DrawableWrapper {
     }
 
     public SignalDrawable(@NonNull Context context, @NonNull Handler handler) {
-        super(context.getDrawable(ICON_RES));
+        super(context.getDrawable(getInitialIconRes(context)));
         mContext = context;
-        if (newStatusBarIcons()) {
-            mCurrentDrawableResId = ICON_RES;
+        mRounded = useRoundedIcons(context);
+        if (mRounded) {
+            mCurrentDrawableResId = getInitialIconRes(context);
         }
         final String attributionPathString = context.getString(
                 com.android.internal.R.string.config_signalAttributionPath);
@@ -137,7 +140,7 @@ public class SignalDrawable extends DrawableWrapper {
 
     @Override
     public int getIntrinsicWidth() {
-        if (newStatusBarIcons()) {
+        if (mRounded) {
             return super.getIntrinsicWidth();
         } else {
             return mIntrinsicSize;
@@ -146,7 +149,7 @@ public class SignalDrawable extends DrawableWrapper {
 
     @Override
     public int getIntrinsicHeight() {
-        if (newStatusBarIcons()) {
+        if (mRounded) {
             return super.getIntrinsicHeight();
         } else {
             return mIntrinsicSize;
@@ -166,7 +169,7 @@ public class SignalDrawable extends DrawableWrapper {
 
     @Override
     protected boolean onLevelChange(int packedState) {
-        if (newStatusBarIcons()) {
+        if (mRounded) {
             int level = unpackLevel(packedState);
             int resId = getDrawableResForLevel(level);
             if (mCurrentDrawableResId != resId) {
@@ -197,7 +200,7 @@ public class SignalDrawable extends DrawableWrapper {
         int levelOffset = numBins == (CellSignalStrength.getNumSignalStrengthLevels() + 1) ? 10 : 0;
         int level = (packedState & LEVEL_MASK);
 
-        if (newStatusBarIcons()) {
+        if (mRounded) {
             if (isInState(STATE_CUT)) {
                 cutOutOffset = 20;
             }
@@ -268,7 +271,7 @@ public class SignalDrawable extends DrawableWrapper {
             drawDotAndPadding(x - dotSpacing * 2, y, dotPadding, dotSize, 0);
             canvas.drawPath(mCutoutPath, mTransparentPaint);
             canvas.drawPath(mForegroundPath, mForegroundPaint);
-        } else if (!newStatusBarIcons() && isInState(STATE_CUT)) {
+        } else if (!mRounded && isInState(STATE_CUT)) {
             float cutX = (mCutoutWidthFraction * width / VIEWPORT);
             float cutY = (mCutoutHeightFraction * height / VIEWPORT);
             mCutoutPath.moveTo(width, height);
@@ -372,6 +375,25 @@ public class SignalDrawable extends DrawableWrapper {
         } else {
             return com.android.internal.R.drawable.ic_signal_cellular;
         }
+    }
+
+    /**
+     * "Signal icon style" (Graphium > Extra features): 1 classic bars, 2 rounded bars, 0 the
+     * device default. Read by key, as this library only sees the public settings API.
+     */
+    private static boolean useRoundedIcons(Context context) {
+        switch (android.provider.Settings.Secure.getInt(context.getContentResolver(),
+                "signal_icon_style", 0)) {
+            case 1: return false;
+            case 2: return true;
+            default: return newStatusBarIcons();
+        }
+    }
+
+    private static int getInitialIconRes(Context context) {
+        return useRoundedIcons(context)
+                ? R.drawable.ic_mobile_0_4_bar
+                : com.android.internal.R.drawable.ic_signal_cellular;
     }
 
     /**

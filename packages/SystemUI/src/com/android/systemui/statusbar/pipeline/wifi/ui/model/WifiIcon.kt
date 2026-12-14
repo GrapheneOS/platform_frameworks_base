@@ -135,7 +135,10 @@ sealed interface WifiIcon : Diffable<WifiIcon> {
                     ContentDescription.Loaded("$levelDesc,${context.getString(NO_INTERNET)}"),
                 )
             } else {
-                Visible(WifiIcons.WIFI_FULL_ICONS[this.level], ContentDescription.Loaded(levelDesc))
+                Visible(
+                    WifiIcons.statusBarIcon(context, this.level),
+                    ContentDescription.Loaded(levelDesc),
+                )
             }
         }
     }

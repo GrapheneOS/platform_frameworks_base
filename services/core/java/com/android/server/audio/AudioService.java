@@ -1763,6 +1763,23 @@ public class AudioService extends IAudioService.Stub
             MIN_STREAM_VOLUME[AudioSystem.STREAM_ASSISTANT] = minAssistantVolume;
         }
 
+        // GraphiumOS: finer media volume steps (config_audio_music_vol_steps, 0 = keep the default)
+        try {
+            final int musicSteps = mContext.getResources().getInteger(
+                    com.android.internal.R.integer.config_audio_music_vol_steps);
+            final int oldMax = MAX_STREAM_VOLUME[AudioSystem.STREAM_MUSIC];
+            if (musicSteps > 0 && musicSteps != oldMax) {
+                Log.i(TAG, "Stream music: using max vol of " + musicSteps);
+                MAX_STREAM_VOLUME[AudioSystem.STREAM_MUSIC] = musicSteps;
+                // keep the default volume at the same fraction of the range
+                AudioSystem.DEFAULT_STREAM_VOLUME[AudioSystem.STREAM_MUSIC] = Math.max(1,
+                        AudioSystem.DEFAULT_STREAM_VOLUME[AudioSystem.STREAM_MUSIC] * musicSteps
+                                / oldMax);
+            }
+        } catch (Resources.NotFoundException e) {
+            Log.e(TAG, "Error querying max vol for the music stream", e);
+        }
+
         // Read following properties to configure max volume (number of steps) and default volume
         //   for STREAM_NOTIFICATION and STREAM_RING:
         //      config_audio_notif_vol_default

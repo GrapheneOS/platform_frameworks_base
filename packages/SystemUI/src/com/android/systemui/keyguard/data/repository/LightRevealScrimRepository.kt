@@ -37,6 +37,7 @@ import com.android.systemui.shade.ShadeDisplayAware
 import com.android.systemui.statusbar.CircleReveal
 import com.android.systemui.statusbar.DoubleTapReveal
 import com.android.systemui.statusbar.LiftReveal
+import com.android.systemui.statusbar.LinearLightRevealEffect
 import com.android.systemui.statusbar.LightRevealEffect
 import com.android.systemui.statusbar.PowerButtonReveal
 import javax.inject.Inject
@@ -141,7 +142,9 @@ constructor(
     /** The reveal effect we'll use for the next non-biometric unlock (tap, power button, etc). */
     private val nonBiometricRevealEffect: Flow<LightRevealEffect> =
         powerRepository.wakefulness.flatMapLatest { wakefulnessModel ->
+            val chosen = chosenRevealEffect()
             when {
+                chosen != null -> flowOf(chosen)
                 wakefulnessModel.isAwakeOrAsleepFrom(WakeSleepReason.POWER_BUTTON) ->
                     powerButtonRevealEffect
                 wakefulnessModel.isAwakeFrom(TAP) -> tapRevealEffect
@@ -220,6 +223,22 @@ constructor(
                 }
             }
             .distinctUntilChanged()
+
+    /**
+     * "Screen on and off animation" (Graphium > Extra features) for wake-ups and sleeps that are
+     * not biometric unlocks: null keeps the stock effect.
+     */
+    private fun chosenRevealEffect(): LightRevealEffect? {
+        val display = context.display ?: return null
+        return when (android.ext.settings.ExtSettings.SCREEN_OFF_ANIMATION.get(context)) {
+            1 -> LiftReveal
+            2 ->
+                constructCircleRevealFromPoint(Point(display.width / 2, display.height / 2))
+            3 -> LinearLightRevealEffect(isVertical = true)
+            4 -> LinearLightRevealEffect(isVertical = false)
+            else -> null
+        }
+    }
 
     private fun constructCircleRevealFromPoint(point: Point): LightRevealEffect {
         return with(point) {

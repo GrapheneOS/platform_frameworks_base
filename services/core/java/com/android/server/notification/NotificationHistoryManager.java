@@ -114,6 +114,30 @@ public class NotificationHistoryManager {
             // delete history if it was disabled when the user was locked
             if (mUserPendingHistoryDisables.get(userId)) {
                 disableHistory(userHistory, userId);
+            } else if ((android.provider.Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                    WIPE_SETTING, 0, userId) & WIPE_ON_REBOOT) != 0) {
+                // GraphiumOS: the history of the last boot is deleted at the first unlock
+                userHistory.disableHistory();
+                mUserState.put(userId, null);
+            }
+        }
+    }
+
+    /**
+     * Secure setting, a bit mask of when the notification history is deleted: 1 when the device
+     * goes into lockdown mode, 2 at the first unlock after a reboot. Also used by Settings.
+     */
+    public static final String WIPE_SETTING = "notification_history_wipe";
+    public static final int WIPE_ON_LOCKDOWN = 1;
+    public static final int WIPE_ON_REBOOT = 2;
+
+    /** GraphiumOS: deletes the stored notification history of the user, history stays on. */
+    public void wipeHistory(@UserIdInt int userId) {
+        synchronized (mLock) {
+            final NotificationHistoryDatabase userHistory = mUserState.get(userId);
+            if (userHistory != null) {
+                userHistory.disableHistory();
+                mUserState.put(userId, null);
             }
         }
     }

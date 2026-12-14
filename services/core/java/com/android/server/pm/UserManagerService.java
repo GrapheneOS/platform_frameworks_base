@@ -1536,9 +1536,68 @@ public class UserManagerService extends IUserManager.Stub {
         UserManager.invalidateUserRestriction();
     }
 
+    /**
+     * Global setting: users (profiles) that didn't log in for this many days are deleted. 0 (the
+     * default) turns it off. Also used by Settings.
+     */
+    public static final String DELETE_INACTIVE_USERS_DAYS_SETTING = "delete_inactive_profiles_days";
+    private static final long INACTIVE_USERS_CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L;
+    private static final long INACTIVE_USERS_FIRST_CHECK_DELAY_MS = 10 * 60 * 1000L;
+
+    private void scheduleInactiveUsersCheck() {
+        mHandler.postDelayed(this::scheduleInactiveUsersCheckNow,
+                INACTIVE_USERS_FIRST_CHECK_DELAY_MS);
+    }
+
+    private void scheduleInactiveUsersCheckNow() {
+        try {
+            deleteInactiveUsers();
+        } catch (RuntimeException e) {
+            Slog.e(LOG_TAG, "Failed to delete the inactive users", e);
+        }
+        mHandler.postDelayed(this::scheduleInactiveUsersCheckNow,
+                INACTIVE_USERS_CHECK_INTERVAL_MS);
+    }
+
+    /**
+     * GraphiumOS: deletes the users that weren't used for the number of days of
+     * {@link #DELETE_INACTIVE_USERS_DAYS_SETTING}. The owner (user 0 and admin users), the main
+     * user, the current user and users that never logged in are never deleted.
+     */
+    private void deleteInactiveUsers() {
+        final int days = Settings.Global.getInt(mContext.getContentResolver(),
+                DELETE_INACTIVE_USERS_DAYS_SETTING, 0);
+        if (days <= 0) {
+            return;
+        }
+        final long limit = System.currentTimeMillis() - days * 24L * 60L * 60L * 1000L;
+        final int currentUserId = android.app.ActivityManager.getCurrentUser();
+        final java.util.ArrayList<Integer> toRemove = new java.util.ArrayList<>();
+        synchronized (mUsersLock) {
+            for (int i = 0; i < mUsers.size(); i++) {
+                final UserInfo ui = mUsers.valueAt(i).info;
+                if (ui.id == UserHandle.USER_SYSTEM || ui.id == currentUserId || ui.partial
+                        || ui.isMain() || ui.isAdmin() || !ui.isFull() || ui.isGuest()
+                        || ui.isEphemeral() || ui.lastLoggedInTime <= 0) {
+                    continue;
+                }
+                if (ui.lastLoggedInTime < limit) {
+                    toRemove.add(ui.id);
+                }
+            }
+        }
+        for (int userId : toRemove) {
+            Slog.i(LOG_TAG, "Deleting the user " + userId + ", it wasn't used for " + days
+                    + " days");
+            removeUserWhenPossible(userId, /* overrideDevicePolicy= */ false);
+        }
+    }
+
     void systemReady() {
         mAppOpsService = IAppOpsService.Stub.asInterface(
                 ServiceManager.getService(Context.APP_OPS_SERVICE));
+
+        scheduleInactiveUsersCheck();
 
         synchronized (mRestrictionsLock) {
             applyUserRestrictionsLR(UserHandle.USER_SYSTEM);

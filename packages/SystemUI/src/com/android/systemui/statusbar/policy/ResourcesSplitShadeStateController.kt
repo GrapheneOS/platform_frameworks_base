@@ -36,6 +36,7 @@ class ResourcesSplitShadeStateController @Inject constructor() : SplitShadeState
             ),
     )
     override fun shouldUseSplitNotificationShade(resources: Resources): Boolean {
-        return resources.getBoolean(R.bool.config_use_split_notification_shade)
+        return resources.getBoolean(R.bool.config_use_split_notification_shade) ||
+            com.android.systemui.shade.data.repository.LandscapeSplitShade.enabled(resources)
     }
 }

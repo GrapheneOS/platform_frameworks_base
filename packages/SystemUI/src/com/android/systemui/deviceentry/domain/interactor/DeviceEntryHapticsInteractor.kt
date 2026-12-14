@@ -15,6 +15,8 @@
  */
 package com.android.systemui.deviceentry.domain.interactor
 
+import android.content.Context
+import android.ext.settings.ExtSettings
 import android.provider.Settings.System.LOCKSCREEN_SOUNDS_ENABLED
 import com.android.keyguard.KeyguardUpdateMonitor
 import com.android.keyguard.KeyguardUpdateMonitorCallback
@@ -23,6 +25,7 @@ import com.android.systemui.Flags
 import com.android.systemui.biometrics.data.repository.FingerprintPropertyRepository
 import com.android.systemui.biometrics.shared.model.FingerprintSensorType
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dump.DumpManager
 import com.android.systemui.keyevent.domain.interactor.KeyEventInteractor
 import com.android.systemui.keyguard.data.repository.BiometricSettingsRepository
@@ -55,6 +58,7 @@ import kotlinx.coroutines.flow.onStart
 class DeviceEntryHapticsInteractor
 @Inject
 constructor(
+    @Application private val context: Context,
     biometricSettingsRepository: BiometricSettingsRepository,
     deviceEntryBiometricAuthInteractor: DeviceEntryBiometricAuthInteractor,
     deviceEntryFingerprintAuthInteractor: DeviceEntryFingerprintAuthInteractor,
@@ -152,7 +156,7 @@ constructor(
      * occurs on successful face authentication but only if the lockscreen is bypassed.
      */
     val playSuccessHapticOnDeviceEntry: Flow<Unit> =
-        if (Flags.msdlFeedback()) {
+        (if (Flags.msdlFeedback()) {
             merge(
                     playSuccessHapticOnDeviceEntryFromBiometricSource,
                     playSuccessHapticOnDeviceEntryFromDeviceEntryIcon,
@@ -162,7 +166,9 @@ constructor(
             playSuccessHapticOnDeviceEntryFromBiometricSource.dumpWhileCollecting(
                 "playSuccessHaptic"
             )
-        }
+        })
+            // "Vibrate on fingerprint success" (Graphium > Extra features).
+            .filter { ExtSettings.FINGERPRINT_SUCCESS_VIBRATION.get(context) }
 
     private val playErrorHapticForBiometricFailure: Flow<Unit> =
         merge(
@@ -183,6 +189,8 @@ constructor(
                 }
                 allowHaptic
             }
+            // "Vibrate on fingerprint error" (Graphium > Extra features).
+            .filter { ExtSettings.FINGERPRINT_ERROR_VIBRATION.get(context) }
             // map to Unit
             .map {}
             .dumpWhileCollecting("playErrorHaptic")

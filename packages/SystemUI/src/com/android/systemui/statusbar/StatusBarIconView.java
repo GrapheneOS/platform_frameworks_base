@@ -441,7 +441,10 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         Drawable drawable;
         try {
             Trace.beginSection("StatusBarIconView#updateDrawable()");
-            drawable = getIcon(mIcon);
+            drawable = coloredIcons() ? appIcon() : null;
+            if (drawable == null) {
+                drawable = getIcon(mIcon);
+            }
         } catch (OutOfMemoryError e) {
             Log.w(TAG, "OOM while inflating " + mIcon.icon + " for slot " + mSlot);
             return false;
@@ -680,7 +683,33 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
         updateIconColor();
     }
 
+    /**
+     * "Colored notification icons" (Graphium > Extra features): notification icons show the
+     * app's own icon in color instead of the white silhouette. Not on the always-on display.
+     */
+    private boolean coloredIcons() {
+        return mNotification != null && mDozeAmount == 0f
+                && android.ext.settings.ExtSettings.STATUS_BAR_COLORED_ICONS.get(getContext());
+    }
+
+    @Nullable
+    private Drawable appIcon() {
+        try {
+            final android.content.pm.PackageManager pm = getContext().getPackageManager();
+            final android.content.pm.ApplicationInfo info = pm.getApplicationInfoAsUser(
+                    mNotification.getPackageName(), 0, mNotification.getUser().getIdentifier());
+            return pm.getUserBadgedIcon(pm.getApplicationIcon(info), mNotification.getUser());
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
     private void updateIconColor() {
+        if (coloredIcons()) {
+            setImageTintList(null);
+            setColorFilter(null);
+            return;
+        }
         if (mShowsConversation) {
             setColorFilter(null);
             return;
@@ -974,7 +1003,7 @@ public class StatusBarIconView extends AnimatedImageView implements StatusIconDi
     public void onDarkChanged(ArrayList<Rect> areas, float darkIntensity, int tint) {
         int areaTint = getTint(areas, this, tint);
         ColorStateList color = ColorStateList.valueOf(areaTint);
-        setImageTintList(color);
+        setImageTintList(coloredIcons() ? null : color);
         setDecorColor(areaTint);
     }
 

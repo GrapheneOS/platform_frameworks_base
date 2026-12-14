@@ -112,6 +112,7 @@ constructor(
 
         legacyUseSplitShade =
             resources.getBoolean(R.bool.config_use_split_notification_shade) ||
+                LandscapeSplitShade.enabled(resources) ||
                 (featureFlags.isEnabled(Flags.LOCKSCREEN_ENABLE_LANDSCAPE) &&
                     resources.getBoolean(R.bool.force_config_use_split_notification_shade))
     }

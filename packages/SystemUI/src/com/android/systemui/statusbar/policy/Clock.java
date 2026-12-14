@@ -24,14 +24,17 @@ import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
 import android.content.res.TypedArray;
+import android.database.ContentObserver;
 import android.graphics.Rect;
 import android.icu.lang.UCharacter;
 import android.icu.text.DateTimePatternGenerator;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcelable;
 import android.os.SystemClock;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.text.Spannable;
 import android.text.SpannableStringBuilder;
 import android.text.TextUtils;
@@ -175,12 +178,63 @@ public class Clock extends TextView implements
         }
     }
 
+    /** Secure setting, 1 to hide the clock. Also used by Settings. */
+    public static final String HIDE_SETTING = "status_bar_hide_clock";
+    // no initializer: setVisibility() can run from the View constructor
+    private int mRequestedVisibility;
+    private boolean mHideClock;
+    /** Redraws the clock when the date or AM/PM choice in Graphium > Extra features changes. */
+    private final ContentObserver mStyleObserver = new ContentObserver(null) {
+        @Override
+        public void onChange(boolean selfChange) {
+            post(() -> {
+                mClockFormatString = "";
+                mLastAmPmStyle = -1;
+                mForceTextUpdate = true;
+                updateClock();
+            });
+        }
+    };
+
+    private final ContentObserver mHideObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    updateHideClock();
+                }
+            };
+
+    private void updateHideClock() {
+        final boolean hide = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                HIDE_SETTING, 0, UserHandle.USER_CURRENT) != 0;
+        if (hide != mHideClock) {
+            mHideClock = hide;
+            super.setVisibility(hide ? GONE : mRequestedVisibility);
+        }
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        mRequestedVisibility = visibility;
+        super.setVisibility(mHideClock ? GONE : visibility);
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
 
         if (!mAttached) {
             mAttached = true;
+            mContext.getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(HIDE_SETTING), false, mHideObserver,
+                    UserHandle.USER_ALL);
+            for (String key : new String[] {Settings.Secure.CLOCK_DATE,
+                    Settings.Secure.CLOCK_AM_PM_STYLE}) {
+                mContext.getContentResolver().registerContentObserver(
+                        Settings.Secure.getUriFor(key), false, mStyleObserver,
+                        UserHandle.USER_ALL);
+            }
+            updateHideClock();
             IntentFilter filter = new IntentFilter();
 
             filter.addAction(Intent.ACTION_TIME_TICK);
@@ -221,6 +275,8 @@ public class Clock extends TextView implements
             }
         }
         if (mAttached) {
+            mContext.getContentResolver().unregisterContentObserver(mHideObserver);
+            mContext.getContentResolver().unregisterContentObserver(mStyleObserver);
             mBroadcastDispatcher.unregisterReceiver(mIntentReceiver);
             mAttached = false;
             Dependency.get(TunerService.class).removeTunable(this);
@@ -264,11 +320,13 @@ public class Clock extends TextView implements
     final void updateClock() {
         if (mDemoMode) return;
         mCalendar.setTimeInMillis(System.currentTimeMillis());
-        CharSequence smallTime = getSmallTime();
+        CharSequence smallTime = withDate(getSmallTime());
         // Setting text actually triggers a layout pass (because the text view is set to
         // wrap_content width and TextView always relayouts for this). Avoid needless
         // relayout if the text didn't actually change.
-        if (!TextUtils.equals(smallTime, getText())) {
+        // A style change can keep the same characters with other spans (a smaller AM/PM).
+        if (mForceTextUpdate || !TextUtils.equals(smallTime, getText())) {
+            mForceTextUpdate = false;
             setText(smallTime);
         }
     }
@@ -377,8 +435,62 @@ public class Clock extends TextView implements
         }
     }
 
+    /** The AM/PM style: the user's choice (Graphium > Extra features), else the layout's own. */
+    private int effectiveAmPmStyle() {
+        switch (android.ext.settings.ExtSettings.CLOCK_AM_PM_STYLE.get(getContext())) {
+            case 1: return AM_PM_STYLE_NORMAL;
+            case 2: return AM_PM_STYLE_SMALL;
+            case 3: return AM_PM_STYLE_GONE;
+            default: return mAmPmStyle;
+        }
+    }
+
+    private int mLastAmPmStyle = -1;
+    private boolean mForceTextUpdate;
+
+    private boolean mStatusBarExtrasAllowed = true;
+
+    /**
+     * Whether the status bar options of Graphium > Extra features (a date before the time) apply
+     * to this clock. The quick settings header turns them off: it shows the date on its own line.
+     */
+    public void setStatusBarExtrasAllowed(boolean allowed) {
+        if (mStatusBarExtrasAllowed != allowed) {
+            mStatusBarExtrasAllowed = allowed;
+            mForceTextUpdate = true;
+            if (mCalendar != null) {
+                updateClock();
+            }
+        }
+    }
+
+    /** Puts the date chosen in Graphium > Extra features before the time. */
+    private CharSequence withDate(CharSequence time) {
+        if (!mStatusBarExtrasAllowed) {
+            return time;
+        }
+        final int style = android.ext.settings.ExtSettings.CLOCK_DATE.get(getContext());
+        if (style != 1 && style != 2) {
+            return time;
+        }
+        final String pattern = DateTimePatternGenerator.getInstance(
+                getContext().getResources().getConfiguration().locale)
+                .getBestPattern(style == 1 ? "EEEd" : "MMMd");
+        final SpannableStringBuilder out = new SpannableStringBuilder(
+                new SimpleDateFormat(pattern).format(mCalendar.getTime()));
+        out.append(' ');
+        out.append(time);
+        return out;
+    }
+
     private CharSequence getSmallTime() {
         Context context = getContext();
+        final int amPmStyle = effectiveAmPmStyle();
+        if (amPmStyle != mLastAmPmStyle) {
+            // The cached format was built for another style.
+            mLastAmPmStyle = amPmStyle;
+            mClockFormatString = "";
+        }
         boolean is24 = DateFormat.is24HourFormat(context, mCurrentUserId);
         if (mDateTimePatternGenerator == null) {
             // Despite its name, getInstance creates a cloned instance, so reuse the generator to
@@ -401,7 +513,7 @@ public class Clock extends TextView implements
              * add marker characters around it to let us find it again after
              * formatting and change its size.
              */
-            if (mAmPmStyle != AM_PM_STYLE_NORMAL) {
+            if (amPmStyle != AM_PM_STYLE_NORMAL) {
                 int a = -1;
                 boolean quoted = false;
                 for (int i = 0; i < format.length(); i++) {
@@ -430,15 +542,15 @@ public class Clock extends TextView implements
         }
         String result = mClockFormat.format(mCalendar.getTime());
 
-        if (mAmPmStyle != AM_PM_STYLE_NORMAL) {
+        if (amPmStyle != AM_PM_STYLE_NORMAL) {
             int magic1 = result.indexOf(MAGIC1);
             int magic2 = result.indexOf(MAGIC2);
             if (magic1 >= 0 && magic2 > magic1) {
                 SpannableStringBuilder formatted = new SpannableStringBuilder(result);
-                if (mAmPmStyle == AM_PM_STYLE_GONE) {
+                if (amPmStyle == AM_PM_STYLE_GONE) {
                     formatted.delete(magic1, magic2 + 1);
                 } else {
-                    if (mAmPmStyle == AM_PM_STYLE_SMALL) {
+                    if (amPmStyle == AM_PM_STYLE_SMALL) {
                         CharacterStyle style = new RelativeSizeSpan(0.7f);
                         formatted.setSpan(style, magic1, magic2,
                                 Spannable.SPAN_EXCLUSIVE_INCLUSIVE);
@@ -474,7 +586,7 @@ public class Clock extends TextView implements
             }
             mCalendar.set(Calendar.MINUTE, mm);
         }
-        setText(getSmallTime());
+        setText(withDate(getSmallTime()));
     }
 
     @Override

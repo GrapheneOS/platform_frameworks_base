@@ -45,6 +45,15 @@ import com.android.systemui.dock.DockManager;
 import com.android.systemui.dock.DockManagerImpl;
 import com.android.systemui.doze.DozeHost;
 import com.android.systemui.dynamicisland.dagger.DynamicIslandModule;
+import com.android.systemui.batterybar.BatteryBarModule;
+import com.android.systemui.chargeanim.ChargingAnimationModule;
+import com.android.systemui.datadisabled.DataDisabledIndicatorModule;
+import com.android.systemui.wifistandard.WifiStandardModule;
+import com.android.systemui.mediaart.LockscreenMediaArtModule;
+import com.android.systemui.edgelight.EdgeLightModule;
+import com.android.systemui.graphiumlogo.StatusBarLogoModule;
+import com.android.systemui.pocket.PocketModeModule;
+import com.android.systemui.smartpixels.SmartPixelsModule;
 import com.android.systemui.dreams.suppression.dagger.NoOpActivityRecognitionModule;
 import com.android.systemui.education.dagger.ContextualEducationModule;
 import com.android.systemui.emergency.EmergencyGestureModule;
@@ -157,6 +166,15 @@ import javax.inject.Provider;
         ImeSwitcherMenuModule.class,
         DisplayPhoneModule.class,
         DynamicIslandModule.class,
+        BatteryBarModule.class,
+        ChargingAnimationModule.class,
+        DataDisabledIndicatorModule.class,
+        WifiStandardModule.class,
+        LockscreenMediaArtModule.class,
+        EdgeLightModule.class,
+        StatusBarLogoModule.class,
+        PocketModeModule.class,
+        SmartPixelsModule.class,
         EmergencyGestureModule.class,
         GestureModule.class,
         HeadsUpModule.class,

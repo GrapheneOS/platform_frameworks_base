@@ -860,6 +860,9 @@ public class WindowManagerService extends IWindowManager.Stub
                 Settings.Secure.getUriFor(Settings.Secure.IMMERSIVE_MODE_CONFIRMATIONS);
         private final Uri mDisableSecureWindowsUri =
                 Settings.Secure.getUriFor(Settings.Secure.DISABLE_SECURE_WINDOWS);
+        /** GraphiumOS: 1 = apps can't set the screen brightness (Settings > Display). */
+        private final Uri mIgnoreAppBrightnessUri =
+                Settings.Secure.getUriFor(IGNORE_APP_BRIGHTNESS_SETTING);
         private final Uri mMagnifyImeEnabledUri = Settings.Secure.getUriFor(
                 Settings.Secure.ACCESSIBILITY_MAGNIFICATION_MAGNIFY_NAV_AND_IME);
         private final Uri mPolicyControlUri =
@@ -893,6 +896,8 @@ public class WindowManagerService extends IWindowManager.Stub
             resolver.registerContentObserver(mImmersiveModeConfirmationsUri, false, this,
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(mDisableSecureWindowsUri, false, this,
+                    UserHandle.USER_ALL);
+            resolver.registerContentObserver(mIgnoreAppBrightnessUri, false, this,
                     UserHandle.USER_ALL);
             resolver.registerContentObserver(mMagnifyImeEnabledUri, false, this,
                     UserHandle.USER_ALL);
@@ -957,6 +962,11 @@ public class WindowManagerService extends IWindowManager.Stub
                 return;
             }
 
+            if (mIgnoreAppBrightnessUri.equals(uri)) {
+                updateIgnoreAppBrightness();
+                return;
+            }
+
             if (mMagnifyImeEnabledUri.equals(uri)) {
                 updateMagnifyIme();
             }
@@ -985,7 +995,13 @@ public class WindowManagerService extends IWindowManager.Stub
         void loadSettings() {
             updateMaximumObscuringOpacityForTouch();
             updateDisableSecureWindows();
+            updateIgnoreAppBrightness();
             updateMagnifyIme();
+        }
+
+        void updateIgnoreAppBrightness() {
+            mIgnoreAppBrightness = Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                    IGNORE_APP_BRIGHTNESS_SETTING, 0, UserHandle.USER_CURRENT) != 0;
         }
 
         void updateMaximumObscuringOpacityForTouch() {
@@ -1308,6 +1324,11 @@ public class WindowManagerService extends IWindowManager.Stub
     private final ScreenRecordingCallbackController mScreenRecordingCallbackController;
 
     private volatile boolean mDisableSecureWindows = false;
+
+    /** Secure setting, 1 to ignore the screen brightness that apps ask for. Also used by Settings. */
+    static final String IGNORE_APP_BRIGHTNESS_SETTING = "ignore_app_brightness";
+    /** GraphiumOS: apps can't set the screen brightness. */
+    volatile boolean mIgnoreAppBrightness = false;
 
     final DragResizingSynchronizer mDragResizingSynchronizer;
 

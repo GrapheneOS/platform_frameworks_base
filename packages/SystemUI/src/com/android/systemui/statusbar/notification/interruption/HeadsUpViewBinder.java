@@ -63,7 +63,9 @@ public class HeadsUpViewBinder {
             boolean isFromUserOpenAction,
             @Nullable HeadsUpBindCallback callback) {
         RowContentBindParams params = mStage.getStageParams(entry);
-        params.requireContentViews(FLAG_CONTENT_VIEW_HEADS_UP);
+        if (!compactHeadsUp(entry)) {
+            params.requireContentViews(FLAG_CONTENT_VIEW_HEADS_UP);
+        }
         CancellationSignal signal = mStage.requestRebind(entry, en -> {
             mLogger.entryBoundSuccessfully(entry);
             // requestRebind promises that if we called cancel before this callback would be
@@ -77,6 +79,15 @@ public class HeadsUpViewBinder {
         abortBindCallback(entry);
         mLogger.startBindingHun(entry, isFromUserOpenAction);
         mOngoingBindCallbacks.put(entry, signal);
+    }
+
+    /**
+     * "Compact heads-up" (Graphium > Extra features): without its own heads-up layout, a heads-up
+     * notification shows the collapsed one, a single short row without the action buttons.
+     */
+    private static boolean compactHeadsUp(NotificationEntry entry) {
+        return entry.getRow() != null && android.ext.settings.ExtSettings.COMPACT_HEADS_UP.get(
+                entry.getRow().getContext());
     }
 
     /**

@@ -306,8 +306,29 @@ constructor(
             .broadcastFlow(IntentFilter(CarrierConfigManager.ACTION_CARRIER_CONFIG_CHANGED))
             .onEach { logger.logActionCarrierConfigChanged() }
 
+    /** "4G icon" (Graphium > Extra features) changes the mapping read by [Config.readConfig]. */
+    private val show4gForLteChangedEvent: Flow<Unit> =
+        conflatedCallbackFlow {
+                val observer =
+                    object : android.database.ContentObserver(null) {
+                        override fun onChange(selfChange: Boolean) {
+                            trySend(Unit)
+                        }
+                    }
+                context.contentResolver.registerContentObserver(
+                    android.provider.Settings.Secure.getUriFor(
+                        android.provider.Settings.Secure.SHOW_4G_FOR_LTE
+                    ),
+                    false,
+                    observer,
+                    android.os.UserHandle.USER_ALL,
+                )
+                awaitClose { context.contentResolver.unregisterContentObserver(observer) }
+            }
+            .flowOn(bgDispatcher)
+
     override val defaultDataSubRatConfig: StateFlow<Config?> =
-        merge(defaultDataSubId, carrierConfigChangedEvent)
+        merge(defaultDataSubId, carrierConfigChangedEvent, show4gForLteChangedEvent)
             .onStart { emit(Unit) }
             .mapDirect { Config.readConfig(context) }
             .distinctUntilChanged()

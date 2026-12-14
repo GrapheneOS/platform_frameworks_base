@@ -1271,7 +1271,54 @@ public class KeyguardIndicationController {
                     R.string.keyguard_plugged_in_incompatible_charger, percentage);
         }
 
-        return computePowerChargingStringIndication();
+        return appendChargingStats(computePowerChargingStringIndication());
+    }
+
+    /**
+     * Adds the charging power, voltage, current and battery temperature below the charging line
+     * when the user turned on Settings.Secure.LOCKSCREEN_CHARGING_STATS.
+     */
+    private String appendChargingStats(String indication) {
+        if (!mPowerPluggedIn
+                || !android.ext.settings.ExtSettings.LOCKSCREEN_CHARGING_STATS.get(mContext)) {
+            return indication;
+        }
+        java.util.Locale locale = java.util.Locale.getDefault();
+        StringBuilder stats = new StringBuilder();
+        if (mChargingWattage > 0) {
+            stats.append(String.format(locale, "%.1f W", mChargingWattage / 1_000_000f));
+        }
+        Intent battery = mContext.registerReceiver(null,
+                new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (battery != null) {
+            int millivolt = battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0);
+            if (millivolt > 0) {
+                appendStat(stats, String.format(locale, "%.2f V", millivolt / 1000f));
+            }
+        }
+        BatteryManager batteryManager = mContext.getSystemService(BatteryManager.class);
+        if (batteryManager != null) {
+            int microamp = Math.abs(batteryManager.getIntProperty(
+                    BatteryManager.BATTERY_PROPERTY_CURRENT_NOW));
+            if (microamp > 0) {
+                appendStat(stats, (microamp / 1000) + " mA");
+            }
+        }
+        if (battery != null) {
+            int tenthsCelsius = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,
+                    Integer.MIN_VALUE);
+            if (tenthsCelsius != Integer.MIN_VALUE) {
+                appendStat(stats, String.format(locale, "%.1f \u00B0C", tenthsCelsius / 10f));
+            }
+        }
+        return stats.length() == 0 ? indication : indication + "\n" + stats;
+    }
+
+    private static void appendStat(StringBuilder stats, String stat) {
+        if (stats.length() > 0) {
+            stats.append(" \u00B7 ");
+        }
+        stats.append(stat);
     }
 
     protected String computePowerChargingStringIndication() {

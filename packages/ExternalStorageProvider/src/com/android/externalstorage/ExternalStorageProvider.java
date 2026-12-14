@@ -455,6 +455,10 @@ public class ExternalStorageProvider extends FileSystemProvider {
         if (rootId == null || canonicalPath == null) {
             return true;
         }
+        // "No storage restrict" (Graphium > Extra features) shows Android/data and Android/obb.
+        if (android.ext.settings.ExtSettings.NO_STORAGE_RESTRICT.get(getContext())) {
+            return false;
+        }
 
         if (Flags.espPerformanceOptimizations()) {
             final String normalizedPath =

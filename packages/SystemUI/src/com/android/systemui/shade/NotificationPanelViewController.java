@@ -1345,7 +1345,7 @@ public final class NotificationPanelViewController implements
             // TODO: make below function transitioning smoothly also in portrait with null target
             mLockscreenShadeTransitionController.goToLockedShade(
                     /* expandedView= */null, /* needsQSAnimation= */true);
-        } else if (isFullyCollapsed()) {
+        } else if (isFullyCollapsed() || isCollapsing()) {
             if (!SceneContainerFlag.isEnabled() && Flags.bouncerUiRevamp()) {
                 // Mark the bit that indicates that shade is going to expand when shade is opened
                 // through AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS

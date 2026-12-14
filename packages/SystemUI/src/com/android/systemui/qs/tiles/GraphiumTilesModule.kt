@@ -29,9 +29,29 @@ import dagger.Provides
 import dagger.multibindings.IntoMap
 import dagger.multibindings.StringKey
 
-/** GraphiumOS Quick Settings tiles. */
+/** GraphiumOS Quick Settings tiles: USB / Bluetooth tethering and data SIM, charge to 100% once. */
 @Module
 interface GraphiumTilesModule {
+
+    @Binds
+    @IntoMap
+    @StringKey(UsbTetherTile.TILE_SPEC)
+    fun bindUsbTetherTile(tile: UsbTetherTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(BluetoothTetherTile.TILE_SPEC)
+    fun bindBluetoothTetherTile(tile: BluetoothTetherTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(DataSimTile.TILE_SPEC)
+    fun bindDataSimTile(tile: DataSimTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(ChargeFullTile.TILE_SPEC)
+    fun bindChargeFullTile(tile: ChargeFullTile): QSTileImpl<*>
 
     @Binds
     @IntoMap
@@ -50,13 +70,13 @@ interface GraphiumTilesModule {
 
     @Binds
     @IntoMap
-    @StringKey(SystemClonerTile.TILE_SPEC)
-    fun bindSystemClonerTile(tile: SystemClonerTile): QSTileImpl<*>
+    @StringKey(AutoBrightnessTile.TILE_SPEC)
+    fun bindAutoBrightnessTile(tile: AutoBrightnessTile): QSTileImpl<*>
 
     @Binds
     @IntoMap
-    @StringKey(ChargeFullTile.TILE_SPEC)
-    fun bindChargeFullTile(tile: ChargeFullTile): QSTileImpl<*>
+    @StringKey(SystemClonerTile.TILE_SPEC)
+    fun bindSystemClonerTile(tile: SystemClonerTile): QSTileImpl<*>
 
     companion object {
         private fun config(
@@ -71,6 +91,54 @@ interface GraphiumTilesModule {
                 uiConfig = QSTileUIConfig.Resource(iconRes = iconRes, labelRes = labelRes),
                 instanceId = uiEventLogger.getNewInstanceId(),
                 category = category,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(UsbTetherTile.TILE_SPEC)
+        fun provideUsbTetherTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                UsbTetherTile.TILE_SPEC,
+                R.drawable.ic_qs_usb,
+                R.string.quick_settings_usb_tether_label,
+                TileCategory.CONNECTIVITY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(BluetoothTetherTile.TILE_SPEC)
+        fun provideBluetoothTetherTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                BluetoothTetherTile.TILE_SPEC,
+                R.drawable.vd_bluetooth,
+                R.string.quick_settings_bluetooth_tether_label,
+                TileCategory.CONNECTIVITY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(DataSimTile.TILE_SPEC)
+        fun provideDataSimTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                DataSimTile.TILE_SPEC,
+                R.drawable.ic_shade_sim_card,
+                R.string.quick_settings_data_sim_label,
+                TileCategory.CONNECTIVITY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(ChargeFullTile.TILE_SPEC)
+        fun provideChargeFullTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                ChargeFullTile.TILE_SPEC,
+                R.drawable.ic_qs_charge_full,
+                R.string.quick_settings_charge_full_label,
+                TileCategory.UTILITIES,
+                uiEventLogger,
             )
 
         @Provides
@@ -111,6 +179,18 @@ interface GraphiumTilesModule {
 
         @Provides
         @IntoMap
+        @StringKey(AutoBrightnessTile.TILE_SPEC)
+        fun provideAutoBrightnessTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                AutoBrightnessTile.TILE_SPEC,
+                R.drawable.ic_brightness_full,
+                R.string.quick_settings_auto_brightness_label,
+                TileCategory.DISPLAY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
         @StringKey(SystemClonerTile.TILE_SPEC)
         fun provideSystemClonerTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
             config(
@@ -118,18 +198,6 @@ interface GraphiumTilesModule {
                 R.drawable.ic_device_switch,
                 R.string.quick_settings_system_cloner_label,
                 TileCategory.PRIVACY,
-                uiEventLogger,
-            )
-
-        @Provides
-        @IntoMap
-        @StringKey(ChargeFullTile.TILE_SPEC)
-        fun provideChargeFullTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
-            config(
-                ChargeFullTile.TILE_SPEC,
-                R.drawable.ic_qs_charge_full,
-                R.string.quick_settings_charge_full_label,
-                TileCategory.UTILITIES,
                 uiEventLogger,
             )
     }

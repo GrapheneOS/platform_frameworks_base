@@ -127,7 +127,12 @@ public class HotspotControllerImpl implements HotspotController, WifiManager.Sof
      */
     @Override
     public boolean isHotspotSupported() {
-        return mIsTetheringSupportedConfig && mIsTetheringSupported && mHasTetherableWifiRegexs;
+        // GraphiumOS: secondary (non-admin) users get the tile too. The tile and the tethering
+        // service still respect the DISALLOW_CONFIG_TETHERING user restriction.
+        return mIsTetheringSupportedConfig && mIsTetheringSupported && mHasTetherableWifiRegexs
+                && !UserManager.get(mContext).hasUserRestriction(
+                        UserManager.DISALLOW_CONFIG_TETHERING,
+                        android.os.UserHandle.of(mUserTracker.getUserId()));
     }
 
     public void dump(PrintWriter pw, String[] args) {

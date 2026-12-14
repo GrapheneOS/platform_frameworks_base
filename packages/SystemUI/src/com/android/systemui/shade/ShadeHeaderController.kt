@@ -412,7 +412,39 @@ constructor(
         }
     }
 
+    /** "Header clock style" (Graphium > Extra features): the weight of the header clock. */
+    private val clockStyleObserver =
+        object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) = applyClockStyle()
+        }
+    private var defaultClockTypeface: android.graphics.Typeface? = null
+
+    private fun applyClockStyle() {
+        val base = defaultClockTypeface ?: clock.typeface.also { defaultClockTypeface = it }
+        val weight =
+            when (android.ext.settings.ExtSettings.QS_HEADER_CLOCK_STYLE.get(header.context)) {
+                1 -> 700
+                2 -> 300
+                3 -> 100
+                else -> 0
+            }
+        clock.typeface =
+            if (weight == 0) base else android.graphics.Typeface.create(base, weight, false)
+    }
+
     override fun onViewAttached() {
+        // The header has its own date line, so the status bar clock options for a date do not
+        // apply to this clock.
+        clock.setStatusBarExtrasAllowed(false)
+        header.context.contentResolver.registerContentObserver(
+            android.provider.Settings.Secure.getUriFor(
+                android.provider.Settings.Secure.QS_HEADER_CLOCK_STYLE
+            ),
+            false,
+            clockStyleObserver,
+            android.os.UserHandle.USER_ALL,
+        )
+        applyClockStyle()
         privacyIconsController.chipVisibilityListener = chipVisibilityListener
         updateVisibility()
         updateTransition()
@@ -439,6 +471,7 @@ constructor(
     }
 
     override fun onViewDetached() {
+        header.context.contentResolver.unregisterContentObserver(clockStyleObserver)
         clock.setOnClickListener(null)
         privacyIconsController.chipVisibilityListener = null
         dumpManager.unregisterDumpable(this::class.java.simpleName)

@@ -40,6 +40,7 @@ class SplitShadeStateControllerImpl @Inject constructor(private val featureFlags
     )
     override fun shouldUseSplitNotificationShade(resources: Resources): Boolean {
         return (resources.getBoolean(R.bool.config_use_split_notification_shade) ||
+            com.android.systemui.shade.data.repository.LandscapeSplitShade.enabled(resources) ||
             (featureFlags.isEnabled(Flags.LOCKSCREEN_ENABLE_LANDSCAPE) &&
                 resources.getBoolean(R.bool.force_config_use_split_notification_shade)))
     }

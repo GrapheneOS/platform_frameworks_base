@@ -17,6 +17,8 @@
 package com.android.systemui.brightness.ui.compose
 
 import android.content.Context
+import android.ext.settings.ExtSettings
+import android.provider.Settings
 import android.view.MotionEvent
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
@@ -25,20 +27,29 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalRippleThemeConfiguration
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleDefaults.InsetFocusRingRippleThemeConfiguration
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +63,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -72,9 +85,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,6 +101,7 @@ import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.modifiers.padding
 import com.android.compose.modifiers.sliderPercentage
 import com.android.compose.modifiers.thenIf
+import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.compose.ui.graphics.drawInOverlay
 import com.android.server.display.feature.flags.Flags
 import com.android.systemui.biometrics.Utils.toBitmap
@@ -103,6 +120,8 @@ import com.android.systemui.haptics.slider.SeekableSliderTrackerConfig
 import com.android.systemui.haptics.slider.SliderHapticFeedbackConfig
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveBool
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting
 import com.android.systemui.res.R
 import com.android.systemui.util.policy.PolicyRestriction
 import platform.test.motion.compose.values.MotionTestValueKey
@@ -134,10 +153,13 @@ fun BrightnessSlider(
     val isRestricted = restriction is PolicyRestriction.Restricted
     val contentDescription = stringResource(R.string.accessibility_brightness)
     val interactionSource = remember { MutableInteractionSource() }
+    // The haptics only see the slider's drags through this copy, which is fed while "Slider
+    // haptic feedback" is on: otherwise a drag start would still vibrate.
+    val hapticsInteractionSource = remember { MutableInteractionSource() }
     val hapticsViewModel: SliderHapticsViewModel =
         rememberViewModel(traceName = "SliderHapticsViewModel") {
             hapticsViewModelFactory.create(
-                interactionSource,
+                hapticsInteractionSource,
                 floatValueRange,
                 Orientation.Horizontal,
                 SliderHapticFeedbackConfig(
@@ -160,6 +182,16 @@ fun BrightnessSlider(
             }
         }
     val context = LocalContext.current
+    // "Slider haptic feedback" (Graphium > Extra features) can turn the drag haptics off.
+    val sliderHaptics =
+        rememberLiveBool(Settings.Secure.BRIGHTNESS_SLIDER_HAPTICS) {
+            ExtSettings.BRIGHTNESS_SLIDER_HAPTICS.get(it)
+        }
+    LaunchedEffect(interactionSource, sliderHaptics) {
+        if (sliderHaptics) {
+            interactionSource.interactions.collect { hapticsInteractionSource.emit(it) }
+        }
+    }
     val painter: Painter by
         produceState<Painter>(
             initialValue = ColorPainter(Color.Transparent),
@@ -179,7 +211,7 @@ fun BrightnessSlider(
         onValueChange = {
             if (enabled) {
                 if (!isAdjustmentBlocked) {
-                    hapticsViewModel.onValueChange(it)
+                    if (sliderHaptics) hapticsViewModel.onValueChange(it)
                     value = it.toInt()
                     onDrag(value)
                 }
@@ -191,7 +223,7 @@ fun BrightnessSlider(
         onValueChangeFinished = {
             if (enabled) {
                 if (!isAdjustmentBlocked) {
-                    hapticsViewModel.onValueChangeEnded()
+                    if (sliderHaptics) hapticsViewModel.onValueChangeEnded()
                     onStop(value)
                 }
             }
@@ -251,11 +283,36 @@ fun BrightnessSliderContainer(
     dimensions: BrightnessSliderDimensions = BrightnessSliderDimensions.Default,
     drawSliderBackground: Boolean = true,
 ) {
+    // "Brightness slider style" (Graphium > Extra features): thinner or thicker than stock.
+    val sliderStyle =
+        rememberLiveSetting(Settings.Secure.BRIGHTNESS_SLIDER_STYLE) {
+            ExtSettings.BRIGHTNESS_SLIDER_STYLE.get(it)
+        }
+    val styledDimensions =
+        when (sliderStyle) {
+            1 ->
+                dimensions.copy(
+                    trackHeight = 24.dp,
+                    thumbHeight = 36.dp,
+                    iconSize = DpSize(20.dp, 20.dp),
+                )
+            2 ->
+                dimensions.copy(
+                    trackHeight = 52.dp,
+                    thumbHeight = 64.dp,
+                    iconSize = DpSize(32.dp, 32.dp),
+                )
+            else -> dimensions
+        }
     val gamma = viewModel.currentBrightness.value
     if (gamma == BrightnessSliderViewModel.initialValue.value) { // Ignore initial negative value.
         return
     }
     val context = LocalContext.current
+    val shapeScale =
+        cornerScale(
+            rememberLiveSetting(Settings.Secure.QS_TILE_SHAPE) { ExtSettings.QS_TILE_SHAPE.get(it) }
+        )
     val coroutineScope = rememberCoroutineScope()
     val restriction by
         viewModel.policyRestriction.collectAsStateWithLifecycle(
@@ -291,7 +348,7 @@ fun BrightnessSliderContainer(
     Box(
         modifier =
             modifier
-                .padding(vertical = { dimensions.verticalPadding.roundToPx() })
+                .padding(vertical = { styledDimensions.verticalPadding.roundToPx() })
                 .fillMaxWidth()
                 .sysuiResTag("brightness_slider")
     ) {
@@ -299,64 +356,169 @@ fun BrightnessSliderContainer(
         CompositionLocalProvider(
             LocalRippleThemeConfiguration provides InsetFocusRingRippleThemeConfiguration
         ) {
-            BrightnessSlider(
-                enabled = enabled && !isRestricted,
-                gammaValue = gamma,
-                valueRange = viewModel.minBrightness.value..viewModel.maxBrightness.value,
-                iconResProvider = BrightnessSliderViewModel::getIconForPercentage,
-                imageLoader = viewModel::loadImage,
-                restriction = restriction,
-                onRestrictedClick = viewModel::showPolicyRestrictionDialog,
-                onDrag = {
-                    viewModel.setIsDragging(true)
-                    dragging = true
-                    coroutineScope.launch { viewModel.onDrag(Drag.Dragging(GammaBrightness(it))) }
-                },
-                onStop = {
-                    viewModel.setIsDragging(false)
-                    dragging = false
-                    coroutineScope.launch { viewModel.onDrag(Drag.Stopped(GammaBrightness(it))) }
-                },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier =
-                    Modifier.then(if (viewModel.showMirror) Modifier.drawInOverlay() else Modifier)
+                    Modifier.fillMaxWidth()
+                        .then(if (viewModel.showMirror) Modifier.drawInOverlay() else Modifier)
                         .thenIf(drawSliderBackground) {
                             Modifier.sliderBackground(
                                 DpSize(
-                                    dimensions.backgroundFrameWidth,
-                                    dimensions.backgroundFrameHeight,
+                                    styledDimensions.backgroundFrameWidth,
+                                    styledDimensions.backgroundFrameHeight,
                                 ),
-                                dimensions.backgroundRoundedCorner,
+                                styledDimensions.backgroundRoundedCorner * shapeScale,
                                 containerColor,
                             )
-                        }
-                        .fillMaxWidth()
-                        .pointerInteropFilter {
-                            if (
-                                it.actionMasked == MotionEvent.ACTION_UP ||
-                                    it.actionMasked == MotionEvent.ACTION_CANCEL
-                            ) {
-                                viewModel.emitBrightnessTouchForFalsing()
-                            }
-                            false
                         },
-                hapticsViewModelFactory = viewModel.hapticsViewModelFactory,
-                isAdjustmentBlocked =
-                    (overriddenByAppState && !Flags.brightnessSliderConstraintBypass()) ||
-                        connectedDisplayUnsupported,
-                showToast = {
-                    viewModel.showToast(
-                        context,
-                        if (connectedDisplayUnsupported) {
-                            com.android.internal.R.string
-                                .brightness_unsupported_for_connected_display
-                        } else {
-                            com.android.internal.R.string.brightness_unable_adjust_msg
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    BrightnessSlider(
+                        enabled = enabled && !isRestricted,
+                        gammaValue = gamma,
+                        valueRange = viewModel.minBrightness.value..viewModel.maxBrightness.value,
+                        iconResProvider = BrightnessSliderViewModel::getIconForPercentage,
+                        imageLoader = viewModel::loadImage,
+                        restriction = restriction,
+                        onRestrictedClick = viewModel::showPolicyRestrictionDialog,
+                        onDrag = {
+                            viewModel.setIsDragging(true)
+                            dragging = true
+                            coroutineScope.launch {
+                                viewModel.onDrag(Drag.Dragging(GammaBrightness(it)))
+                            }
+                        },
+                        onStop = {
+                            viewModel.setIsDragging(false)
+                            dragging = false
+                            coroutineScope.launch {
+                                viewModel.onDrag(Drag.Stopped(GammaBrightness(it)))
+                            }
+                        },
+                        modifier =
+                            Modifier.fillMaxWidth().pointerInteropFilter {
+                                if (
+                                    it.actionMasked == MotionEvent.ACTION_UP ||
+                                        it.actionMasked == MotionEvent.ACTION_CANCEL
+                                ) {
+                                    viewModel.emitBrightnessTouchForFalsing()
+                                }
+                                false
+                            },
+                        hapticsViewModelFactory = viewModel.hapticsViewModelFactory,
+                        isAdjustmentBlocked =
+                            (overriddenByAppState && !Flags.brightnessSliderConstraintBypass()) ||
+                                connectedDisplayUnsupported,
+                        showToast = {
+                            viewModel.showToast(
+                                context,
+                                if (connectedDisplayUnsupported) {
+                                    com.android.internal.R.string
+                                        .brightness_unsupported_for_connected_display
+                                } else {
+                                    com.android.internal.R.string.brightness_unable_adjust_msg
+                                },
+                            )
+                        },
+                        dimensions = styledDimensions,
+                    )
+                    // "Brightness percentage" (Graphium > Extra features): the level written over
+                    // the slider.
+                    if (
+                        rememberLiveBool(Settings.Secure.BRIGHTNESS_PERCENT) {
+                            ExtSettings.BRIGHTNESS_PERCENT.get(it)
+                        }
+                    ) {
+                        val minLevel = viewModel.minBrightness.value
+                        val range = (viewModel.maxBrightness.value - minLevel).coerceAtLeast(1)
+                        val percent = ((gamma - minLevel) * 100f / range).toInt().coerceIn(0, 100)
+                        Text(
+                            text = "$percent%",
+                            modifier = Modifier.align(Alignment.Center),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+                // "Hide the auto-brightness button" (Graphium > Extra features) leaves just the
+                // slider.
+                val hideAutoButton =
+                    rememberLiveBool(Settings.Secure.BRIGHTNESS_HIDE_AUTO_BUTTON) {
+                        ExtSettings.BRIGHTNESS_HIDE_AUTO_BUTTON.get(it)
+                    }
+                if (viewModel.autoBrightnessAvailable && !hideAutoButton) {
+                    Spacer(Modifier.width(AutoBrightnessButtonSpacing))
+                    AutoBrightnessButton(
+                        checked = viewModel.autoBrightnessEnabled,
+                        enabled = !isRestricted,
+                        shapeScale = shapeScale,
+                        size = maxOf(AutoBrightnessButtonSize, styledDimensions.trackHeight),
+                        onCheckedChange = {
+                            coroutineScope.launch { viewModel.setAutoBrightness(it) }
                         },
                     )
-                },
-                dimensions = dimensions,
-            )
+                }
+            }
         }
+    }
+}
+
+/** The corner scale of the user's shape choice (Graphium > Extra features). */
+private fun cornerScale(shape: Int): Float =
+    when (shape) {
+        1 -> 0.3f
+        2 -> 1.6f
+        else -> 1f
+    }
+
+private val AutoBrightnessButtonSpacing = 12.dp
+private val AutoBrightnessButtonSize = 48.dp
+private val AutoBrightnessButtonCorner = 16.dp
+
+/** An "A" (auto) / "M" (manual) switch that turns adaptive brightness on or off. */
+@Composable
+private fun AutoBrightnessButton(
+    checked: Boolean,
+    enabled: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    shapeScale: Float = 1f,
+    size: Dp = AutoBrightnessButtonSize,
+) {
+    val colors = MaterialTheme.colorScheme
+    val inactiveContainerColor = LocalAndroidColorScheme.current.surfaceEffect1
+    val backgroundColor by
+        animateColorAsState(
+            targetValue = if (checked) colors.primary else inactiveContainerColor,
+            label = "AutoBrightnessButtonBackground",
+        )
+    val contentColor by
+        animateColorAsState(
+            targetValue = if (checked) colors.onPrimary else colors.onSurface,
+            label = "AutoBrightnessButtonContent",
+        )
+    val label = stringResource(R.string.accessibility_auto_brightness)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(size)
+                .clip(RoundedCornerShape(AutoBrightnessButtonCorner * shapeScale))
+                .background(backgroundColor)
+                .toggleable(
+                    value = checked,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
+                .semantics { contentDescription = label },
+    ) {
+        Text(
+            text = if (checked) "A" else "M",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = contentColor,
+        )
     }
 }
 
@@ -417,6 +579,10 @@ fun BrightnessSliderContent(
             fallback
         }
     val activeIconColor = colors.activeTickColor
+    val shapeScale =
+        cornerScale(
+            rememberLiveSetting(Settings.Secure.QS_TILE_SHAPE) { ExtSettings.QS_TILE_SHAPE.get(it) }
+        )
     val iconSize = dimensions.iconSize
     val inactiveIconColor = colors.inactiveTickColor
     val trackIcon: DrawScope.(Offset, Color, Float) -> Unit =
@@ -528,7 +694,7 @@ fun BrightnessSliderContent(
                                 )
                             }
                         },
-                trackCornerSize = SliderTrackRoundedCorner,
+                trackCornerSize = SliderTrackRoundedCorner * shapeScale,
                 trackInsideCornerSize = 2.dp,
                 drawStopIndicator = null,
                 thumbTrackGapSize = ThumbTrackGapSize,

@@ -35,7 +35,9 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Fragment;
+import android.content.Context;
 import android.content.res.Resources;
+import android.ext.settings.ExtSettings;
 import android.graphics.Insets;
 import android.graphics.Rect;
 import android.graphics.Region;
@@ -612,7 +614,40 @@ public class QuickSettingsControllerImpl implements QuickSettingsController, Dum
                         MotionEvent.BUTTON_SECONDARY) || event.isButtonPressed(
                         MotionEvent.BUTTON_TERTIARY));
 
-        return twoFingerDrag || stylusButtonClickDrag || mouseButtonClickDrag;
+        return twoFingerDrag || stylusButtonClickDrag || mouseButtonClickDrag
+                || isQuickPullDown(event);
+    }
+
+    /**
+     * "Pull-down from the status bar" (Graphium > Extra features):
+     * 0 notifications everywhere, 1 right half opens quick settings,
+     * 2 left half opens quick settings, 3 whole bar opens quick settings.
+     * The older quick pull-down switch counts as 1.
+     */
+    private boolean isQuickPullDown(MotionEvent event) {
+        if (mSplitShadeEnabled || event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            return false;
+        }
+        Context context = mPanelView.getContext();
+        if (context == null) {
+            return false;
+        }
+        int mode = ExtSettings.QUICK_PULL_DOWN_MODE.get(context);
+        if (mode == 0 && ExtSettings.QUICK_PULL_DOWN.get(context)) {
+            mode = 1;
+        }
+        if (mode == 0) {
+            return false;
+        }
+        if (mode == 3) {
+            return true;
+        }
+        int width = mPanelView.getWidth();
+        if (width <= 0) {
+            return false;
+        }
+        boolean rightHalf = (event.getX() >= width / 2f) != mPanelView.isLayoutRtl();
+        return mode == 1 ? rightHalf : !rightHalf;
     }
 
     @Override

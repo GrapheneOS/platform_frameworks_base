@@ -267,6 +267,15 @@ object DeviceEntryIconViewBinder {
                                 view.getIconState(viewModel.type, viewModel.useAodVariant),
                                 /* merge */ false,
                             )
+                            // "Fingerprint icon animation" (Graphium > Extra features) off:
+                            // switch between the lock and fingerprint icons without morphing.
+                            if (
+                                !android.ext.settings.ExtSettings.FINGERPRINT_ICON_ANIMATION.get(
+                                    fgIconView.context
+                                )
+                            ) {
+                                fgIconView.drawable?.jumpToCurrentState()
+                            }
                             // Invalidate, just in case the padding changes just after icon changes
                             fgIconView.invalidate()
                         }

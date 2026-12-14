@@ -26,6 +26,7 @@ import android.content.PermissionChecker
 import android.content.pm.PackageManager
 import android.content.pm.UserInfo
 import android.os.UserHandle
+import android.provider.Settings
 import com.android.internal.annotations.GuardedBy
 import com.android.internal.annotations.VisibleForTesting
 import com.android.internal.logging.UiEvent
@@ -69,6 +70,8 @@ constructor(
 
     @VisibleForTesting
     companion object {
+        /** Secure setting: comma separated packages that don't show the recording indicator. Also used by Settings. */
+        const val HIDDEN_INDICATOR_APPS_SETTING = "hidden_indicator_apps"
         val OPS_MIC_CAMERA =
             intArrayOf(
                 AppOpsManager.OP_CAMERA,
@@ -246,6 +249,16 @@ constructor(
         // TODO(b/419834493): Consider refactoring this into a Flow that could be configured to run
         // on a bg context.
         Assert.isNotMainThread()
+        // GraphiumOS: apps for which the user turned the indicator off in App info
+        val hiddenIndicatorApps =
+            (Settings.Secure.getStringForUser(
+                    context.contentResolver,
+                    HIDDEN_INDICATOR_APPS_SETTING,
+                    UserHandle.USER_CURRENT,
+                ) ?: "")
+                .split(',')
+                .filter { it.isNotEmpty() }
+                .toSet()
         val items =
             synchronized(lock) {
                     activeAppOps
@@ -255,6 +268,7 @@ constructor(
                             } || it.code in USER_INDEPENDENT_OPS
                         }
                         .filter { shouldDisplayLocationOp(it) }
+                        .filter { it.packageName !in hiddenIndicatorApps }
                         .mapNotNull { toPrivacyItemLocked(it) }
                 }
                 .distinct()

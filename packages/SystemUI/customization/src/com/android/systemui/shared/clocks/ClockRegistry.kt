@@ -141,6 +141,19 @@ open class ClockRegistry(
         triggerOnAvailableClocksChanged()
     }
 
+    /** "Lock screen clock font" (Graphium > Extra features): the clock is made again with it. */
+    private val clockFontObserver =
+        object : ContentObserver(null) {
+            override fun onChange(
+                selfChange: Boolean,
+                uris: Collection<Uri>,
+                flags: Int,
+                userId: Int,
+            ) {
+                scope.launch(mainDispatcher) { triggerOnCurrentClockChanged() }
+            }
+        }
+
     private val pluginListener =
         object : PluginListener<ClockProviderPlugin> {
             override val logBuffer: MessageBuffer = logger.buffer
@@ -566,6 +579,25 @@ open class ClockRegistry(
         ClockManager.getInstance(context)?.addOnClockChangedListener(clockChangedListener)
 
         scope.launch(bgDispatcher) { querySettings() }
+        // The registry also runs in Wallpaper & style, which may only watch its own user.
+        try {
+            if (handleAllUsers) {
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(LOCKSCREEN_CLOCK_FONT_SETTING),
+                    /*notifyForDescendants=*/ false,
+                    clockFontObserver,
+                    UserHandle.USER_ALL,
+                )
+            } else {
+                context.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(LOCKSCREEN_CLOCK_FONT_SETTING),
+                    /*notifyForDescendants=*/ false,
+                    clockFontObserver,
+                )
+            }
+        } catch (e: SecurityException) {
+            logger.w({ "Cannot watch the clock font: $str1" }) { str1 = e.message }
+        }
         if (handleAllUsers) {
             context.contentResolver.registerContentObserver(
                 Settings.Secure.getUriFor(Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_FACE),
@@ -594,6 +626,7 @@ open class ClockRegistry(
         pluginManager.removePluginListener(pluginListener)
         ClockManager.getInstance(context)?.removeOnClockChangedListener(clockChangedListener)
         context.contentResolver.unregisterContentObserver(settingObserver)
+        context.contentResolver.unregisterContentObserver(clockFontObserver)
         if (handleAllUsers) {
             ActivityManager.getService().unregisterUserSwitchObserver(userSwitchObserver)
         }

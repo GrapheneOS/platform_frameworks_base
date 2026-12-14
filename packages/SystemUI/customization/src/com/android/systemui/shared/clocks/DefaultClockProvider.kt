@@ -44,6 +44,9 @@ private val TAG = DefaultClockProvider::class.simpleName
 const val DEFAULT_CLOCK_ID = "DEFAULT"
 const val FLEX_CLOCK_ID = "DIGITAL_CLOCK_FLEX"
 
+/** The setting with the lock screen clock font, Settings.Secure.LOCKSCREEN_CLOCK_FONT. */
+const val LOCKSCREEN_CLOCK_FONT_SETTING = "lockscreen_clock_font"
+
 /** Provides the default system clock */
 class DefaultClockProvider
 @JvmOverloads
@@ -84,9 +87,10 @@ constructor(
         val buffers = messageBuffers ?: ClockMessageBuffers(ClockLogger.DEFAULT_MESSAGE_BUFFER)
         val fontAxes = getDefaultAxes(settings).merge(settings.axes)
         val clockSettings = settings.copy(axes = ClockAxisStyle(fontAxes))
+        val clockTypeface = chosenClockTypeface(ctx)
         val typefaceCache =
             TypefaceCache<Unit>(buffers.infraMessageBuffer, NUM_CLOCK_FONT_ANIMATION_STEPS) {
-                FLEX_TYPEFACE
+                clockTypeface
             }
         return FlexClockController(
             FlexClockContext(
@@ -129,6 +133,36 @@ constructor(
                     )
                     .let { cfg -> cfg.copy(current = cfg.findStyle(ClockAxisStyle(fontAxes))) },
         )
+    }
+
+    /**
+     * "Lock screen clock font" (Graphium > Extra features). The fonts other than the default one
+     * have no width or roundness axes, so the clock keeps only its weight changes with them.
+     */
+    private fun chosenClockTypeface(ctx: Context): Typeface {
+        // Any app showing the clock (Wallpaper & style too) reads the font; never fail on it.
+        val font =
+            try {
+                android.provider.Settings.Secure.getInt(
+                    ctx.contentResolver,
+                    LOCKSCREEN_CLOCK_FONT_SETTING,
+                    0,
+                )
+            } catch (e: SecurityException) {
+                0
+            }
+        val family =
+            when (font) {
+                1 -> "sans-serif"
+                2 -> "serif"
+                3 -> "sans-serif-condensed"
+                4 -> "monospace"
+                5 -> "roboto-flex"
+                6 -> "casual"
+                7 -> "cursive"
+                else -> return FLEX_TYPEFACE
+            }
+        return Typeface.create(family, Typeface.NORMAL)
     }
 
     companion object {

@@ -20,14 +20,15 @@ package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
 import android.content.Context
 import android.content.res.Resources
+import android.ext.settings.ExtSettings
 import android.os.Trace
+import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import androidx.annotation.VisibleForTesting
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
@@ -180,7 +181,10 @@ fun ContentScope.Tile(
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val tileShape by TileDefaults.animateTileShapeAsState(uiState)
-        val animatedColor by animateColorAsState(colors.background, label = "QSTileBackgroundColor")
+        val animatedColor by animateTileColorAsState(colors.background, label = "QSTileBackgroundColor")
+        // "Panel style" (Graphium > Extra features): 1 translucent tiles, 2 outlined tiles.
+        val panelStyle =
+            rememberLiveSetting(Settings.Secure.QS_PANEL_STYLE) { ExtSettings.QS_PANEL_STYLE.get(it) }
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
 
@@ -191,7 +195,7 @@ fun ContentScope.Tile(
         val surfaceRevealModifier: Modifier
         val contentRevealModifier: Modifier
         if (enableRevealEffect) {
-            val animatedCornerRadius by animateDpAsState(TileDefaults.tileRadius(uiState))
+            val animatedCornerRadius by animateTileDpAsState(TileDefaults.tileRadius(uiState))
 
             val tunable by qsTileRevealTunableAsState()
             surfaceRevealModifier =
@@ -227,13 +231,30 @@ fun ContentScope.Tile(
         ) { modifier ->
             TileExpandable(
                 expandable = expandable,
-                color = { animatedColor },
+                color = {
+                    when (panelStyle) {
+                        1 -> animatedColor.copy(alpha = animatedColor.alpha * 0.45f)
+                        2 -> animatedColor.copy(alpha = animatedColor.alpha * 0.12f)
+                        else -> animatedColor
+                    }
+                },
                 shape = tileShape,
                 squishiness = squishiness,
                 hapticsViewModel = hapticsViewModel,
                 modifier =
                     modifier
                         .then(surfaceRevealModifier)
+                        .then(
+                            if (panelStyle == 2) {
+                                Modifier.border(
+                                    androidx.compose.ui.unit.Dp(1.5f),
+                                    colors.icon.copy(alpha = 0.6f),
+                                    tileShape,
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
                         .indication(
                             interactionSource = interactionSource,
                             indication =
@@ -646,22 +667,42 @@ private object TileDefaults {
         }
     }
 
+    /**
+     * The corner scale of the user's shape choice (Graphium > Extra features): 1 squarer, 2
+     * rounder, anything else leaves the device's own corners.
+     */
     @Composable
-    fun iconRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
-            STATE_ACTIVE -> ActiveIconCornerRadius
-            STATE_INACTIVE -> InactiveIconCornerRadius
-            else -> InactiveIconCornerRadius
+    private fun shapeScale(): Float {
+        val shape = rememberLiveSetting(Settings.Secure.QS_TILE_SHAPE) {
+            ExtSettings.QS_TILE_SHAPE.get(it)
+        }
+        return when (shape) {
+            1 -> 0.3f
+            2 -> 1.6f
+            else -> 1f
         }
     }
 
     @Composable
+    fun iconRadius(uiState: TileUiState): Dp {
+        val radius =
+            when (uiState.visualState) {
+                STATE_ACTIVE -> ActiveIconCornerRadius
+                STATE_INACTIVE -> InactiveIconCornerRadius
+                else -> InactiveIconCornerRadius
+            }
+        return radius * shapeScale()
+    }
+
+    @Composable
     fun tileRadius(uiState: TileUiState): Dp {
-        return when (uiState.visualState) {
-            STATE_ACTIVE -> ActiveTileCornerRadius
-            STATE_INACTIVE -> InactiveTileCornerRadius
-            else -> InactiveTileCornerRadius
-        }
+        val radius =
+            when (uiState.visualState) {
+                STATE_ACTIVE -> ActiveTileCornerRadius
+                STATE_INACTIVE -> InactiveTileCornerRadius
+                else -> InactiveTileCornerRadius
+            }
+        return radius * shapeScale()
     }
 
     @Composable
@@ -679,7 +720,7 @@ private object TileDefaults {
 
     @Composable
     fun animateShapeAsState(targetValue: Dp, label: String): State<RoundedCornerShape> {
-        val animatedCornerRadius by animateDpAsState(targetValue = targetValue, label = label)
+        val animatedCornerRadius by animateTileDpAsState(targetValue = targetValue, label = label)
 
         return remember {
             val corner =

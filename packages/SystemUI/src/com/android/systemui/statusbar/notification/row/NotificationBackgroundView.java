@@ -84,6 +84,51 @@ public class NotificationBackgroundView extends View implements Dumpable,
     // True only if the dismiss button is visible.
     private boolean mDrawDismissButtonCutout = false;
 
+    /**
+     * Applies "Notification background opacity" (Graphium > Extra features), 0 to 100 percent, on
+     * top of the alpha the row itself asks for. Read on every draw, so a change shows at once.
+     */
+    private void applyRowAlpha(Drawable drawable) {
+        if (drawable == null || mExpandAnimationRunning) {
+            return;
+        }
+        final int percent = Math.max(0, Math.min(100,
+                android.ext.settings.ExtSettings.NOTIFICATION_ROW_ALPHA.get(getContext())));
+        drawable.setAlpha(mDrawableAlpha * percent / 100);
+    }
+
+    private android.graphics.Paint mOutlinePaint;
+    private final Path mOutlinePath = new Path();
+
+    /**
+     * "Notification style" (Graphium > Extra features): 1 draws an accent-colored border around
+     * the notification, 2 a thin neutral one; 0 keeps the stock look.
+     */
+    private void drawOutline(Canvas canvas, Rect bounds) {
+        final int style = android.ext.settings.ExtSettings.NOTIFICATION_STYLE.get(getContext());
+        if (style == 0 || bounds == null || bounds.isEmpty() || mExpandAnimationRunning) {
+            return;
+        }
+        if (mOutlinePaint == null) {
+            mOutlinePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            mOutlinePaint.setStyle(android.graphics.Paint.Style.STROKE);
+        }
+        final float density = getResources().getDisplayMetrics().density;
+        final float width = (style == 1 ? 2f : 1f) * density;
+        mOutlinePaint.setStrokeWidth(width);
+        mOutlinePaint.setColor(style == 1
+                ? com.android.settingslib.Utils.getColorAttrDefaultColor(getContext(),
+                        android.R.attr.colorAccent)
+                : com.android.settingslib.Utils.getColorAttrDefaultColor(getContext(),
+                        android.R.attr.textColorSecondary));
+        mOutlinePaint.setAlpha(style == 1 ? 255 : 110);
+        final float inset = width / 2f;
+        mOutlinePath.reset();
+        mOutlinePath.addRoundRect(bounds.left + inset, bounds.top + inset,
+                bounds.right - inset, bounds.bottom - inset, mCornerRadii, Path.Direction.CW);
+        canvas.drawPath(mOutlinePath, mOutlinePaint);
+    }
+
     // For rendering lockscreen notification blur
     private final int mBlurRadius;
     private BackgroundBlurDrawable mBlurDrawable;
@@ -179,7 +224,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
                     }
 
                     mBackground.setBounds(bounds);
+                    applyRowAlpha(mBackground);
                     mBackground.draw(canvas);
+                    drawOutline(canvas, bounds);
                 }
                 canvas.restore();
                 return;
@@ -201,7 +248,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
             }
             if (mBackground != null) {
                 mBackground.setBounds(backgroundBounds);
+                applyRowAlpha(mBackground);
                 mBackground.draw(canvas);
+                drawOutline(canvas, backgroundBounds);
             }
 
             canvas.restore();

@@ -22,6 +22,12 @@ import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_3BUTTON;
 import android.annotation.Nullable;
 import android.content.Context;
 import android.content.res.Configuration;
+import android.database.ContentObserver;
+import android.ext.settings.ExtSettings;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.graphics.drawable.Icon;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -162,7 +168,56 @@ public class NavigationBarInflaterView extends FrameLayout {
                 : mLauncherProxyService.shouldShowSwipeUpUI()
                         ? R.string.config_navBarLayoutQuickstep
                         : R.string.config_navBarLayout;
-        return getContext().getString(defaultResource);
+        String layout = getContext().getString(defaultResource);
+        // "Compact buttons" (Graphium > Extra features): back, home and recents in one group.
+        if (!QuickStepContract.isGesturalMode(mNavBarMode)
+                && ExtSettings.NAV_BAR_COMPACT.get(getContext())) {
+            layout = "left;back,home,recent;right";
+        }
+        // "Invert layout" (Graphium > Extra features) mirrors the buttons left to right.
+        return ExtSettings.NAV_BAR_INVERT.get(getContext()) ? invertLayout(layout) : layout;
+    }
+
+    /**
+     * Mirrors a layout string such as "left;back,home,recent;right": the three groups and the
+     * keys inside each group are put in reverse order. Size suffixes stay with their key.
+     */
+    @VisibleForTesting
+    static String invertLayout(String layout) {
+        String[] groups = layout.split(";", -1);
+        StringBuilder out = new StringBuilder();
+        for (int g = groups.length - 1; g >= 0; g--) {
+            String[] keys = groups[g].split(",", -1);
+            for (int k = keys.length - 1; k >= 0; k--) {
+                out.append(keys[k]);
+                if (k > 0) {
+                    out.append(',');
+                }
+            }
+            if (g > 0) {
+                out.append(';');
+            }
+        }
+        return out.toString();
+    }
+
+    private final ContentObserver mInvertObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange) {
+                    onLikelyDefaultLayoutChange();
+                }
+            };
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        getContext().getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.NAV_BAR_INVERT), false,
+                mInvertObserver, UserHandle.USER_ALL);
+        getContext().getContentResolver().registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.NAV_BAR_COMPACT), false,
+                mInvertObserver, UserHandle.USER_ALL);
     }
 
     private void onNavigationModeChanged(int mode) {
@@ -172,6 +227,7 @@ public class NavigationBarInflaterView extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         Dependency.get(NavigationModeController.class).removeListener(mListener);
+        getContext().getContentResolver().unregisterContentObserver(mInvertObserver);
         super.onDetachedFromWindow();
     }
 

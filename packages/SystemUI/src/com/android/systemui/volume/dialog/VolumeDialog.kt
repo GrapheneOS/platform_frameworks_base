@@ -77,14 +77,26 @@ constructor(
                 }
             if (isVolumeDialogVertical) {
                 setLayout(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                setGravity(Gravity.END)
             } else {
                 setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                setGravity(Gravity.TOP or Gravity.END)
             }
+            applyPanelSide()
         }
         setCancelable(false)
         setCanceledOnTouchOutside(false)
+    }
+
+    /** "Volume panel side" (Graphium > Extra features): the right edge, or the left one. */
+    private fun applyPanelSide() {
+        val side =
+            if (android.ext.settings.ExtSettings.VOLUME_PANEL_LEFT.get(context)) Gravity.START
+            else Gravity.END
+        window?.setGravity(if (isVolumeDialogVertical) side else Gravity.TOP or side)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        applyPanelSide()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -973,7 +973,7 @@ class RootWindowContainer extends WindowContainer<DisplayContent>
         }
         if (w.isDrawn() || (w.mActivityRecord != null && w.mActivityRecord.firstWindowDrawn
                 && w.mActivityRecord.isVisibleRequested())) {
-            if (!syswin
+            if (!syswin && !mWmService.mIgnoreAppBrightness
                     && DisplayManagerInternal.isValidBrightnessValue(
                             w.mAttrs.screenBrightness,
                             w.mAttrs.screenBrightnessUnit)

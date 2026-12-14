@@ -17,6 +17,13 @@
 package com.android.systemui.brightness.ui.viewmodel
 
 import android.content.Context
+import android.database.ContentObserver
+import android.hardware.Sensor
+import android.hardware.SensorManager
+import android.os.Handler
+import android.os.Looper
+import android.os.UserHandle
+import android.provider.Settings
 import androidx.annotation.DrawableRes
 import androidx.annotation.FloatRange
 import androidx.annotation.StringRes
@@ -28,6 +35,8 @@ import com.android.systemui.classifier.Classifier
 import com.android.systemui.classifier.domain.interactor.FalsingInteractor
 import com.android.systemui.common.shared.model.Icon
 import com.android.systemui.common.shared.model.asIcon
+import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.settings.UserTracker
 import com.android.systemui.graphics.ImageLoader
 import com.android.systemui.haptics.slider.compose.ui.SliderHapticsViewModel
 import com.android.systemui.lifecycle.HydratedActivatable
@@ -38,7 +47,12 @@ import dagger.Lazy
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -61,6 +75,8 @@ constructor(
     @Assisted val supportsMirroring: Boolean,
     private val brightnessWarningToast: BrightnessWarningToast,
     private val imageLoader: ImageLoader,
+    @Application private val applicationContext: Context,
+    private val userTracker: UserTracker,
 ) : HydratedActivatable() {
 
     init {
@@ -72,6 +88,64 @@ constructor(
 
     val currentBrightness by
         screenBrightnessInteractor.gammaBrightness.hydratedStateOf(initialValue)
+
+    /**
+     * Whether the device has an ambient light sensor setup for automatic brightness. GraphiumOS:
+     * also true when the device has a light sensor, even when the display config doesn't set up
+     * automatic brightness (the emulator), so the switch is always there to try.
+     */
+    val autoBrightnessAvailable: Boolean =
+        applicationContext.resources.getBoolean(
+            com.android.internal.R.bool.config_automatic_brightness_available
+        ) ||
+            applicationContext
+                .getSystemService(SensorManager::class.java)
+                ?.getDefaultSensor(Sensor.TYPE_LIGHT) != null
+
+    private val autoBrightnessFlow: Flow<Boolean> = callbackFlow {
+        val resolver = applicationContext.contentResolver
+        val observer =
+            object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    trySend(readAutoBrightness())
+                }
+            }
+        resolver.registerContentObserver(
+            Settings.System.getUriFor(Settings.System.SCREEN_BRIGHTNESS_MODE),
+            false,
+            observer,
+            UserHandle.USER_ALL,
+        )
+        trySend(readAutoBrightness())
+        awaitClose { resolver.unregisterContentObserver(observer) }
+    }
+
+    /** Whether automatic (adaptive) brightness is on for the current user. */
+    val autoBrightnessEnabled by autoBrightnessFlow.hydratedStateOf(false)
+
+    private fun readAutoBrightness(): Boolean =
+        Settings.System.getIntForUser(
+            applicationContext.contentResolver,
+            Settings.System.SCREEN_BRIGHTNESS_MODE,
+            Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL,
+            userTracker.userId,
+        ) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+
+    /** Turns automatic brightness on or off for the current user. */
+    suspend fun setAutoBrightness(enabled: Boolean) {
+        withContext(Dispatchers.IO) {
+            Settings.System.putIntForUser(
+                applicationContext.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS_MODE,
+                if (enabled) {
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
+                } else {
+                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                },
+                userTracker.userId,
+            )
+        }
+    }
 
     val maxBrightness = screenBrightnessInteractor.maxGammaBrightness
     val minBrightness = screenBrightnessInteractor.minGammaBrightness

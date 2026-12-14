@@ -184,8 +184,11 @@ public class ScreenMediaRecorder {
         mMediaRecorder.setVideoSize(videoParameters.mWidth, videoParameters.mHeight);
         mMediaRecorder.setVideoFrameRate(videoParameters.mRefreshRate);
         mMediaRecorder.setVideoEncodingBitRate(videoParameters.bitrate());
-        mMediaRecorder.setMaxDuration(MAX_DURATION_MS);
-        mMediaRecorder.setMaxFileSize(MAX_FILESIZE_BYTES);
+        // "Unlimited screen recording" (Graphium > Extra features) removes both limits.
+        if (!android.ext.settings.ExtSettings.SCREEN_RECORD_UNLIMITED.get(mContext)) {
+            mMediaRecorder.setMaxDuration(MAX_DURATION_MS);
+            mMediaRecorder.setMaxFileSize(MAX_FILESIZE_BYTES);
+        }
 
         // Set up audio
         if (mAudioSource == MIC && !Flags.screenRecordingMicTrack()) {

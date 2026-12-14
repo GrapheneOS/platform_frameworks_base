@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.notification.interruption
 
 import android.Manifest.permission.RECEIVE_EMERGENCY_BROADCAST
 import android.app.Notification
+import android.ext.settings.ExtSettings
 import android.app.Notification.BubbleMetadata
 import android.app.Notification.CATEGORY_ALARM
 import android.app.Notification.CATEGORY_CAR_EMERGENCY
@@ -157,6 +158,31 @@ class PeekAlreadyBubbledSuppressor(
 class PeekDndSuppressor :
     VisualInterruptionFilter(types = setOf(PEEK), reason = "suppressed by DND") {
     override fun shouldSuppress(entry: NotificationEntry) = entry.shouldSuppressPeek()
+}
+
+/**
+ * "Less boring heads-up" (Graphium > Extra features): while it is on, only calls, alarms,
+ * messages, conversations, reminders and calendar events slide in over the top of the screen.
+ * Everything else still shows in the shade.
+ */
+class PeekEssentialOnlySuppressor(private val context: Context) :
+    VisualInterruptionFilter(types = setOf(PEEK), reason = "only essential notifications peek") {
+    override fun shouldSuppress(entry: NotificationEntry): Boolean {
+        if (!ExtSettings.HEADS_UP_ESSENTIAL_ONLY.get(context)) {
+            return false
+        }
+        val category = entry.sbn.notification.category
+        val essential =
+            category in
+                setOf(
+                    Notification.CATEGORY_CALL,
+                    Notification.CATEGORY_ALARM,
+                    Notification.CATEGORY_MESSAGE,
+                    Notification.CATEGORY_REMINDER,
+                    Notification.CATEGORY_EVENT,
+                ) || entry.ranking.isConversation
+        return !essential
+    }
 }
 
 class PeekNotImportantSuppressor :

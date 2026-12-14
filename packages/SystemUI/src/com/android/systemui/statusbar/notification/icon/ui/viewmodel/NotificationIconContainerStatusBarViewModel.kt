@@ -15,8 +15,11 @@
  */
 package com.android.systemui.statusbar.notification.icon.ui.viewmodel
 
+import android.content.Context
 import android.content.res.Resources
+import android.ext.settings.ExtSettings
 import android.graphics.Rect
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.dagger.qualifiers.Main
 import com.android.systemui.dump.DumpManager
@@ -59,9 +62,18 @@ constructor(
     keyguardInteractor: KeyguardInteractor,
     @Main resources: Resources,
     shadeInteractor: ShadeInteractor,
+    @Application private val context: Context,
 ) : FlowDumperImpl(dumpManager) {
 
-    private val maxIcons = resources.getInteger(R.integer.max_notif_static_icons)
+    private val defaultMaxIcons = resources.getInteger(R.integer.max_notif_static_icons)
+
+    /**
+     * The icon limit: the number the user chose in Graphium > Extra features, 1 to 10, else the
+     * device's own. It is read whenever the icons change.
+     */
+    private fun maxIcons(): Int =
+        ExtSettings.STATUS_BAR_MAX_NOTIF_ICONS.get(context).takeIf { it in 1..10 }
+            ?: defaultMaxIcons
 
     /** Are changes to the icon container animated? */
     val animationsEnabled: Flow<Boolean> =
@@ -142,7 +154,7 @@ constructor(
                             entries
                                 .filter { it.notifKey !in headlineKeys }
                                 .mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                        iconLimit = maxIcons,
+                        iconLimit = maxIcons(),
                         enableOverflowDot = !isHeadlineShowing,
                     )
                 }
@@ -150,7 +162,7 @@ constructor(
                 iconsInteractor.statusBarNotifs.map { entries ->
                     NotificationIconsViewData(
                         visibleIcons = entries.mapNotNull { it.toIconInfo(it.statusBarIcon) },
-                        iconLimit = maxIcons,
+                        iconLimit = maxIcons(),
                     )
                 }
             }

@@ -1405,8 +1405,21 @@ public class ScrimController implements ViewTreeObserver.OnPreDrawListener, Dump
         return "unknown_scrim";
     }
 
+    /**
+     * "Shade background opacity" (Graphium > Extra features): scales the scrims behind quick
+     * settings and the notifications while the shade is open over an app or the home screen.
+     */
+    private float shadeOpacity(View scrim) {
+        if ((scrim != mScrimBehind && scrim != mNotificationsScrim)
+                || (mState != ScrimState.UNLOCKED && mState != ScrimState.SHADE_LOCKED)) {
+            return 1f;
+        }
+        final int percent = android.ext.settings.ExtSettings.QS_PANEL_ALPHA.get(mContext);
+        return Math.max(0, Math.min(100, percent)) / 100f;
+    }
+
     private void updateScrimColor(View scrim, float alpha, int tint) {
-        alpha = Math.max(0, Math.min(1.0f, alpha));
+        alpha = Math.max(0, Math.min(1.0f, alpha)) * shadeOpacity(scrim);
         if (scrim instanceof ScrimView scrimView) {
             if (DEBUG_MODE) {
                 tint = getDebugScrimTint(scrimView);

@@ -368,6 +368,10 @@ public class KeyguardViewMediator implements CoreStartable,
     private final UserTracker mUserTracker;
     private final SysuiStatusBarStateController mStatusBarStateController;
     private final Executor mUiBgExecutor;
+    /** Secure setting: 1 turns Quick Settings off while the lock screen is showing. */
+    public static final String LOCKSCREEN_DISABLE_QS_SETTING = "lockscreen_disable_quick_settings";
+    private final IBinder mQsDisableToken = new Binder();
+    private boolean mQsDisabledOnLockscreen;
     private final ScreenOffAnimationController mScreenOffAnimationController;
     private final Lazy<NotificationShadeDepthController> mNotificationShadeDepthController;
     private final Lazy<ShadeController> mShadeController;
@@ -4141,6 +4145,8 @@ public class KeyguardViewMediator implements CoreStartable,
                         +  " --> flags=0x" + Integer.toHexString(flags));
             }
 
+            updateQsDisabledOnLockscreen();
+
             if (!SceneContainerFlag.isEnabled()) {
                 if (UserManager.isVisibleBackgroundFullUsersEnabled()
                         && !mProcessWrapper.isSystemUser()
@@ -4158,6 +4164,32 @@ public class KeyguardViewMediator implements CoreStartable,
                 }
             }
         }
+    }
+
+    /**
+     * Turns Quick Settings off in the shade while the lock screen shows, if the user chose so
+     * (secure setting {@link #LOCKSCREEN_DISABLE_QS_SETTING}). This is its own disable2 record, so
+     * it does not interfere with the flags set in {@link #adjustStatusBarLocked}.
+     */
+    private void updateQsDisabledOnLockscreen() {
+        final boolean disable = isShowingAndNotOccluded()
+                && Settings.Secure.getIntForUser(mContext.getContentResolver(),
+                        LOCKSCREEN_DISABLE_QS_SETTING, 0, UserHandle.USER_CURRENT) != 0;
+        if (disable == mQsDisabledOnLockscreen) {
+            return;
+        }
+        mQsDisabledOnLockscreen = disable;
+        final int userId = mSelectedUserInteractor.getSelectedUserId();
+        mUiBgExecutor.execute(() -> {
+            try {
+                mStatusBarService.disable2ForUser(
+                        disable ? StatusBarManager.DISABLE2_QUICK_SETTINGS
+                                : StatusBarManager.DISABLE2_NONE,
+                        mQsDisableToken, mContext.getPackageName(), userId);
+            } catch (RemoteException e) {
+                Log.d(TAG, "Failed to change the Quick Settings disable flag", e);
+            }
+        });
     }
 
     // Lint suppression explanation: When bouncerUiRevamp flag is enabled,

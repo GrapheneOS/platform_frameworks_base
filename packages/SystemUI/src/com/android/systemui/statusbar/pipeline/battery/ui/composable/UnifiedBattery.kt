@@ -18,6 +18,7 @@ package com.android.systemui.statusbar.pipeline.battery.ui.composable
 
 import android.graphics.Rect
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +98,30 @@ fun UnifiedBattery(
         }
     }
 
+    // "Battery style" (Graphium > Extra features): 1 draws a ring that fills with the level.
+    val batteryStyle =
+        com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting(
+            android.provider.Settings.Secure.BATTERY_STYLE
+        ) {
+            android.ext.settings.ExtSettings.BATTERY_STYLE.get(it)
+        }
+    if (batteryStyle == 1) {
+        BatteryCircle(
+            levelProvider = { viewModel.level },
+            colorsProvider = colorProvider,
+            modifier =
+                modifier.sysuiResTag(BatteryViewModel.TEST_TAG).onLayoutRectChanged {
+                    relativeLayoutBounds ->
+                    bounds =
+                        with(relativeLayoutBounds.boundsInScreen) {
+                            Rect(left, top, right, bottom)
+                        }
+                },
+            contentDescription = viewModel.contentDescription.load() ?: "",
+        )
+        return
+    }
+
     BatteryLayout(
         attribution = viewModel.attribution,
         levelProvider = { viewModel.level },
@@ -113,6 +138,50 @@ fun UnifiedBattery(
         showProtection = showProtection,
     )
 }
+
+/** The circle battery style: a ring that fills clockwise from the top with the level. */
+@Composable
+fun BatteryCircle(
+    levelProvider: () -> Int?,
+    colorsProvider: () -> BatteryColors,
+    modifier: Modifier,
+    contentDescription: String = "",
+) {
+    Canvas(
+        modifier = modifier.size(BatteryCircleSize),
+        contentDescription = contentDescription,
+    ) {
+        val colors = colorsProvider()
+        val stroke = size.minDimension * 0.18f
+        val inset = stroke / 2f
+        val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
+        val topLeft = Offset(inset, inset)
+        drawArc(
+            color = colors.backgroundOnly,
+            startAngle = 0f,
+            sweepAngle = 360f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = stroke),
+        )
+        val level = (levelProvider() ?: 0).coerceIn(0, 100)
+        drawArc(
+            color = colors.fill,
+            startAngle = -90f,
+            sweepAngle = 360f * level / 100f,
+            useCenter = false,
+            topLeft = topLeft,
+            size = arcSize,
+            style = Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+        )
+    }
+}
+
+private val BatteryCircleSize = androidx.compose.ui.unit.DpSize(
+    androidx.compose.ui.unit.Dp(14f),
+    androidx.compose.ui.unit.Dp(14f),
+)
 
 @Composable
 fun BatteryLayout(

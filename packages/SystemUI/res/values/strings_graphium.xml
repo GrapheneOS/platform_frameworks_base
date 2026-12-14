@@ -1,6 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- GraphiumOS Quick Settings tiles -->
 <resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="quick_settings_owner_only">Owner only</string>
+
+    <!-- Tethering tiles -->
+    <string name="quick_settings_usb_tether_label">USB tethering</string>
+    <string name="quick_settings_bluetooth_tether_label">Bluetooth tethering</string>
+    <string name="quick_settings_tether_secondary_no_usb">Connect a USB cable</string>
+    <string name="quick_settings_tether_secondary_bluetooth_off">Bluetooth is off</string>
+    <string name="quick_settings_tether_secondary_data_saver">Data Saver is on</string>
+
+    <!-- Data SIM tile -->
+    <string name="quick_settings_data_sim_label">Data SIM</string>
+    <string name="quick_settings_data_sim_secondary_single">Needs 2 active SIMs</string>
+    <string name="quick_settings_data_sim_secondary_none">No SIM</string>
+
+    <!-- Charge to 100% once tile -->
+    <string name="quick_settings_charge_full_label">Charge to 100%</string>
+    <string name="quick_settings_charge_full_secondary_on">Until unplugged</string>
+    <string name="quick_settings_charge_full_secondary_off">Limited to <xliff:g id="percent">%1$s</xliff:g></string>
+    <string name="quick_settings_charge_full_secondary_alarm">Until first alarm</string>
+    <string name="quick_settings_charge_full_secondary_limit_off">Charge limit is off</string>
+
     <!-- Sensors off tile -->
+    <string name="accessibility_auto_brightness">Adaptive brightness</string>
+    <string name="quick_settings_auto_brightness_label">Adaptive brightness</string>
+    <string name="quick_settings_auto_brightness_on">On</string>
+    <string name="quick_settings_auto_brightness_off">Off</string>
+    <string name="audio_record_channel_name">Audio recording</string>
+    <string name="audio_record_notification_title">Recording audio</string>
+    <string name="audio_record_stop">Stop</string>
+    <string name="audio_record_saved">Audio recording saved</string>
+    <string name="audio_record_failed">Couldn\'t record audio</string>
     <string name="quick_settings_sensors_off_label">Sensors off</string>
     <string name="quick_settings_sensors_off_secondary_on">Apps can\'t use sensors</string>
     <string name="quick_settings_sensors_off_secondary_off">Off</string>
@@ -18,13 +49,6 @@
     <!-- Privacy indicator: name of the Sensors permission type, e.g. "App is using sensors" -->
     <string name="privacy_type_sensors">sensors</string>
 
-    <!-- Audio recording via double-press power -->
-    <string name="audio_record_channel_name">Audio recording</string>
-    <string name="audio_record_notification_title">Recording audio</string>
-    <string name="audio_record_stop">Stop</string>
-    <string name="audio_record_saved">Audio recording saved</string>
-    <string name="audio_record_failed">Couldn\'t record audio</string>
-
     <!-- Lock screen indication while lockdown mode is on -->
     <string name="keyguard_indication_lockdown_mode_on">Lockdown mode is on</string>
 
@@ -34,16 +58,12 @@
     <string name="quick_settings_lockdown_off">Off</string>
     <string name="status_bar_lockdown_mode">Lockdown mode is on</string>
 
-    <!-- System Cloner Quick Settings tile and privacy-safe cross-space notification bridge -->
-    <string name="quick_settings_system_cloner_label">Switch space</string>
-    <string name="quick_settings_system_cloner_in_main">Main space</string>
-    <string name="quick_settings_system_cloner_in_clone">Clone space</string>
-    <string name="system_cloner_bridge_channel">Other space notifications</string>
-    <string name="system_cloner_bridge_title">New notification</string>
-    <string name="system_cloner_bridge_from_main">You have a new notification in your Main space</string>
-    <string name="system_cloner_bridge_from_clone">You have a new notification in your Clone space</string>
-
-    <!-- Dynamic Island: Charging limits, USB-C, Ringer, Airplane, Battery Saver, NFC, Recorder, Updates, Automation & Firewall -->
+    <!-- Notification when the phone is plugged in and charging is set to "Until the first alarm" -->
+    <string name="charge_until_alarm_channel">Charging until the first alarm</string>
+    <string name="charge_until_alarm_title">Charging until your first alarm</string>
+    <string name="charge_until_alarm_text">Waits at 80%% and is full by <xliff:g id="time">%1$s</xliff:g></string>
+    <string name="charge_until_alarm_text_no_alarm">No alarm is set, so charging finishes around your usual wake-up time.</string>
+    <string name="charge_until_alarm_charge_now">Charge now to <xliff:g id="level">%1$s</xliff:g></string>
     <string name="dynamic_island_charging_limit_reached">Limit reached (<xliff:g id="percent">%1$d</xliff:g>%%)</string>
     <string name="dynamic_island_charging_limit_active"><xliff:g id="level">%1$d</xliff:g>%% · limit <xliff:g id="limit">%2$d</xliff:g>%%</string>
     <string name="dynamic_island_charging_until_alarm"><xliff:g id="level">%1$d</xliff:g>%% · until alarm</string>
@@ -55,6 +75,17 @@
     <string name="dynamic_island_usb_mode_charging_locked_afu">Charging-only when locked (AFU)</string>
     <string name="dynamic_island_usb_auto_off_title">USB-C auto-off</string>
     <string name="dynamic_island_usb_auto_off_never">Never</string>
+
+    <!-- System Cloner Quick Settings tile and privacy-safe cross-space notification bridge -->
+    <string name="quick_settings_system_cloner_label">Switch space</string>
+    <string name="quick_settings_system_cloner_in_main">Main space</string>
+    <string name="quick_settings_system_cloner_in_clone">Clone space</string>
+    <string name="system_cloner_bridge_channel">Other space notifications</string>
+    <string name="system_cloner_bridge_title">New notification</string>
+    <string name="system_cloner_bridge_from_main">You have a new notification in your Main space</string>
+    <string name="system_cloner_bridge_from_clone">You have a new notification in your Clone space</string>
+
+    <!-- Dynamic Island: Ringer, Airplane, Battery Saver, NFC, Recorder, Updates, Automation & Firewall -->
     <string name="dynamic_island_ringer_silent">Silent</string>
     <string name="dynamic_island_ringer_silent_summary">Ringtone muted</string>
     <string name="dynamic_island_ringer_vibrate">Vibrate</string>
@@ -76,15 +107,4 @@
     <string name="dynamic_island_update_ready">Restart</string>
     <string name="dynamic_island_firewall_short">Blocked</string>
     <string name="dynamic_island_recorder_paused">Paused</string>
-
-    <!-- Charge to 100% once tile & Until-the-first-alarm notification -->
-    <string name="quick_settings_charge_full_label">Charge to 100%</string>
-    <string name="quick_settings_charge_full_secondary_on">Until unplugged</string>
-    <string name="quick_settings_charge_full_secondary_off">Limited to <xliff:g id="percent">%1$s</xliff:g></string>
-    <string name="quick_settings_charge_full_secondary_limit_off">Charge limit is off</string>
-    <string name="charge_until_alarm_channel">Charging until the first alarm</string>
-    <string name="charge_until_alarm_title">Charging until your first alarm</string>
-    <string name="charge_until_alarm_text">Waits at 80%% and is full by <xliff:g id="time">%1$s</xliff:g></string>
-    <string name="charge_until_alarm_text_no_alarm">No alarm is set, so charging finishes around your usual wake-up time.</string>
-    <string name="charge_until_alarm_charge_now">Charge now to <xliff:g id="level">%1$s</xliff:g></string>
 </resources>

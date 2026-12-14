@@ -17,12 +17,21 @@
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
 import android.content.Context
+import android.ext.settings.ExtSettings
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.graphics.drawable.Drawable
+import android.provider.Settings
 import android.text.TextUtils
 import androidx.annotation.VisibleForTesting
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
@@ -48,6 +57,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -137,7 +147,7 @@ fun LargeTileContent(
         // Icon
         val longPressLabel = longPressLabelSettings().takeIf { onLongClick != null }
         val animatedBackgroundColor by
-            animateColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
+            animateTileColorAsState(colors.iconBackground, label = "QSTileDualTargetBackgroundColor")
         val focusBorderColor = MaterialTheme.colorScheme.secondary
         val interactionSource = remember { MutableInteractionSource() }
         val currentToggleClick by rememberUpdatedState(toggleClick)
@@ -217,21 +227,39 @@ fun LargeTileLabels(
     isVisible: () -> Boolean = { true },
     accessibilityUiState: AccessibilityUiState? = null,
 ) {
-    val animatedLabelColor by animateColorAsState(colors.label, label = "QSTileLabelColor")
+    val animatedLabelColor by animateTileColorAsState(colors.label, label = "QSTileLabelColor")
     val animatedSecondaryLabelColor by
-        animateColorAsState(colors.secondaryLabel, label = "QSTileSecondaryLabelColor")
+        animateTileColorAsState(colors.secondaryLabel, label = "QSTileSecondaryLabelColor")
+    // "Label text size" (Graphium > Extra features) scales the tile text, 70 to 130 percent.
+    val labelScale =
+        rememberLiveSetting(Settings.Secure.QS_LABEL_SIZE) { ExtSettings.QS_LABEL_SIZE.get(it) }
+            .coerceIn(70, 130) / 100f
+    val titleStyle = MaterialTheme.typography.titleSmallEmphasized
+    val subtitleStyle = MaterialTheme.typography.labelMedium
     Column(verticalArrangement = Arrangement.Center, modifier = modifier) {
-        TileLabel(
-            text = label,
-            style = MaterialTheme.typography.titleSmallEmphasized,
-            color = { animatedLabelColor },
-            isVisible = isVisible,
-        )
-        if (!TextUtils.isEmpty(secondaryLabel)) {
+        // "Hide tile labels" (Graphium > Extra features) can also hide the title.
+        val hideTitle =
+            rememberLiveBool(Settings.Secure.QS_HIDE_PRIMARY_LABEL) {
+                ExtSettings.QS_HIDE_PRIMARY_LABEL.get(it)
+            }
+        if (!hideTitle) {
+            TileLabel(
+                text = label,
+                style = titleStyle.copy(fontSize = titleStyle.fontSize * labelScale),
+                color = { animatedLabelColor },
+                isVisible = isVisible,
+            )
+        }
+        // "Hide tile subtitles" (Graphium > Extra features) leaves only the tile's title.
+        val hideSecondaryLabel =
+            rememberLiveBool(Settings.Secure.QS_HIDE_SECONDARY_LABEL) {
+                ExtSettings.QS_HIDE_SECONDARY_LABEL.get(it)
+            }
+        if (!hideSecondaryLabel && !TextUtils.isEmpty(secondaryLabel)) {
             TileLabel(
                 secondaryLabel ?: "",
                 color = { animatedSecondaryLabelColor },
-                style = MaterialTheme.typography.labelMedium,
+                style = subtitleStyle.copy(fontSize = subtitleStyle.fontSize * labelScale),
                 isVisible = isVisible,
                 modifier =
                     Modifier.thenIf(
@@ -256,7 +284,7 @@ fun SmallTileContent(
     val context = LocalContext.current
     val resources = LocalResources.current
     val icon = iconProvider(context)
-    val animatedColor by animateColorAsState(color, label = "QSTileIconColor")
+    val animatedColor by animateTileColorAsState(color, label = "QSTileIconColor")
     val sizeValue = size()
     val iconModifier =
         modifier
@@ -525,5 +553,61 @@ private fun NonClippedImage(
             )
     ) { _, constraints ->
         layout(constraints.minWidth, constraints.minHeight) {}
+    }
+}
+
+/**
+ * The animation chosen in Graphium > Extra features (duration and easing of tile animations), or
+ * null to keep the device's own animations.
+ */
+@Composable
+private fun <T> userTileAnimationSpec(): AnimationSpec<T>? {
+    val duration =
+        rememberLiveSetting(Settings.Secure.QS_TILE_ANIM_DURATION) {
+            ExtSettings.QS_TILE_ANIM_DURATION.get(it)
+        }
+    val interpolator =
+        rememberLiveSetting(Settings.Secure.QS_TILE_ANIM_INTERPOLATOR) {
+            ExtSettings.QS_TILE_ANIM_INTERPOLATOR.get(it)
+        }
+    return remember(duration, interpolator) {
+        if (duration <= 0 && interpolator <= 0) {
+            null
+        } else {
+            tween<T>(
+                durationMillis = if (duration > 0) duration else DEFAULT_TILE_ANIMATION_MS,
+                easing =
+                    when (interpolator) {
+                        1 -> LinearEasing
+                        2 -> CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+                        3 -> LinearOutSlowInEasing
+                        else -> FastOutSlowInEasing
+                    },
+            )
+        }
+    }
+}
+
+private const val DEFAULT_TILE_ANIMATION_MS = 300
+
+/** [animateColorAsState] with the user's tile animation, if one is chosen. */
+@Composable
+fun animateTileColorAsState(targetValue: Color, label: String): State<Color> {
+    val spec = userTileAnimationSpec<Color>()
+    return if (spec == null) {
+        animateColorAsState(targetValue, label = label)
+    } else {
+        animateColorAsState(targetValue, animationSpec = spec, label = label)
+    }
+}
+
+/** [animateDpAsState] with the user's tile animation, if one is chosen. */
+@Composable
+fun animateTileDpAsState(targetValue: Dp, label: String = "DpAnimation"): State<Dp> {
+    val spec = userTileAnimationSpec<Dp>()
+    return if (spec == null) {
+        animateDpAsState(targetValue, label = label)
+    } else {
+        animateDpAsState(targetValue, animationSpec = spec, label = label)
     }
 }
