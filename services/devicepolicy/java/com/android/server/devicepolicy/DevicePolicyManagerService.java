@@ -568,6 +568,8 @@ import com.android.server.uri.NeededUriGrants;
 import com.android.server.uri.UriGrantsManagerInternal;
 import com.android.server.utils.Slogf;
 
+import libcore.util.HexEncoding;
+
 import org.xmlpull.v1.XmlPullParserException;
 
 import java.io.ByteArrayInputStream;
@@ -22745,6 +22747,69 @@ public class DevicePolicyManagerService extends IDevicePolicyManager.Stub
      */
     private void onCreateAndProvisionManagedProfileCompleted(
             ManagedProfileProvisioningParams provisioningParams) {}
+
+    @Override
+    public void addTrustedInstallerPackage(@UserIdInt int userId, String packageName,
+            byte[] certificateSha256) {
+        Objects.requireNonNull(packageName, "packageName is null");
+        Objects.requireNonNull(certificateSha256, "certificateSha256 is null");
+        Preconditions.checkArgument(certificateSha256.length == 32,
+                "certificateSha256 is not a SHA-256 digest");
+        if (!mHasFeature) {
+            return;
+        }
+        Preconditions.checkCallAuthorization(
+                hasCallingOrSelfPermission(MANAGE_PROFILE_AND_DEVICE_OWNERS));
+        Preconditions.checkState(isManagedProfile(userId), "User %d is not a managed profile",
+                userId);
+        synchronized (getLockObject()) {
+            final ActiveAdmin profileOwner = getProfileOwnerAdminLocked(userId);
+            Preconditions.checkState(profileOwner != null, "User %d has no profile owner",
+                    userId);
+            // Only the work profile manager can do this, while it is provisioning the profile
+            Preconditions.checkState(mDeviceAdmins.getUserData(userId).mUserProvisioningState
+                    != STATE_USER_SETUP_FINALIZED, "Provisioning of user %d is finalized",
+                    userId);
+            if (profileOwner.trustedInstallers == null) {
+                profileOwner.trustedInstallers = new ArrayMap<>();
+            }
+            profileOwner.trustedInstallers.put(packageName,
+                    HexEncoding.encodeToString(certificateSha256, /* upperCase= */ false));
+            saveSettingsLocked(userId);
+        }
+        Slogf.i(LOG_TAG, "Profile owner of user %d trusts %s as an installer", userId,
+                packageName);
+    }
+
+    @Override
+    public boolean isTrustedInstallerPackage(String packageName) {
+        Objects.requireNonNull(packageName, "packageName is null");
+        if (!mHasFeature) {
+            return false;
+        }
+        Preconditions.checkCallAuthorization(
+                hasCallingOrSelfPermission(permission.INSTALL_PACKAGES));
+        final int userId = mInjector.userHandleGetCallingUserId();
+        final String certificateSha256;
+        synchronized (getLockObject()) {
+            final ActiveAdmin profileOwner = getProfileOwnerAdminLocked(userId);
+            if (profileOwner == null || profileOwner.trustedInstallers == null) {
+                return false;
+            }
+            certificateSha256 = profileOwner.trustedInstallers.get(packageName);
+        }
+        if (certificateSha256 == null) {
+            return false;
+        }
+        // Trust the package that was allowlisted, not any package that has its name
+        return mInjector.binderWithCleanCallingIdentity(() ->
+                mIPackageManager.getApplicationInfo(packageName,
+                        PackageManager.MATCH_DIRECT_BOOT_AWARE
+                                | PackageManager.MATCH_DIRECT_BOOT_UNAWARE, userId) != null
+                        && mIPackageManager.hasSigningCertificate(packageName,
+                                HexEncoding.decode(certificateSha256),
+                                PackageManager.CERT_INPUT_SHA256));
+    }
 
     private void maybeInstallDevicePolicyManagementRoleHolderInUser(@UserIdInt int targetUserId,
             CallerIdentity caller) {
