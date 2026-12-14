@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-@file:OptIn(ExperimentalFoundationApi::class)
+@file:OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 
 package com.android.systemui.keyguard.ui.composable
 
@@ -30,13 +30,18 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import com.android.systemui.common.ui.view.DoubleTapToSleepGesture
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardTouchHandlingViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.plugins.keyguard.VRectF
@@ -52,6 +57,13 @@ fun LockscreenTouchHandling(
     val viewModel = rememberViewModel("LockscreenLongPress") { viewModelFactory.create() }
     val (settingsMenuBounds, setSettingsMenuBounds) = remember { mutableStateOf(VRectF.ZERO) }
     val interactionSource = remember { MutableInteractionSource() }
+    val context = LocalContext.current
+    val sleepGesture =
+        if (viewModel.isDoubleTapHandlingEnabled) {
+            remember(context, LocalConfiguration.current) { DoubleTapToSleepGesture(context) }
+        } else {
+            null
+        }
     val openCommunalHubA11yActionLabel =
         stringResource(R.string.accessibility_action_open_communal_hub)
     val customizeLockscreenA11yActionLabel =
@@ -71,10 +83,27 @@ fun LockscreenTouchHandling(
                         }
                     }
                 }
-                .pointerInput(Unit) {
+                .then(
+                    if (sleepGesture == null) {
+                        Modifier
+                    } else {
+                        Modifier.motionEventSpy { event ->
+                            if (viewModel.isDoubleTapTouchAllowed(event)) {
+                                sleepGesture.onTouchEvent(event)
+                            } else {
+                                sleepGesture.reset()
+                            }
+                        }
+                    }
+                )
+                .pointerInput(sleepGesture) {
                     detectTapGestures(
                         onTap = { viewModel.onClick(it.x, it.y) },
-                        onDoubleTap = { viewModel.onDoubleTap(it.x, it.y) },
+                        onDoubleTap = {
+                            if (sleepGesture == null || sleepGesture.isDoubleTapUp) {
+                                viewModel.onDoubleTap(it.x, it.y)
+                            }
+                        },
                         onLongPress = {
                             if (viewModel.isLongPressHandlingEnabled) {
                                 viewModel.onLongPress()

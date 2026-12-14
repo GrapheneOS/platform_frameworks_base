@@ -19,8 +19,12 @@ package com.android.systemui.statusbar.pipeline.shared.ui.viewmodel
 import android.annotation.ColorInt
 import android.content.res.Resources
 import android.graphics.Insets
+import android.graphics.Point
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Display
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +35,7 @@ import com.android.app.tracing.FlowTracing.traceEach
 import com.android.app.tracing.TrackGroupUtils.trackGroup
 import com.android.systemui.Flags
 import com.android.systemui.LauncherProxyService
+import com.android.systemui.accessibility.domain.interactor.AccessibilityInteractor
 import com.android.systemui.agenticon.domain.interactor.AgentIconInteractor
 import com.android.systemui.agenticon.shared.StatusBarAgentIcon
 import com.android.systemui.agenticon.ui.viewmodel.AgentIconSuppressionViewModel
@@ -66,6 +71,7 @@ import com.android.systemui.shade.domain.interactor.NotificationShadeElement
 import com.android.systemui.shade.domain.interactor.QSShadeElement
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shared.notifications.domain.interactor.NotificationSettingsInteractor
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.statusbar.chips.mediaprojection.domain.model.MediaProjectionStopDialogModel
 import com.android.systemui.statusbar.chips.sharetoapp.ui.viewmodel.ShareToAppChipViewModel
 import com.android.systemui.statusbar.chips.ui.model.MultipleOngoingActivityChipsModel
@@ -180,6 +186,10 @@ interface HomeStatusBarViewModel : Activatable {
 
     /** Invoked each time the agent icon's width changes. */
     fun onAgentIconWidthChanged(width: Dp)
+
+    val isDoubleTapToSleepEnabled: Boolean
+
+    fun onDoubleTapToSleep(eventTime: Long, x: Int, y: Int)
 
     /** Notifies that the status bar was tapped. */
     fun onStatusBarTap(eventX: Float)
@@ -365,6 +375,9 @@ constructor(
     private val shellInterface: ShellInterface,
     private val launcherProxyService: LauncherProxyService,
     private val notificationSettingsInteractor: NotificationSettingsInteractor,
+    secureSettingsRepository: SecureSettingsRepository,
+    accessibilityInteractor: AccessibilityInteractor,
+    private val powerManager: PowerManager,
     private val agentIconInteractor: AgentIconInteractor,
     @DisplayAware private val agentIconSuppressionViewModel: AgentIconSuppressionViewModel,
 ) : HomeStatusBarViewModel, HydratedActivatable(enableEnqueuedActivations = true) {
@@ -558,6 +571,31 @@ constructor(
 
     override fun onAgentIconWidthChanged(width: Dp) {
         agentIconWidth = width
+    }
+
+    override val isDoubleTapToSleepEnabled: Boolean by
+        combine(
+                secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP_STATUS_BAR),
+                accessibilityInteractor.isTouchExplorationEnabled,
+                shadeInteractor.isAnyExpanded,
+                keyguardInteractor.isKeyguardShowing,
+            ) { enabled, exploring, shadeExpanded, keyguardShowing ->
+                enabled && !exploring && !shadeExpanded && !keyguardShowing &&
+                    thisDisplayId == Display.DEFAULT_DISPLAY &&
+                    resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)
+            }
+            .hydratedStateOf(initialValue = false)
+
+    override fun onDoubleTapToSleep(eventTime: Long, x: Int, y: Int) {
+        if (
+            isDoubleTapToSleepEnabled &&
+                !keyguardInteractor.primaryBouncerShowing.value &&
+                !shadeInteractor.isAnyExpanded.value &&
+                !keyguardInteractor.isKeyguardShowing.value
+        ) {
+            keyguardInteractor.setLastDoubleTapToSleepPosition(Point(x, y))
+            powerManager.goToSleep(eventTime, PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0)
+        }
     }
 
     override fun onStatusBarTap(eventX: Float) {

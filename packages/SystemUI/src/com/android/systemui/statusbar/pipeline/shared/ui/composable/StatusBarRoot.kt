@@ -60,6 +60,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect as ComposeRect
@@ -67,6 +68,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.motionEventSpy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
@@ -75,6 +77,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -104,6 +107,7 @@ import com.android.systemui.common.ui.compose.gestures.detectLongPressGesture
 import com.android.systemui.common.ui.compose.gestures.detectTapGesturesStrict
 import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.common.ui.compose.windowinsets.rememberDisplayCutout
+import com.android.systemui.common.ui.view.DoubleTapToSleepGesture
 import com.android.systemui.compose.modifiers.sysUiResTagContainer
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.display.dagger.DisplayAware
@@ -164,7 +168,10 @@ import com.android.wm.shell.shared.bubbles.ContextUtils.isRtl
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.DisposableHandle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Factory to simplify the dependency management for [StatusBarRoot] */
@@ -266,6 +273,7 @@ constructor(
  *   newly-inflated PhoneStatusBarView. This lambda is useful for tying together old initialization
  *   logic until it can be replaced.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun StatusBarRoot(
     parent: ViewGroup,
@@ -320,6 +328,7 @@ fun StatusBarRoot(
     var touchableExclusionRegionDisposableHandle: DisposableHandle? = null
     var statusBarPositionInRoot by remember { mutableStateOf(Offset.Zero) }
 
+    var barView by remember { mutableStateOf<PhoneStatusBarView?>(null) }
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
     // Let the DesktopStatusBar compose all the UI if [useDesktopStatusBar] is true.
@@ -344,6 +353,29 @@ fun StatusBarRoot(
         )
         return
     }
+
+    val sleepGesture =
+        if (statusBarViewModel.isDoubleTapToSleepEnabled &&
+            headlineViewModel?.format != HeadlineFormat.EXPANDED
+        ) {
+            remember(parent, LocalConfiguration.current) { DoubleTapToSleepGesture(parent.context) }
+        } else {
+            null
+        }
+    val sleepModifier =
+        if (sleepGesture == null) Modifier
+        else Modifier.motionEventSpy { event ->
+            val x = event.rawX.toInt()
+            val y = event.rawY.toInt()
+            if (barView?.isOnEmptySpace(x, y) == true) {
+                sleepGesture.onTouchEvent(event)
+                if (sleepGesture.isDoubleTapUp) {
+                    statusBarViewModel.onDoubleTapToSleep(event.eventTime, x, y)
+                }
+            } else {
+                sleepGesture.reset()
+            }
+        }
 
     Box(
         modifier =
@@ -508,13 +540,15 @@ fun StatusBarRoot(
                     eventAnimationInteractor::animateStatusBarContentForChipEnter,
                     eventAnimationInteractor::animateStatusBarContentForChipExit,
                 )
+                barView = phoneStatusBarView
                 onViewCreated(phoneStatusBarView)
                 phoneStatusBarView
             },
             modifier =
                 Modifier.onPlaced { statusBarPositionInRoot = it.positionInRoot() }
+                    .then(sleepModifier)
                     .thenIf(StatusBarEventForwardingModernization.isEnabled) {
-                        Modifier.pointerInput(Unit) {
+                        Modifier.pointerInput(sleepGesture) {
                             val isClickOnExpandedHeadline: (Offset) -> Boolean = { offset ->
                                 val uiBounds = headlineViewModel?.uiBounds ?: ComposeRect.Zero
                                 headlineViewModel?.format == HeadlineFormat.EXPANDED &&
@@ -529,14 +563,28 @@ fun StatusBarRoot(
                             }
 
                             if (Flags.scrollToTopFeature()) {
-                                detectTapGesturesStrict(
-                                    onTap = { statusBarViewModel.onStatusBarTap(it.x) },
-                                    onLongPress = { offset ->
-                                        if (!isClickOnExpandedHeadline(offset)) {
-                                            statusBarViewModel.onStatusBarLongPressed()
-                                        }
-                                    },
-                                )
+                                coroutineScope {
+                                    var pendingTap: Job? = null
+                                    detectTapGesturesStrict(
+                                        onTap = { offset ->
+                                            when {
+                                                sleepGesture?.isDoubleTapUp == true ->
+                                                    pendingTap?.cancel()
+                                                sleepGesture?.isSingleTapUp == true ->
+                                                    pendingTap = launch {
+                                                        delay(viewConfiguration.doubleTapTimeoutMillis)
+                                                        statusBarViewModel.onStatusBarTap(offset.x)
+                                                    }
+                                                else -> statusBarViewModel.onStatusBarTap(offset.x)
+                                            }
+                                        },
+                                        onLongPress = { offset ->
+                                            if (!isClickOnExpandedHeadline(offset)) {
+                                                statusBarViewModel.onStatusBarLongPressed()
+                                            }
+                                        },
+                                    )
+                                }
                             } else {
                                 detectLongPressGesture { offset ->
                                     if (!isClickOnExpandedHeadline(offset)) {

@@ -20,6 +20,8 @@ import android.content.applicationContext
 import android.os.powerManager
 import android.view.accessibility.accessibilityManagerWrapper
 import com.android.internal.logging.uiEventLogger
+import com.android.systemui.accessibility.domain.interactor.accessibilityInteractor
+import com.android.systemui.biometrics.domain.interactor.udfpsOverlayInteractor
 import com.android.systemui.broadcast.broadcastDispatcher
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryFaceAuthInteractor
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
@@ -45,6 +47,8 @@ val Kosmos.keyguardTouchHandlingInteractor by
             logger = uiEventLogger,
             broadcastDispatcher = broadcastDispatcher,
             accessibilityManager = accessibilityManagerWrapper,
+            accessibilityInteractor = accessibilityInteractor,
+            udfpsOverlayInteractor = udfpsOverlayInteractor,
             statusBarKeyguardViewManager = statusBarKeyguardViewManager,
             pulsingGestureListener = pulsingGestureListener,
             faceAuthInteractor = deviceEntryFaceAuthInteractor,
