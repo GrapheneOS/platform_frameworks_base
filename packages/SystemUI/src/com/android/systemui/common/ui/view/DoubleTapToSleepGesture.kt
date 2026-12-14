@@ -14,6 +14,7 @@
 
 package com.android.systemui.common.ui.view
 
+import android.companion.virtualdevice.flags.Flags
 import android.content.Context
 import android.view.GestureDetector
 import android.view.InputDevice
@@ -24,50 +25,70 @@ import kotlin.math.hypot
 /** Recognizes two completed taps without taking ownership of the touch stream. */
 internal class DoubleTapToSleepGesture(private val context: Context) {
     private val configuration = ViewConfiguration.get(context)
+    private val longPressTimeoutMillis: Int
+        get() =
+            if (Flags.viewconfigurationApis()) configuration.longPressTimeoutMillis
+            else ViewConfiguration.getLongPressTimeout()
+
     private var detector: GestureDetector? = null
     private var downX = 0f
     private var downY = 0f
     private var downTime = 0L
-    private var firstDownTime = 0L
-
-    var isSingleTapUp = false
-        private set
+    private var isSingleTapUp = false
+    private var pendingSingleTap: (() -> Unit)? = null
 
     var isDoubleTapUp = false
         private set
 
+    /** Defers a tap accepted by the status bar until the platform rules out a double tap. */
+    fun dispatchSingleTap(action: () -> Unit) {
+        if (isSingleTapUp) {
+            pendingSingleTap = action
+        } else if (!isDoubleTapUp) {
+            action()
+        }
+    }
+
+    private fun finishSingleTap(confirmed: Boolean) {
+        val action = pendingSingleTap
+        pendingSingleTap = null
+        isSingleTapUp = false
+        if (confirmed) action?.invoke()
+    }
+
     fun reset() {
         detector = null
-        isSingleTapUp = false
         isDoubleTapUp = false
+        finishSingleTap(confirmed = true)
     }
 
     fun onTouchEvent(event: MotionEvent) {
         isSingleTapUp = false
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            downTime = event.eventTime
+            downTime = event.downTime
             downX = event.x
             downY = event.y
             if (detector == null) {
                 detector =
                     GestureDetector(
-                        context,
-                        object : GestureDetector.SimpleOnGestureListener() {
-                            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                                isSingleTapUp = true
-                                return false
-                            }
+                            context,
+                            object : GestureDetector.SimpleOnGestureListener() {
+                                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                                    isSingleTapUp = true
+                                    return false
+                                }
 
-                            override fun onDoubleTap(e: MotionEvent): Boolean {
-                                firstDownTime = e.eventTime
-                                return false
-                            }
+                                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                                    if (e.downTime == downTime) finishSingleTap(confirmed = true)
+                                    return false
+                                }
 
-                            override fun onDoubleTapEvent(e: MotionEvent) =
-                                e.actionMasked == MotionEvent.ACTION_UP &&
-                                    e.eventTime - firstDownTime <= configuration.doubleTapTimeoutMillis
-                        },
-                    ).apply { setIsLongpressEnabled(false) }
+                                override fun onDoubleTapEvent(e: MotionEvent) =
+                                    e.actionMasked == MotionEvent.ACTION_DOWN ||
+                                        e.actionMasked == MotionEvent.ACTION_UP
+                            },
+                        )
+                        .apply { setIsLongpressEnabled(false) }
             }
         }
 
@@ -79,7 +100,7 @@ internal class DoubleTapToSleepGesture(private val context: Context) {
                 !event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ||
                 event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS ||
                 event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER ||
-                event.eventTime - downTime >= configuration.longPressTimeoutMillis ||
+                event.eventTime - downTime >= longPressTimeoutMillis ||
                 movedBeyondSlop(event.x, event.y) ||
                 (0 until event.historySize).any {
                     movedBeyondSlop(event.getHistoricalX(it), event.getHistoricalY(it))
@@ -88,7 +109,13 @@ internal class DoubleTapToSleepGesture(private val context: Context) {
             reset()
             return
         }
-        isDoubleTapUp = detector?.onTouchEvent(event) == true
+        val doubleTapEvent = detector?.onTouchEvent(event) == true
+        isDoubleTapUp = doubleTapEvent && event.actionMasked == MotionEvent.ACTION_UP
+        if (isDoubleTapUp) {
+            finishSingleTap(confirmed = false)
+        } else if (event.actionMasked == MotionEvent.ACTION_DOWN && !doubleTapEvent) {
+            finishSingleTap(confirmed = true)
+        }
     }
 
     private fun movedBeyondSlop(x: Float, y: Float) =

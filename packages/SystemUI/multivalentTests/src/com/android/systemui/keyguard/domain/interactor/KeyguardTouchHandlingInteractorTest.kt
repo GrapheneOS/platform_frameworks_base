@@ -386,28 +386,35 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
 
     @Test
     @DisableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
-    fun lockScreenSettingRespectsTouchExplorationAndDozing() = testScope.runTest {
-        val enabled by collectLastValue(underTest.isDoubleTapHandlingEnabled)
-        secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP_HOME_SCREEN, true)
-        runCurrent()
-        assertThat(enabled).isFalse()
+    fun lockScreenSettingRespectsTouchExplorationAndDozing() =
+        testScope.runTest {
+            val enabled by collectLastValue(underTest.isDoubleTapHandlingEnabled)
+            secureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_HOME_SCREEN,
+                true,
+            )
+            runCurrent()
+            assertThat(enabled).isFalse()
 
-        secureSettingsRepository.setBoolean(Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN, true)
-        runCurrent()
-        assertThat(enabled).isTrue()
+            secureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN,
+                true,
+            )
+            runCurrent()
+            assertThat(enabled).isTrue()
 
-        kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = true
-        runCurrent()
-        assertThat(enabled).isFalse()
+            kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = true
+            runCurrent()
+            assertThat(enabled).isFalse()
 
-        kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = false
-        keyguardRepository.setIsDozing(true)
-        runCurrent()
-        underTest.onDoubleTap()
-        assertThat(enabled).isFalse()
-        verify(pulsingGestureListener).onDoubleTapEvent()
-        verify(powerManager, never()).goToSleep(anyLong(), anyInt(), anyInt())
-    }
+            kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = false
+            keyguardRepository.setIsDozing(true)
+            runCurrent()
+            underTest.onDoubleTap()
+            assertThat(enabled).isFalse()
+            verify(pulsingGestureListener).onDoubleTapEvent()
+            verify(powerManager, never()).goToSleep(anyLong(), anyInt(), anyInt())
+        }
 
     @Test
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)

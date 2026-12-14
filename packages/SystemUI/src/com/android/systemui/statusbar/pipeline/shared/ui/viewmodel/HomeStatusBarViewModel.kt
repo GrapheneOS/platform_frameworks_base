@@ -575,12 +575,17 @@ constructor(
 
     override val isDoubleTapToSleepEnabled: Boolean by
         combine(
-                secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP_STATUS_BAR),
+                secureSettingsRepository.boolSetting(
+                    Settings.Secure.DOUBLE_TAP_TO_SLEEP_STATUS_BAR
+                ),
                 accessibilityInteractor.isTouchExplorationEnabled,
                 shadeInteractor.isAnyExpanded,
                 keyguardInteractor.isKeyguardShowing,
             ) { enabled, exploring, shadeExpanded, keyguardShowing ->
-                enabled && !exploring && !shadeExpanded && !keyguardShowing &&
+                enabled &&
+                    !exploring &&
+                    !shadeExpanded &&
+                    !keyguardShowing &&
                     thisDisplayId == Display.DEFAULT_DISPLAY &&
                     resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)
             }

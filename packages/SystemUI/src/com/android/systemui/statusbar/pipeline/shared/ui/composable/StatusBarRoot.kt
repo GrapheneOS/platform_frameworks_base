@@ -168,10 +168,9 @@ import com.android.wm.shell.shared.bubbles.ContextUtils.isRtl
 import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlinx.coroutines.DisposableHandle
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Factory to simplify the dependency management for [StatusBarRoot] */
@@ -355,8 +354,9 @@ fun StatusBarRoot(
     }
 
     val sleepGesture =
-        if (statusBarViewModel.isDoubleTapToSleepEnabled &&
-            headlineViewModel?.format != HeadlineFormat.EXPANDED
+        if (
+            statusBarViewModel.isDoubleTapToSleepEnabled &&
+                headlineViewModel?.format != HeadlineFormat.EXPANDED
         ) {
             remember(parent, LocalConfiguration.current) { DoubleTapToSleepGesture(parent.context) }
         } else {
@@ -364,18 +364,19 @@ fun StatusBarRoot(
         }
     val sleepModifier =
         if (sleepGesture == null) Modifier
-        else Modifier.motionEventSpy { event ->
-            val x = event.rawX.toInt()
-            val y = event.rawY.toInt()
-            if (barView?.isOnEmptySpace(x, y) == true) {
-                sleepGesture.onTouchEvent(event)
-                if (sleepGesture.isDoubleTapUp) {
-                    statusBarViewModel.onDoubleTapToSleep(event.eventTime, x, y)
+        else
+            Modifier.motionEventSpy { event ->
+                val x = event.rawX.toInt()
+                val y = event.rawY.toInt()
+                if (barView?.isOnEmptySpace(x, y) == true) {
+                    sleepGesture.onTouchEvent(event)
+                    if (sleepGesture.isDoubleTapUp) {
+                        statusBarViewModel.onDoubleTapToSleep(event.eventTime, x, y)
+                    }
+                } else {
+                    sleepGesture.reset()
                 }
-            } else {
-                sleepGesture.reset()
             }
-        }
 
     Box(
         modifier =
@@ -564,18 +565,15 @@ fun StatusBarRoot(
 
                             if (Flags.scrollToTopFeature()) {
                                 coroutineScope {
-                                    var pendingTap: Job? = null
                                     detectTapGesturesStrict(
                                         onTap = { offset ->
-                                            when {
-                                                sleepGesture?.isDoubleTapUp == true ->
-                                                    pendingTap?.cancel()
-                                                sleepGesture?.isSingleTapUp == true ->
-                                                    pendingTap = launch {
-                                                        delay(viewConfiguration.doubleTapTimeoutMillis)
+                                            if (sleepGesture == null) {
+                                                statusBarViewModel.onStatusBarTap(offset.x)
+                                            } else {
+                                                sleepGesture.dispatchSingleTap {
+                                                    if (isActive)
                                                         statusBarViewModel.onStatusBarTap(offset.x)
-                                                    }
-                                                else -> statusBarViewModel.onStatusBarTap(offset.x)
+                                                }
                                             }
                                         },
                                         onLongPress = { offset ->

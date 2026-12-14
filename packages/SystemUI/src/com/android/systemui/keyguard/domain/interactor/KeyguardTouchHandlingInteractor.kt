@@ -135,27 +135,33 @@ constructor(
 
     /** Whether the double tap handling handling feature should be enabled. */
     val isDoubleTapHandlingEnabled: StateFlow<Boolean> =
-        if (context.resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)) {
+        if (
+                context.resources.getBoolean(
+                    com.android.internal.R.bool.config_supportDoubleTapSleep
+                )
+            ) {
                 combine(
-                    transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
-                    repository.isQuickSettingsVisible,
-                    isDoubleTapSettingEnabled(),
-                    repository.isDozing,
-                    secureLockDeviceInteractor.get().isSecureLockDeviceEnabled,
-                ) {
-                    isFullyTransitionedToLockScreen,
-                    isQuickSettingsVisible,
-                    isDoubleTapSettingEnabled,
-                    isDozing,
-                    isSecureLockDeviceEnabled ->
-                    isFullyTransitionedToLockScreen == 1f &&
-                        !isQuickSettingsVisible &&
-                        isDoubleTapSettingEnabled &&
-                        !isDozing &&
-                        !isSecureLockDeviceEnabled
-                }.combine(accessibilityInteractor.isTouchExplorationEnabled) { enabled, exploring ->
-                    enabled && !exploring
-                }
+                        transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
+                        repository.isQuickSettingsVisible,
+                        isDoubleTapSettingEnabled(),
+                        repository.isDozing,
+                        secureLockDeviceInteractor.get().isSecureLockDeviceEnabled,
+                    ) {
+                        isFullyTransitionedToLockScreen,
+                        isQuickSettingsVisible,
+                        isDoubleTapSettingEnabled,
+                        isDozing,
+                        isSecureLockDeviceEnabled ->
+                        isFullyTransitionedToLockScreen == 1f &&
+                            !isQuickSettingsVisible &&
+                            isDoubleTapSettingEnabled &&
+                            !isDozing &&
+                            !isSecureLockDeviceEnabled
+                    }
+                    .combine(accessibilityInteractor.isTouchExplorationEnabled) { enabled, exploring
+                        ->
+                        enabled && !exploring
+                    }
             } else {
                 flowOf(false)
             }
@@ -300,12 +306,19 @@ constructor(
 
     private fun isDoubleTapSettingEnabled(): Flow<Boolean> {
         if (!doubleTapToSleep()) {
-            return secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN)
+            return secureSettingsRepository.boolSetting(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN
+            )
         }
         return combine(
-            secureSettingsRepository.intSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN, -1),
+            secureSettingsRepository.intSetting(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN,
+                -1,
+            ),
             secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP),
-        ) { lockScreen, legacy -> if (lockScreen == -1) legacy else lockScreen == 1 }
+        ) { lockScreen, legacy ->
+            if (lockScreen == -1) legacy else lockScreen == 1
+        }
     }
 
     private fun showSettings() {
