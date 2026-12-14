@@ -125,6 +125,98 @@ public class ExtSettings {
     public static final BoolSetting PRIVACY_INDICATOR_SENSORS = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.PRIVACY_INDICATOR_SENSORS, true);
 
+    // GraphiumOS Dynamic Island: master switch (on by default) and one switch per source
+    public static final BoolSetting DYNAMIC_ISLAND_ENABLED = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_ENABLED, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_CALLS = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_CALLS, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_MEDIA = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_MEDIA, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_TIMER_ALARM = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_TIMER_ALARM, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_CHARGING = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_CHARGING, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_PRIVACY_RECORDING = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_PRIVACY_RECORDING, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_NOTIFICATIONS = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_NOTIFICATIONS, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_CONNECTIVITY = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_CONNECTIVITY, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_HOTSPOT = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_HOTSPOT, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_VPN = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_VPN, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_BLUETOOTH = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_BLUETOOTH, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_WIFI = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_WIFI, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_FLASHLIGHT = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_FLASHLIGHT, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_DND = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_DND, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_LOW_BATTERY = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_LOW_BATTERY, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_RINGER = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_RINGER, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_AIRPLANE = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_AIRPLANE, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_BATTERY_SAVER = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_BATTERY_SAVER, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_NFC = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_NFC, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_RECORDER = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_RECORDER, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_UPDATES = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_UPDATES, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_AUTOMATION = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_AUTOMATION, true);
+
+    public static final BoolSetting DYNAMIC_ISLAND_FIREWALL = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_FIREWALL, true);
+
+    // GraphiumOS Dynamic Island appearance
+    public static final IntSetting DYNAMIC_ISLAND_ANIMATION = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_ANIMATION, 70);
+
+    public static final IntSetting DYNAMIC_ISLAND_WIDTH = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_WIDTH, 100);
+
+    public static final IntSetting DYNAMIC_ISLAND_HEIGHT = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_HEIGHT, 100);
+
+    public static final IntSetting DYNAMIC_ISLAND_OFFSET_X = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_OFFSET_X, 0);
+
+    public static final IntSetting DYNAMIC_ISLAND_OFFSET_Y = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_OFFSET_Y, 0);
+
+    public static final IntSetting DYNAMIC_ISLAND_PREVIEW = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_PREVIEW, 0);
+
+    public static final IntSetting DYNAMIC_ISLAND_TRANSIENT_SEC = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_TRANSIENT_SEC, 4);
+
     // The amount of time in milliseconds before a disconnected Wi-Fi adapter is turned off
     public static final IntSetting WIFI_AUTO_OFF = new IntSetting(
             Setting.Scope.GLOBAL, Settings.Global.WIFI_AUTO_OFF, 0 /* off by default */);

@@ -313,4 +313,6 @@
     <item type="id" name="quick_settings_container" />
     <item type="id" name="quick_settings_panel" />
     <item type="id" name="qs_footer_actions" />
+    <!-- GraphiumOS: the alpha of a status bar item that the Dynamic Island hides -->
+    <item type="id" name="island_hidden_alpha"/>
 </resources>

@@ -77,6 +77,7 @@ constructor(
             batteryController.addCallback(batteryStateListener)
         }
         privacyController.addCallback(privacyStateListener)
+        com.android.systemui.dynamicisland.IslandPrivacyRouting.addListener(islandRoutingListener)
         if (
             !Flags.statusBarIsConnectedDisplayChipControlledByConfig() ||
                 context.resources.getBoolean(R.bool.config_isStatusBarConnectedDisplayChipEnabled)
@@ -88,6 +89,7 @@ constructor(
     fun stopObserving() {
         batteryController.removeCallback(batteryStateListener)
         privacyController.removeCallback(privacyStateListener)
+        com.android.systemui.dynamicisland.IslandPrivacyRouting.removeListener(islandRoutingListener)
         connectedDisplayCollectionJob?.cancel()
     }
 
@@ -99,11 +101,29 @@ constructor(
         scope.launch(mainCoroutineContext) { scheduler.onStatusEvent(BatteryEvent(batteryLevel)) }
     }
 
+    // GraphiumOS: privacy use moved to or from the Dynamic Island; show (or take away) the chip and
+    // dot beside the battery for what is in use right now
+    private val islandRoutingListener = Runnable {
+        scope.launch(mainCoroutineContext) {
+            if (!::scheduler.isInitialized) return@launch
+            if (privacyStateListener.currentPrivacyItems.isEmpty()) {
+                scheduler.removePersistentDot()
+            } else {
+                notifyPrivacyItemsChanged(showAnimation = false)
+            }
+        }
+    }
+
     fun notifyPrivacyItemsEmpty() {
         scope.launch(mainCoroutineContext) { scheduler.removePersistentDot() }
     }
 
     fun notifyPrivacyItemsChanged(showAnimation: Boolean = true) {
+        // GraphiumOS: the Dynamic Island shows privacy use instead of the chip and the dot
+        if (com.android.systemui.dynamicisland.IslandPrivacyRouting.showsPrivacy) {
+            scope.launch(mainCoroutineContext) { scheduler.removePersistentDot() }
+            return
+        }
         // Disabling animation in case that the privacy indicator is implemented as a status bar
         // chip
         val shouldShowAnimation = showAnimation && !Flags.expandedPrivacyIndicatorsOnLargeScreen()

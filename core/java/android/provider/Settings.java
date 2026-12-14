@@ -7547,6 +7547,172 @@ public final class Settings {
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String PRIVACY_INDICATOR_SENSORS = "privacy_indicator_sensors";
 
+        /**
+         * Master switch for the GraphiumOS Dynamic Island in SystemUI. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_ENABLED = "dynamic_island_enabled";
+
+        /**
+         * Whether the Dynamic Island shows incoming and ongoing calls. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_CALLS = "dynamic_island_calls";
+
+        /**
+         * Whether the Dynamic Island shows media playback. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_MEDIA = "dynamic_island_media";
+
+        /**
+         * Whether the Dynamic Island shows timers, the stopwatch and ringing alarms. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_TIMER_ALARM = "dynamic_island_timer_alarm";
+
+        /**
+         * Whether the Dynamic Island shows charging events. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_CHARGING = "dynamic_island_charging";
+
+        /**
+         * Whether the Dynamic Island shows microphone/camera use and screen recording. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_PRIVACY_RECORDING = "dynamic_island_privacy_recording";
+
+        /**
+         * Whether the Dynamic Island shows important (ongoing or promoted) notifications. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_NOTIFICATIONS = "dynamic_island_notifications";
+
+        /**
+         * Whether the Dynamic Island shows hotspot, VPN and Bluetooth connections, the flashlight,
+         * Do Not Disturb and a low battery. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_CONNECTIVITY = "dynamic_island_connectivity";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_HOTSPOT = "dynamic_island_hotspot";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_VPN = "dynamic_island_vpn";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_BLUETOOTH = "dynamic_island_bluetooth";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_WIFI = "dynamic_island_wifi";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_FLASHLIGHT = "dynamic_island_flashlight";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_DND = "dynamic_island_dnd";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_LOW_BATTERY = "dynamic_island_low_battery";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_RINGER = "dynamic_island_ringer";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_AIRPLANE = "dynamic_island_airplane";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_BATTERY_SAVER = "dynamic_island_battery_saver";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_NFC = "dynamic_island_nfc";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_RECORDER = "dynamic_island_recorder";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_UPDATES = "dynamic_island_updates";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_AUTOMATION = "dynamic_island_automation";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_FIREWALL = "dynamic_island_firewall";
+
+        /**
+         * How lively the Dynamic Island animation is, from 0 (calm) to 100 (very bouncy). Default: 70.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_ANIMATION = "dynamic_island_animation";
+
+        /**
+         * Width of the Dynamic Island in percent of its normal width, 70 to 140. Default: 100.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_WIDTH = "dynamic_island_width";
+
+        /**
+         * Height of the Dynamic Island in percent of the status bar height, 80 to 140. Default: 100.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_HEIGHT = "dynamic_island_height";
+
+        /**
+         * Horizontal position of the Dynamic Island in percent of the screen width from the middle, -30 to 30. Default: 0.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_OFFSET_X = "dynamic_island_offset_x";
+
+        /**
+         * How far the Dynamic Island is moved down, in dp, 0 to 48. Default: 0.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_OFFSET_Y = "dynamic_island_offset_y";
+
+        /**
+         * Changes each time Settings asks for a preview of the Dynamic Island.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_PREVIEW = "dynamic_island_preview";
+
+        /**
+         * How long transient Dynamic Island alerts stay visible, in seconds (2 to 10). Default: 4.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_TRANSIENT_SEC = "dynamic_island_transient_sec";
+
         @Hide
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String SCRAMBLE_PIN_LAYOUT_PRIMARY =

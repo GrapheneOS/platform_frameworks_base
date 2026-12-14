@@ -42,4 +42,38 @@
     <string name="system_cloner_bridge_title">New notification</string>
     <string name="system_cloner_bridge_from_main">You have a new notification in your Main space</string>
     <string name="system_cloner_bridge_from_clone">You have a new notification in your Clone space</string>
+
+    <!-- Dynamic Island: Charging limits, USB-C, Ringer, Airplane, Battery Saver, NFC, Recorder, Updates, Automation & Firewall -->
+    <string name="dynamic_island_charging_limit_reached">Limit reached (<xliff:g id="percent">%1$d</xliff:g>%%)</string>
+    <string name="dynamic_island_charging_limit_active"><xliff:g id="level">%1$d</xliff:g>%% · limit <xliff:g id="limit">%2$d</xliff:g>%%</string>
+    <string name="dynamic_island_charging_until_alarm"><xliff:g id="level">%1$d</xliff:g>%% · until alarm</string>
+    <string name="dynamic_island_charge_full_once">Charge to 100%%</string>
+    <string name="dynamic_island_usb_mode_title">USB-C port</string>
+    <string name="dynamic_island_usb_mode_off">Off</string>
+    <string name="dynamic_island_usb_mode_charging_only">Charging-only</string>
+    <string name="dynamic_island_usb_mode_charging_locked">Charging-only when locked</string>
+    <string name="dynamic_island_usb_mode_charging_locked_afu">Charging-only when locked (AFU)</string>
+    <string name="dynamic_island_usb_auto_off_title">USB-C auto-off</string>
+    <string name="dynamic_island_usb_auto_off_never">Never</string>
+    <string name="dynamic_island_ringer_silent">Silent</string>
+    <string name="dynamic_island_ringer_silent_summary">Ringtone muted</string>
+    <string name="dynamic_island_ringer_vibrate">Vibrate</string>
+    <string name="dynamic_island_ringer_vibrate_summary">Sound muted</string>
+    <string name="dynamic_island_ringer_normal">Ring</string>
+    <string name="dynamic_island_ringer_normal_summary">Sound and vibrate on</string>
+    <string name="dynamic_island_ringer_unmute">Unmute</string>
+    <string name="dynamic_island_ringer_mute">Silent</string>
+    <string name="dynamic_island_airplane">Airplane mode</string>
+    <string name="dynamic_island_airplane_summary">Wireless radios off</string>
+    <string name="dynamic_island_battery_saver_on">Battery Saver</string>
+    <string name="dynamic_island_battery_saver_summary">Background limits active</string>
+    <string name="dynamic_island_nfc">NFC</string>
+    <string name="dynamic_island_nfc_summary">Tap to pay and read tags</string>
+    <string name="dynamic_island_automation_default_title">Automation rule</string>
+    <string name="dynamic_island_automation_ran">Rule triggered</string>
+    <string name="dynamic_island_automation_partial">Triggered with issues</string>
+    <string name="dynamic_island_automation_open">Open</string>
+    <string name="dynamic_island_update_ready">Restart</string>
+    <string name="dynamic_island_firewall_short">Blocked</string>
+    <string name="dynamic_island_recorder_paused">Paused</string>
 </resources>

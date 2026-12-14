@@ -125,9 +125,23 @@ public class PhoneStatusBarView extends FrameLayout {
         updateResources();
     }
 
+    // GraphiumOS: hide the items the Dynamic Island covers
+    private final Runnable mIslandListener = () ->
+            com.android.systemui.dynamicisland.IslandOccupancy.applyTo(this,
+                    com.android.systemui.dynamicisland.IslandOccupancy.getBounds());
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (com.android.systemui.dynamicisland.IslandOccupancy.getBounds() != null) {
+            post(mIslandListener);
+        }
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        com.android.systemui.dynamicisland.IslandOccupancy.addListener(mIslandListener);
         if (updateDisplayParameters()) {
             updateLayoutForCutout();
         }
@@ -141,6 +155,7 @@ public class PhoneStatusBarView extends FrameLayout {
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        com.android.systemui.dynamicisland.IslandOccupancy.removeListener(mIslandListener);
         mDisplayCutout = null;
         ViewRootImpl viewRootImpl = getViewRootImpl();
         if (viewRootImpl != null) {

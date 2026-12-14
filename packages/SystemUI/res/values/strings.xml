@@ -5469,4 +5469,56 @@
     <string name="personal_context_feedback_dont_send">Don\'t send</string>
     <!-- END PERSONAL CONTEXT FEEDBACK CONFIRMATION DIALOG -->
 
+    <!-- GraphiumOS Dynamic Island -->
+    <string name="dynamic_island_ongoing_call">Ongoing call</string>
+    <string name="dynamic_island_incoming_call">Incoming call</string>
+    <string name="dynamic_island_calling">Calling…</string>
+    <string name="dynamic_island_camera_in_use">Camera in use</string>
+    <string name="dynamic_island_microphone_in_use">Microphone in use</string>
+    <string name="dynamic_island_location_in_use">Location in use</string>
+    <string name="dynamic_island_screen_sharing">Screen shared</string>
+    <string name="dynamic_island_screen_recording">Screen recording</string>
+    <string name="dynamic_island_screen_recording_starting">Starting in <xliff:g id="seconds" example="3">%1$d</xliff:g></string>
+    <string name="dynamic_island_charging">Charging</string>
+    <string name="dynamic_island_call_mute">Mute</string>
+    <string name="dynamic_island_call_unmute">Unmute</string>
+    <string name="dynamic_island_call_speaker">Speaker</string>
+    <string name="dynamic_island_call_earpiece">Earpiece</string>
+    <string name="dynamic_island_call_bluetooth">Bluetooth</string>
+    <string name="dynamic_island_call_headset">Headset</string>
+    <string name="dynamic_island_code_received">Code received</string>
+    <string name="dynamic_island_code_short">Code</string>
+    <string name="dynamic_island_code_copy">Copy</string>
+    <string name="dynamic_island_lockdown_on">Lockdown on</string>
+    <string name="dynamic_island_lockdown_off">Lockdown off</string>
+    <string name="dynamic_island_lockdown_on_summary">Only your PIN, pattern or password unlocks the phone</string>
+    <string name="dynamic_island_lockdown_off_summary">Unlocking works as usual again</string>
+    <string name="dynamic_island_next_alarm">Alarm</string>
+    <string name="dynamic_island_usb_data_on">USB-C data on</string>
+    <string name="dynamic_island_usb_data_turns_off">Turns off by itself</string>
+    <string name="dynamic_island_usb_data_on_summary">Accessories and computers can connect</string>
+    <string name="dynamic_island_low_battery">Low battery</string>
+    <string name="dynamic_island_battery_saver">Battery Saver</string>
+    <string name="dynamic_island_flashlight">Flashlight</string>
+    <string name="dynamic_island_dnd">Do Not Disturb</string>
+    <string name="dynamic_island_on">On</string>
+    <string name="dynamic_island_turn_off">Turn off</string>
+    <string name="dynamic_island_hotspot">Hotspot</string>
+    <plurals name="dynamic_island_hotspot_devices">
+        <item quantity="one"><xliff:g id="count">%1$d</xliff:g> device connected</item>
+        <item quantity="other"><xliff:g id="count">%1$d</xliff:g> devices connected</item>
+    </plurals>
+    <string name="dynamic_island_hotspot_turn_off">Turn off</string>
+    <string name="dynamic_island_vpn">VPN</string>
+    <string name="dynamic_island_vpn_connected">Connected</string>
+    <string name="dynamic_island_bluetooth_connected">Connected</string>
+    <string name="dynamic_island_bluetooth_battery">Connected · battery <xliff:g id="level">%1$d</xliff:g>%%</string>
+    <string name="dynamic_island_wifi">Wi-Fi</string>
+    <string name="dynamic_island_wifi_connected">Connected</string>
+    <string name="dynamic_island_time_to_full">%1$s%% · full in <xliff:g id="time">%2$s</xliff:g></string>
+    <string name="dynamic_island_media_previous">Previous</string>
+    <string name="dynamic_island_media_play">Play</string>
+    <string name="dynamic_island_media_pause">Pause</string>
+    <string name="dynamic_island_media_next">Next</string>
+
 </resources>

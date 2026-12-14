@@ -70,6 +70,7 @@ import com.android.systemui.statusbar.chips.mediaprojection.domain.model.MediaPr
 import com.android.systemui.statusbar.chips.sharetoapp.ui.viewmodel.ShareToAppChipViewModel
 import com.android.systemui.statusbar.chips.ui.model.MultipleOngoingActivityChipsModel
 import com.android.systemui.statusbar.chips.ui.viewmodel.OngoingActivityChipsViewModel
+import com.android.systemui.dynamicisland.domain.interactor.DynamicIslandChipFilter
 import com.android.systemui.statusbar.chips.uievents.StatusBarChipsUiEventLogger
 import com.android.systemui.statusbar.domain.interactor.ScrollToTopInteractor
 import com.android.systemui.statusbar.events.domain.interactor.SystemStatusEventAnimationInteractor
@@ -352,6 +353,7 @@ constructor(
     private val imeIndicatorChipInteractor: ImeIndicatorChipInteractor,
     shareToAppChipViewModel: ShareToAppChipViewModel,
     @DisplayAware private val ongoingActivityChipsViewModel: OngoingActivityChipsViewModel,
+    private val dynamicIslandChipFilter: DynamicIslandChipFilter,
     quickActionChipsViewModelFactory: QuickActionChipsViewModel.Factory,
     @DisplayAware animations: SystemStatusEventAnimationInteractor,
     @DisplayAware private val statusBarContentInsetsViewModel: StatusBarContentInsetsViewModel,
@@ -520,7 +522,8 @@ constructor(
 
     private val chipsVisibilityModel: StateFlow<ChipsVisibilityModel> =
         combine(
-                ongoingActivityChipsViewModel.chips,
+                // The Dynamic Island shows some of the chips instead, when it is on
+                dynamicIslandChipFilter.filter(ongoingActivityChipsViewModel.chips),
                 homeStatusBarVisibilityInteractor.canShowOngoingActivityChips,
                 agentIconSuppressionViewModel.isAgentWhispering,
             ) { chips, canShow, isSuppressed ->

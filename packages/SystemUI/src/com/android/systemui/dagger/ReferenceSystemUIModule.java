@@ -44,6 +44,7 @@ import com.android.systemui.display.wireless.dagger.WirelessConnectedDisplaysMod
 import com.android.systemui.dock.DockManager;
 import com.android.systemui.dock.DockManagerImpl;
 import com.android.systemui.doze.DozeHost;
+import com.android.systemui.dynamicisland.dagger.DynamicIslandModule;
 import com.android.systemui.dreams.suppression.dagger.NoOpActivityRecognitionModule;
 import com.android.systemui.education.dagger.ContextualEducationModule;
 import com.android.systemui.emergency.EmergencyGestureModule;
@@ -155,6 +156,7 @@ import javax.inject.Provider;
         CoroutineDumperModule.class,
         ImeSwitcherMenuModule.class,
         DisplayPhoneModule.class,
+        DynamicIslandModule.class,
         EmergencyGestureModule.class,
         GestureModule.class,
         HeadsUpModule.class,
