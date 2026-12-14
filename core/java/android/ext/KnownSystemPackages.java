@@ -28,6 +28,7 @@ public final class KnownSystemPackages {
     @NonNull public final String launcher;
     @NonNull public final String mediaProvider;
     @Hide @NonNull public final String nfc;
+    @Hide @NonNull public final String firewall;
     @NonNull public final String permissionController;
     @NonNull public final String settings;
     @NonNull public final String setupWizard;
@@ -43,6 +44,7 @@ public final class KnownSystemPackages {
         launcher = "com.android.launcher3";
         mediaProvider = "com.android.providers.media.module";
         nfc = "com.android.nfc";
+        firewall = "com.graphium.firewall";
         permissionController = "com.android.permissioncontroller";
         settings = "com.android.settings";
         setupWizard = "app.grapheneos.setupwizard";
@@ -54,6 +56,7 @@ public final class KnownSystemPackages {
     public String getById(@KnownSystemPackage.Enum int id) {
         return switch (id) {
             case KnownSystemPackage.NFC -> nfc;
+            case KnownSystemPackage.FIREWALL -> firewall;
             case KnownSystemPackage.SETTINGS -> settings;
             case KnownSystemPackage.SETUP_WIZARD -> setupWizard;
             case KnownSystemPackage.SHELL -> shell;

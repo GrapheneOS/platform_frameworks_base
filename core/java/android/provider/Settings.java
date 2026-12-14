@@ -7468,7 +7468,8 @@ public final class Settings {
          */
         @Hide
         @Readable
-        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(restrictReads = false, readWrite = {KnownSystemPackage.SETTINGS,
+                KnownSystemPackage.FIREWALL})
         public static final String APP_TIME_ZONES = "app_time_zones";
 
         /**
@@ -14560,19 +14561,19 @@ public final class Settings {
         public static final String REMOTE_KEY_PROVISIONING_SERVER = "attest_remote_provisioner_server";
 
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.FIREWALL, readWrite = KnownSystemPackage.SETTINGS)
         public static final String RESTRICT_MEMORY_DYN_CODE_LOADING_BY_DEFAULT = "restrict_memory_dyn_code_exec";
 
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.FIREWALL, readWrite = KnownSystemPackage.SETTINGS)
         public static final String RESTRICT_STORAGE_DYN_CODE_LOADING_BY_DEFAULT = "restrict_storage_dyn_code_exec";
 
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.FIREWALL, readWrite = KnownSystemPackage.SETTINGS)
         public static final String RESTRICT_WEBVIEW_DYN_CODE_LOADING_BY_DEFAULT = "restrict_webview_dyn_code_exec";
 
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.FIREWALL, readWrite = KnownSystemPackage.SETTINGS)
         public static final String FORCE_APP_MEMTAG_BY_DEFAULT = "force_app_memtag";
 
         @Hide
@@ -14602,7 +14603,7 @@ public final class Settings {
         public static final String CERT_TRANSPARENCY_DOWNLOADER = "cert_transparency_downloader";
 
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.FIREWALL, readWrite = KnownSystemPackage.SETTINGS)
         public static final String ALLOW_CLIPBOARD_READ_BY_DEFAULT = "allow_clipboard_read";
 
         // ExtSettings END
