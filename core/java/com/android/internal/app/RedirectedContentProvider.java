@@ -57,6 +57,14 @@ public class RedirectedContentProvider extends ContentProvider {
     @Override
     public final Uri insert(Uri uri, ContentValues values) {
         if (DEBUG) Log.d(TAG, "insert from " + getCallingPackage() + "; uri " + uri + ", values " + values);
+        return insertInner(uri, values);
+    }
+
+    /**
+     * Scoped providers that support a limited set of inserts override this. Inserts are ignored
+     * by default.
+     */
+    public Uri insertInner(Uri uri, ContentValues values) {
         return null;
     }
 

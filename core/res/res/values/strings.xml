@@ -1589,6 +1589,11 @@
     <string name="permdesc_bodySensors_background" product="default">Allows the app to access body sensor data, such as heart rate, temperature, and blood oxygen percentage, while the app is in the background.</string>
 
     <!-- Title of the sensors permission, listed so the user can decide whether to allow the application to access sensor data. [CHAR LIMIT=80] -->
+    <!-- GraphiumOS: title of the permission that lets an app use the sensors also when it is not in use [CHAR LIMIT=80] -->
+    <string name="permlab_otherSensorsBackground">access sensors in the background</string>
+    <!-- GraphiumOS: description of that permission [CHAR LIMIT=NONE] -->
+    <string name="permdesc_otherSensorsBackground">Allows the app to access data from sensors (like the compass) also when it is not in use.</string>
+
     <string name="permlab_otherSensors">access sensors (like the compass)
     </string>
     <!-- Description of the sensors permission, listed so the user can decide whether to allow the application to access data from sensors. [CHAR LIMIT=NONE] -->
@@ -7544,6 +7549,13 @@
     <!-- Description of the MANAGE_AUTOMATION permission. -->
     <string name="permdesc_manageAutomation">Allows the app to create, edit and
         remove automation rules that run actions automatically when triggers occur.</string>
+
+    <!-- GraphiumOS: wake lock permission group -->
+    <string name="permgrouplab_wakeLock">Keep awake</string>
+    <string name="permgroupdesc_wakeLock">keep the device from sleeping</string>
+    <!-- GraphiumOS: NFC permission group -->
+    <string name="permgrouplab_nfc">NFC</string>
+    <string name="permgroupdesc_nfc">use NFC to read tags and communicate with nearby devices</string>
 
     <!-- Computer Control Cross-device strings -->
     <!-- Text on the toast shown on the peripheral when disconnected from the hub device [CHAR LIMIT=NONE] -->

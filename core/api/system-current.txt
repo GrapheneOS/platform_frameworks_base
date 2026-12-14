@@ -6040,7 +6040,11 @@ package android.content.pm {
     method public boolean isNone();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.content.pm.GosPackageState> CREATOR;
+    field @Nullable public final byte[] calendarScopes;
+    field @Nullable public final byte[] callLogScopes;
     field @Nullable public final byte[] contactScopes;
+    field @Nullable public final byte[] locationScopes;
+    field @Nullable public final byte[] smsScopes;
     field @Nullable public final byte[] storageScopes;
   }
 
@@ -6051,16 +6055,24 @@ package android.content.pm {
     method @NonNull public android.content.pm.GosPackageState.Editor clearFlag(int);
     method @NonNull public android.content.pm.GosPackageState.Editor clearPackageFlag(int);
     method @NonNull public android.content.pm.GosPackageState.Editor killUidAfterApply();
+    method @NonNull public android.content.pm.GosPackageState.Editor setCalendarScopes(@Nullable byte[]);
+    method @NonNull public android.content.pm.GosPackageState.Editor setCallLogScopes(@Nullable byte[]);
     method @NonNull public android.content.pm.GosPackageState.Editor setContactScopes(@Nullable byte[]);
     method @NonNull public android.content.pm.GosPackageState.Editor setFlagState(int, boolean);
     method @NonNull public android.content.pm.GosPackageState.Editor setKillUidAfterApply(boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setLocationScopes(@Nullable byte[]);
     method @NonNull public android.content.pm.GosPackageState.Editor setNotifyUidAfterApply(boolean);
     method @NonNull public android.content.pm.GosPackageState.Editor setPackageFlagState(int, boolean);
+    method @NonNull public android.content.pm.GosPackageState.Editor setSmsScopes(@Nullable byte[]);
     method @NonNull public android.content.pm.GosPackageState.Editor setStorageScopes(@Nullable byte[]);
   }
 
   public interface GosPackageStateFlag {
+    field public static final int CALENDAR_SCOPES_ENABLED = 38; // 0x26
+    field public static final int CALL_LOG_SCOPES_ENABLED = 34; // 0x22
     field public static final int CONTACT_SCOPES_ENABLED = 5; // 0x5
+    field public static final int LOCATION_SCOPES_ENABLED = 43; // 0x2b
+    field public static final int SMS_SCOPES_ENABLED = 44; // 0x2c
     field public static final int STORAGE_SCOPES_ENABLED = 0; // 0x0
   }
 
@@ -7057,16 +7069,23 @@ package android.ext {
     field public static final int EXPECTS_ALL_FILES_ACCESS = 2; // 0x2
     field public static final int EXPECTS_LEGACY_EXTERNAL_STORAGE = 8192; // 0x2000
     field public static final int EXPECTS_STORAGE_WRITE_ACCESS = 8; // 0x8
+    field public static final int HAS_ACCESS_COARSE_LOCATION_DECLARATION = 268435456; // 0x10000000
+    field public static final int HAS_ACCESS_FINE_LOCATION_DECLARATION = 134217728; // 0x8000000
     field public static final int HAS_ACCESS_MEDIA_LOCATION_DECLARATION = 256; // 0x100
     field public static final int HAS_GET_ACCOUNTS_DECLARATION = 4194304; // 0x400000
     field public static final int HAS_MANAGE_EXTERNAL_STORAGE_DECLARATION = 64; // 0x40
     field public static final int HAS_MANAGE_MEDIA_DECLARATION = 128; // 0x80
+    field public static final int HAS_READ_CALENDAR_DECLARATION = 33554432; // 0x2000000
+    field public static final int HAS_READ_CALL_LOG_DECLARATION = 8388608; // 0x800000
     field public static final int HAS_READ_CONTACTS_DECLARATION = 1048576; // 0x100000
     field public static final int HAS_READ_EXTERNAL_STORAGE_DECLARATION = 16; // 0x10
     field public static final int HAS_READ_MEDIA_AUDIO_DECLARATION = 512; // 0x200
     field public static final int HAS_READ_MEDIA_IMAGES_DECLARATION = 1024; // 0x400
     field public static final int HAS_READ_MEDIA_VIDEO_DECLARATION = 2048; // 0x800
     field public static final int HAS_READ_MEDIA_VISUAL_USER_SELECTED_DECLARATION = 4096; // 0x1000
+    field public static final int HAS_READ_SMS_DECLARATION = 536870912; // 0x20000000
+    field public static final int HAS_WRITE_CALENDAR_DECLARATION = 67108864; // 0x4000000
+    field public static final int HAS_WRITE_CALL_LOG_DECLARATION = 16777216; // 0x1000000
     field public static final int HAS_WRITE_CONTACTS_DECLARATION = 2097152; // 0x200000
     field public static final int HAS_WRITE_EXTERNAL_STORAGE_DECLARATION = 32; // 0x20
   }
@@ -7081,6 +7100,8 @@ package android.ext {
   public final class KnownSystemPackages {
     method @NonNull public static android.ext.KnownSystemPackages get(@NonNull android.content.Context);
     method @NonNull public String getById(int);
+    field @NonNull public final String calendarProvider;
+    field @NonNull public final String callLogProvider;
     field @NonNull public final String contactsProvider;
     field @NonNull public final String launcher;
     field @NonNull public final String mediaProvider;
@@ -7088,6 +7109,7 @@ package android.ext {
     field @NonNull public final String settings;
     field @NonNull public final String setupWizard;
     field @NonNull public final String shell;
+    field @NonNull public final String smsProvider;
     field @NonNull public final String systemUi;
   }
 
@@ -7120,6 +7142,85 @@ package android.ext {
 
 }
 
+package android.ext.callscopes {
+
+  public final class CallLogScope implements android.os.Parcelable {
+    ctor public CallLogScope(int, long, @Nullable String, @Nullable String, @Nullable android.net.Uri);
+    method public int describeContents();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ext.callscopes.CallLogScope> CREATOR;
+    field public static final int TYPE_CALL = 0; // 0x0
+    field public static final int TYPE_CONTACT = 1; // 0x1
+    field public static final int TYPE_COUNT = 3; // 0x3
+    field public static final int TYPE_NUMBER = 2; // 0x2
+    field @Nullable public final android.net.Uri detailsUri;
+    field public final long id;
+    field @Nullable public final String summary;
+    field @Nullable public final String title;
+    field public final int type;
+  }
+
+  public final class CallLogScopesApi {
+    method @NonNull public static android.content.Intent createConfigActivityIntent(@NonNull String);
+    field public static final String ACTION_NOTIFY_CONTENT_OBSERVERS = "android.ext.callscopes.action.NOTIFY_CONTENT_OBSERVERS";
+    field public static final String KEY_RESULT = "result";
+    field public static final String METHOD_GET_RECENT_CALLS = "get_recent_calls";
+    field public static final String METHOD_GET_VIEW_MODEL = "get_view_model";
+    field public static final String SCOPED_CALL_LOG_PROVIDER_AUTHORITY = "call_log.scoped";
+  }
+
+  public final class CallLogScopesStorage {
+    method public boolean add(int, long);
+    method @NonNull public static android.ext.callscopes.CallLogScopesStorage deserialize(@NonNull android.content.pm.GosPackageState);
+    method public int getCount();
+    method @NonNull public long[] getIds(int);
+    method public static boolean isEmpty(@NonNull android.content.pm.GosPackageState);
+    method public boolean remove(int, long);
+    method @Nullable public byte[] serialize();
+    field public static final int MAX_COUNT_PER_PACKAGE = 100; // 0x64
+  }
+
+}
+
+package android.ext.calscopes {
+
+  public final class CalendarScope implements android.os.Parcelable {
+    ctor public CalendarScope(int, long, @Nullable String, @Nullable String);
+    method public int describeContents();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ext.calscopes.CalendarScope> CREATOR;
+    field public static final int TYPE_CALENDAR = 0; // 0x0
+    field public static final int TYPE_COUNT = 2; // 0x2
+    field public static final int TYPE_EVENT = 1; // 0x1
+    field public final long id;
+    field @Nullable public final String summary;
+    field @Nullable public final String title;
+    field public final int type;
+  }
+
+  public final class CalendarScopesApi {
+    method @NonNull public static android.content.Intent createConfigActivityIntent(@NonNull String);
+    field public static final String ACTION_NOTIFY_CONTENT_OBSERVERS = "android.ext.calscopes.action.NOTIFY_CONTENT_OBSERVERS";
+    field public static final String KEY_RESULT = "result";
+    field public static final String METHOD_GET_CALENDARS = "get_calendars";
+    field public static final String METHOD_GET_UPCOMING_EVENTS = "get_upcoming_events";
+    field public static final String METHOD_GET_VIEW_MODEL = "get_view_model";
+    field public static final String SCOPED_CALENDAR_PROVIDER_AUTHORITY = "com.android.calendar.scoped";
+  }
+
+  public final class CalendarScopesStorage {
+    method public boolean add(int, long);
+    method @NonNull public static android.ext.calscopes.CalendarScopesStorage deserialize(@NonNull android.content.pm.GosPackageState);
+    method public int getCount();
+    method @NonNull public long[] getIds(int);
+    method public static boolean isEmpty(@NonNull android.content.pm.GosPackageState);
+    method public boolean remove(int, long);
+    method @Nullable public byte[] serialize();
+    field public static final int MAX_COUNT_PER_PACKAGE = 100; // 0x64
+  }
+
+}
+
 package android.ext.cscopes {
 
   public final class ContactScope implements android.os.Parcelable {
@@ -7127,8 +7228,10 @@ package android.ext.cscopes {
     method public int describeContents();
     method public void writeToParcel(@NonNull android.os.Parcel, int);
     field @NonNull public static final android.os.Parcelable.Creator<android.ext.cscopes.ContactScope> CREATOR;
+    field public static final int TYPE_ALL_EMAILS = 5; // 0x5
+    field public static final int TYPE_ALL_NUMBERS = 4; // 0x4
     field public static final int TYPE_CONTACT = 1; // 0x1
-    field public static final int TYPE_COUNT = 4; // 0x4
+    field public static final int TYPE_COUNT = 6; // 0x6
     field public static final int TYPE_EMAIL = 3; // 0x3
     field public static final int TYPE_GROUP = 0; // 0x0
     field public static final int TYPE_NUMBER = 2; // 0x2
@@ -7179,6 +7282,21 @@ package android.ext.dcl {
   public class DynCodeLoading {
     method public static void checkDexFileOpen(int, @NonNull String) throws Exception;
     method public static void checkInMemoryDexFileOpen(int);
+  }
+
+}
+
+package android.ext.locscopes {
+
+  public final class LocationScope {
+    ctor public LocationScope(double, double, float);
+    method @NonNull public static android.content.Intent createConfigActivityIntent(@NonNull String);
+    method @Nullable public static android.ext.locscopes.LocationScope deserialize(@NonNull android.content.pm.GosPackageState);
+    method public static boolean isValid(double, double, float);
+    method @NonNull public byte[] serialize();
+    field public final float accuracyMeters;
+    field public final double latitude;
+    field public final double longitude;
   }
 
 }
@@ -7249,6 +7367,46 @@ package android.ext.settings {
     ctor public StringSysProperty(@NonNull String, @NonNull java.util.function.Function<android.content.Context, String>);
     method @NonNull public String get();
     method public boolean put(@NonNull String);
+  }
+
+}
+
+package android.ext.smsscopes {
+
+  public final class SmsScope implements android.os.Parcelable {
+    ctor public SmsScope(int, long, @Nullable String, @Nullable String);
+    method public int describeContents();
+    method public void writeToParcel(@NonNull android.os.Parcel, int);
+    field @NonNull public static final android.os.Parcelable.Creator<android.ext.smsscopes.SmsScope> CREATOR;
+    field public static final int TYPE_COUNT = 2; // 0x2
+    field public static final int TYPE_OWN_MESSAGES = 1; // 0x1
+    field public static final int TYPE_THREAD = 0; // 0x0
+    field public final long id;
+    field @Nullable public final String summary;
+    field @Nullable public final String title;
+    field public final int type;
+  }
+
+  public final class SmsScopesApi {
+    method @NonNull public static android.content.Intent createConfigActivityIntent(@NonNull String);
+    field public static final String ACTION_NOTIFY_CONTENT_OBSERVERS = "android.ext.smsscopes.action.NOTIFY_CONTENT_OBSERVERS";
+    field public static final String KEY_RESULT = "result";
+    field public static final String METHOD_GET_THREADS = "get_threads";
+    field public static final String METHOD_GET_VIEW_MODEL = "get_view_model";
+    field public static final String SCOPED_MMS_PROVIDER_AUTHORITY = "mms.scoped";
+    field public static final String SCOPED_MMS_SMS_PROVIDER_AUTHORITY = "mms-sms.scoped";
+    field public static final String SCOPED_SMS_PROVIDER_AUTHORITY = "sms.scoped";
+  }
+
+  public final class SmsScopesStorage {
+    method public boolean add(int, long);
+    method @NonNull public static android.ext.smsscopes.SmsScopesStorage deserialize(@NonNull android.content.pm.GosPackageState);
+    method public int getCount();
+    method @NonNull public long[] getIds(int);
+    method public static boolean isEmpty(@NonNull android.content.pm.GosPackageState);
+    method public boolean remove(int, long);
+    method @Nullable public byte[] serialize();
+    field public static final int MAX_COUNT_PER_PACKAGE = 100; // 0x64
   }
 
 }

@@ -2031,6 +2031,8 @@ public final class LoadedApk {
                         if (GmsCompat.isEnabled()) {
                             GmcDebug.maybeLogReceiveBroadcast(receiver, intent, false);
                         }
+                        com.android.internal.app.AppFingerprintHooks
+                                .maybeSpoofBatteryIntent(intent);
                         receiver.onReceive(mContext, intent);
                     } catch (Exception e) {
                         if (ActivityThread.DEBUG_BROADCAST) Slog.i(ActivityThread.TAG,

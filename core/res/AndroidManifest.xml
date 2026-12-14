@@ -2131,6 +2131,18 @@
         android:permissionGroup="android.permission-group.UNDEFINED"
         android:label="@string/permlab_otherSensors"
         android:description="@string/permdesc_otherSensors"
+        android:backgroundPermission="android.permission.OTHER_SENSORS_BACKGROUND"
+        android:protectionLevel="dangerous" />
+
+    <!-- GraphiumOS: allows the app to access the sensors protected by
+         android.permission.OTHER_SENSORS while it is not in use. Without it, the Sensors
+         permission is "only while using the app".
+         <p>Protection level: dangerous
+         @hide -->
+    <permission android:name="android.permission.OTHER_SENSORS_BACKGROUND"
+        android:permissionGroup="android.permission-group.UNDEFINED"
+        android:label="@string/permlab_otherSensorsBackground"
+        android:description="@string/permdesc_otherSensorsBackground"
         android:protectionLevel="dangerous" />
 
     <!-- ====================================================================== -->
@@ -2865,10 +2877,19 @@
     <!-- Allows applications to perform I/O operations over NFC.
          <p>Protection level: normal
     -->
+    <!-- GraphiumOS: NFC is a special runtime permission: granted by default, can be revoked by
+         the user. -->
+    <permission-group android:name="android.permission-group.NFC"
+        android:icon="@drawable/perm_group_nearby_devices"
+        android:label="@string/permgrouplab_nfc"
+        android:description="@string/permgroupdesc_nfc"
+        android:priority="750" />
+
     <permission android:name="android.permission.NFC"
+        android:permissionGroup="android.permission-group.UNDEFINED"
         android:description="@string/permdesc_nfc"
         android:label="@string/permlab_nfc"
-        android:protectionLevel="normal" />
+        android:protectionLevel="dangerous" />
 
     <!-- Allows applications to receive NFC transaction events.
          <p>Protection level: normal
@@ -3121,10 +3142,19 @@
          from dimming.
          <p>Protection level: normal
     -->
+    <!-- GraphiumOS: WAKE_LOCK is a special runtime permission: granted by default, can be
+         revoked by the user. -->
+    <permission-group android:name="android.permission-group.WAKE_LOCK"
+        android:icon="@drawable/perm_group_sensors"
+        android:label="@string/permgrouplab_wakeLock"
+        android:description="@string/permgroupdesc_wakeLock"
+        android:priority="800" />
+
     <permission android:name="android.permission.WAKE_LOCK"
+        android:permissionGroup="android.permission-group.UNDEFINED"
         android:label="@string/permlab_wakeLock"
         android:description="@string/permdesc_wakeLock"
-        android:protectionLevel="normal|instant"
+        android:protectionLevel="dangerous|instant"
         android:permissionFlags="allowedInPrivateComputeCore" />
 
     <!--

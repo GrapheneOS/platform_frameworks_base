@@ -722,6 +722,9 @@ public class BatteryManager {
      */
     @SuppressLint("RequiresSystemPermission") // Existing API, do not enforce permission
     public boolean isCharging() {
+        if (com.android.internal.app.AppFingerprintHooks.isBatterySpoofingEnabled()) {
+            return false;
+        }
         try {
             return mBatteryStats.isCharging();
         } catch (RemoteException e) {
@@ -783,6 +786,9 @@ public class BatteryManager {
      * supported on this system or on other error.
      */
     private long queryProperty(int id) {
+        if (com.android.internal.app.AppFingerprintHooks.isBatterySpoofingEnabled()) {
+            return com.android.internal.app.AppFingerprintHooks.getSpoofedBatteryProperty(id);
+        }
         // If property is not populated in the cached state (e.g. caller lacks permission
         // or flag is disabled), break out of switch to fall through to
         // mBatteryPropertiesRegistrar.getProperty() for system_server enforcement.
@@ -1013,6 +1019,9 @@ public class BatteryManager {
      *         the computation fails
      */
     public long computeChargeTimeRemaining() {
+        if (com.android.internal.app.AppFingerprintHooks.isBatterySpoofingEnabled()) {
+            return -1; // not charging
+        }
         try {
             return mBatteryStats.computeChargeTimeRemaining();
         } catch (RemoteException e) {

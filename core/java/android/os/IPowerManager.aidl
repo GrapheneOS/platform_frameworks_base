@@ -45,6 +45,9 @@ interface IPowerManager
     void updateWakeLockCallback(IBinder lock, IWakeLockCallback callback);
     @UnsupportedAppUsage
     boolean isWakeLockLevelSupported(int level);
+    // GraphiumOS: package names of apps that currently hold an enabled wake lock.
+    // Requires DEVICE_POWER.
+    String[] getActiveWakeLockPackages();
     boolean isWakeLockLevelSupportedWithDisplayId(int level, int displayId);
     oneway void addScreenTimeoutPolicyListener(int displayId,
         IScreenTimeoutPolicyListener listener);

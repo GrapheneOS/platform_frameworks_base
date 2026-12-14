@@ -28,6 +28,17 @@ import static android.content.pm.GosPackageStateFlag.BLOCK_NATIVE_DEBUGGING;
 import static android.content.pm.GosPackageStateFlag.BLOCK_NATIVE_DEBUGGING_NON_DEFAULT;
 import static android.content.pm.GosPackageStateFlag.BLOCK_NATIVE_DEBUGGING_SUPPRESS_NOTIF;
 import static android.content.pm.GosPackageStateFlag.BLOCK_PLAY_INTEGRITY_API;
+import static android.content.pm.GosPackageStateFlag.BLOCK_PLAY_INTEGRITY_API_NON_DEFAULT;
+import static android.content.pm.GosPackageStateFlag.FORCE_COARSE_LOCATION;
+import static android.content.pm.GosPackageStateFlag.USE_UTC_TIME_ZONE_NON_DEFAULT;
+import static android.content.pm.GosPackageStateFlag.USE_UTC_TIME_ZONE;
+import static android.content.pm.GosPackageStateFlag.SPOOF_BATTERY_STATE_NON_DEFAULT;
+import static android.content.pm.GosPackageStateFlag.SPOOF_BATTERY_STATE;
+import static android.content.pm.GosPackageStateFlag.FORCE_COARSE_LOCATION_NON_DEFAULT;
+import static android.content.pm.GosPackageStateFlag.CALENDAR_SCOPES_ENABLED;
+import static android.content.pm.GosPackageStateFlag.LOCATION_SCOPES_ENABLED;
+import static android.content.pm.GosPackageStateFlag.SMS_SCOPES_ENABLED;
+import static android.content.pm.GosPackageStateFlag.CALL_LOG_SCOPES_ENABLED;
 import static android.content.pm.GosPackageStateFlag.CONTACT_SCOPES_ENABLED;
 import static android.content.pm.GosPackageStateFlag.ENABLE_EXPLOIT_PROTECTION_COMPAT_MODE;
 import static android.content.pm.GosPackageStateFlag.FORCE_MEMTAG;
@@ -53,6 +64,10 @@ import static android.content.pm.GosPackageStateFlag.USE_HARDENED_MALLOC;
 import static android.content.pm.GosPackageStateFlag.USE_HARDENED_MALLOC_NON_DEFAULT;
 import static com.android.server.pm.GosPackageStatePermission.ALLOW_CROSS_USER_PROFILE_READS;
 import static com.android.server.pm.GosPackageStatePermission.ALLOW_CROSS_USER_PROFILE_WRITES;
+import static com.android.server.pm.GosPackageStatePermission.FIELD_CALENDAR_SCOPES;
+import static com.android.server.pm.GosPackageStatePermission.FIELD_LOCATION_SCOPES;
+import static com.android.server.pm.GosPackageStatePermission.FIELD_SMS_SCOPES;
+import static com.android.server.pm.GosPackageStatePermission.FIELD_CALL_LOG_SCOPES;
 import static com.android.server.pm.GosPackageStatePermission.FIELD_CONTACT_SCOPES;
 import static com.android.server.pm.GosPackageStatePermission.FIELD_PACKAGE_FLAGS;
 import static com.android.server.pm.GosPackageStatePermission.FIELD_STORAGE_SCOPES;
@@ -76,14 +91,20 @@ class GosPackageStatePermissions {
         @GosPackageStateFlag.Enum int[] playIntegrityFlags = {
                 PLAY_INTEGRITY_API_USED_AT_LEAST_ONCE,
                 BLOCK_PLAY_INTEGRITY_API,
+                BLOCK_PLAY_INTEGRITY_API_NON_DEFAULT,
                 SUPPRESS_PLAY_INTEGRITY_API_NOTIF,
         };
 
         selfAccessPermission = builder()
                 .readFlags(STORAGE_SCOPES_ENABLED, ALLOW_ACCESS_TO_OBB_DIRECTORY,
-                        CONTACT_SCOPES_ENABLED)
+                        CONTACT_SCOPES_ENABLED, CALL_LOG_SCOPES_ENABLED,
+                        CALENDAR_SCOPES_ENABLED, LOCATION_SCOPES_ENABLED,
+                        SMS_SCOPES_ENABLED)
                 .readFlags(playIntegrityFlags)
                 .readWriteFlag(PLAY_INTEGRITY_API_USED_AT_LEAST_ONCE)
+                // read by the app itself, see AppFingerprintHooks
+                .readFlags(SPOOF_BATTERY_STATE_NON_DEFAULT, SPOOF_BATTERY_STATE,
+                        USE_UTC_TIME_ZONE_NON_DEFAULT, USE_UTC_TIME_ZONE)
                 .create();
 
         grantedPermissions = new SparseArray<>();
@@ -92,7 +113,7 @@ class GosPackageStatePermissions {
         fullPermission = full;
 
         grantedPermissions.put(Process.SHELL_UID, full);
-        if (Build.isDebuggable()) {
+        if (Build.IS_DEBUGGABLE) {
             // for root adb
             grantedPermissions.put(Process.ROOT_UID, full);
         }
@@ -104,17 +125,35 @@ class GosPackageStatePermissions {
                 .readField(FIELD_STORAGE_SCOPES)
                 .apply(ksp.mediaProvider, computer);
         builder()
-                .readFlag(CONTACT_SCOPES_ENABLED)
-                .readField(FIELD_CONTACT_SCOPES)
+                .readFlags(CONTACT_SCOPES_ENABLED, CALL_LOG_SCOPES_ENABLED,
+                        CALENDAR_SCOPES_ENABLED, LOCATION_SCOPES_ENABLED,
+                        SMS_SCOPES_ENABLED)
+                .readFields(FIELD_CALL_LOG_SCOPES)
+                // GraphiumOS: contacts created by an app that has Contact Scopes enabled are
+                // added to its scopes by ScopedContactsProvider
+                .readWriteFields(FIELD_CONTACT_SCOPES)
                 .apply(ksp.contactsProvider, computer);
         builder()
-                .readFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED)
+                .readFlag(CALENDAR_SCOPES_ENABLED)
+                .readField(FIELD_CALENDAR_SCOPES)
+                .apply(ksp.calendarProvider, computer);
+        builder()
+                .readFlag(SMS_SCOPES_ENABLED)
+                .readField(FIELD_SMS_SCOPES)
+                .apply(ksp.smsProvider, computer);
+        builder()
+                .readFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED, CALL_LOG_SCOPES_ENABLED,
+                        CALENDAR_SCOPES_ENABLED, LOCATION_SCOPES_ENABLED,
+                        SMS_SCOPES_ENABLED)
                 // user profiles are handled by the launcher instance in profile parent user
                 .crossUserPermission(ALLOW_CROSS_USER_PROFILE_READS)
                 .apply(ksp.launcher, computer);
         builder()
-                .readWriteFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED)
-                .readWriteFields(FIELD_STORAGE_SCOPES, FIELD_CONTACT_SCOPES,
+                .readWriteFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED, CALL_LOG_SCOPES_ENABLED,
+                        CALENDAR_SCOPES_ENABLED, LOCATION_SCOPES_ENABLED,
+                        SMS_SCOPES_ENABLED)
+                .readWriteFields(FIELD_STORAGE_SCOPES, FIELD_CONTACT_SCOPES, FIELD_CALL_LOG_SCOPES,
+                        FIELD_CALENDAR_SCOPES, FIELD_LOCATION_SCOPES, FIELD_SMS_SCOPES,
                         FIELD_PACKAGE_FLAGS)
                 // in some cases PermissionController handles user profile from profile parent user
                 .crossUserPermission(ALLOW_CROSS_USER_PROFILE_READS)
@@ -151,11 +190,19 @@ class GosPackageStatePermissions {
                 ALLOW_CLIPBOARD_READ_NON_DEFAULT,
                 ALLOW_CLIPBOARD_READ,
                 SUPPRESS_CLIPBOARD_ACCESS_DENIAL_NOTIF,
+                FORCE_COARSE_LOCATION_NON_DEFAULT,
+                FORCE_COARSE_LOCATION,
+                SPOOF_BATTERY_STATE_NON_DEFAULT,
+                SPOOF_BATTERY_STATE,
+                USE_UTC_TIME_ZONE_NON_DEFAULT,
+                USE_UTC_TIME_ZONE,
         };
         builder()
                 .readWriteFlags(settingsReadWriteFlags)
                 .readWriteFlags(playIntegrityFlags)
-                .readFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED)
+                .readFlags(STORAGE_SCOPES_ENABLED, CONTACT_SCOPES_ENABLED, CALL_LOG_SCOPES_ENABLED,
+                        CALENDAR_SCOPES_ENABLED, LOCATION_SCOPES_ENABLED,
+                        SMS_SCOPES_ENABLED)
                 .readFields(FIELD_PACKAGE_FLAGS)
                 .crossUserPermission(ALLOW_CROSS_USER_PROFILE_READS)
                 .crossUserPermission(ALLOW_CROSS_USER_PROFILE_WRITES)

@@ -2074,9 +2074,17 @@ class PermissionService(private val service: AccessCheckingService) :
         userId: Int,
         restorePregrants: Boolean,
     ) {
+        // Reset special runtime permissions (Network, Sensors) to their install-time defaults too.
+        // This reads settings, so it's done before taking the state lock.
+        val specialPermDefaults =
+            SpecialRuntimePermUtils.getAll().associateWith { perm ->
+                SpecialRuntimePermUtils.shouldAutoGrant(
+                    context, androidPackage.packageName, userId, perm)
+            }
         service.mutateState {
             with(policy) {
-                resetRuntimePermissions(androidPackage.packageName, userId, restorePregrants)
+                resetRuntimePermissions(
+                    androidPackage.packageName, userId, restorePregrants, specialPermDefaults)
             }
             with(devicePolicy) { resetRuntimePermissions(androidPackage.packageName, userId) }
         }

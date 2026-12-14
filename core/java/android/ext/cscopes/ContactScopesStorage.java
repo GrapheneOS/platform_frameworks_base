@@ -134,6 +134,12 @@ public final class ContactScopesStorage {
                 int type = s.readByte();
                 int cnt = s.readInt();
 
+                if (type < 0 || type >= ContactScope.TYPE_COUNT || cnt < 0
+                        || cnt > MAX_COUNT_PER_PACKAGE) {
+                    Log.e(TAG, "invalid entry: type " + type + ", count " + cnt);
+                    return new ContactScopesStorage();
+                }
+
                 long[] ids = new long[cnt];
 
                 for (int i = 0; i < cnt; ++i) {

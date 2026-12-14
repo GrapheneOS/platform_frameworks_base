@@ -101,6 +101,9 @@ constructor(
     var mediaProjectionAvailable = isMediaProjectionEnabled()
         private set
 
+    private var sensorsAvailable =
+        android.ext.settings.ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
+
     private val devicePropertiesChangedListener =
         DeviceConfig.OnPropertiesChangedListener { properties ->
             if (DeviceConfig.NAMESPACE_PRIVACY == properties.namespace) {
@@ -130,6 +133,25 @@ constructor(
             DeviceConfig.NAMESPACE_PRIVACY,
             uiExecutor,
             devicePropertiesChangedListener,
+        )
+        context.contentResolver.registerContentObserver(
+            android.provider.Settings.Secure.getUriFor(
+                android.provider.Settings.Secure.PRIVACY_INDICATOR_SENSORS
+            ),
+            false,
+            object : android.database.ContentObserver(null) {
+                override fun onChange(selfChange: Boolean) {
+                    uiExecutor.execute {
+                        val sensors =
+                            android.ext.settings.ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)
+                        if (sensors != sensorsAvailable) {
+                            sensorsAvailable = sensors
+                            callbacks.forEach { it.get()?.onFlagLocationChanged(locationAvailable) }
+                        }
+                    }
+                }
+            },
+            android.os.UserHandle.USER_ALL,
         )
     }
 

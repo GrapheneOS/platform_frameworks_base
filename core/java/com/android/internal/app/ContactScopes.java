@@ -32,7 +32,7 @@ public class ContactScopes {
                 return;
             }
 
-            if (ps.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
+            if (ps != null && ps.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
                 gosPsDerivedFlags = ps.derivedFlags;
                 {
                     var col = new ContentObserverList();

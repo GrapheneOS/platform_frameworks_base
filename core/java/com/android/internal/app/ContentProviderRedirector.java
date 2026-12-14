@@ -36,6 +36,15 @@ public class ContentProviderRedirector {
             t = ContactScopes.maybeTranslateAuthority(auth);
         }
         if (t == null) {
+            t = CallLogScopes.maybeTranslateAuthority(auth);
+        }
+        if (t == null) {
+            t = CalendarScopes.maybeTranslateAuthority(auth);
+        }
+        if (t == null) {
+            t = SmsScopes.maybeTranslateAuthority(auth);
+        }
+        if (t == null) {
             t = GservicesFlags.maybeTranslateAuthority(auth);
         }
 
@@ -53,6 +62,15 @@ public class ContentProviderRedirector {
         if (ContactScopes.maybeInterceptRegisterContentObserver(uri, observer)) {
             return true;
         }
+        if (CallLogScopes.maybeInterceptRegisterContentObserver(uri, observer)) {
+            return true;
+        }
+        if (CalendarScopes.maybeInterceptRegisterContentObserver(uri, observer)) {
+            return true;
+        }
+        if (SmsScopes.maybeInterceptRegisterContentObserver(uri, observer)) {
+            return true;
+        }
 
         return false;
     }
@@ -63,6 +81,15 @@ public class ContentProviderRedirector {
         }
 
         if (ContactScopes.maybeInterceptUnregisterContentObserver(observer)) {
+            return true;
+        }
+        if (CallLogScopes.maybeInterceptUnregisterContentObserver(observer)) {
+            return true;
+        }
+        if (CalendarScopes.maybeInterceptUnregisterContentObserver(observer)) {
+            return true;
+        }
+        if (SmsScopes.maybeInterceptUnregisterContentObserver(observer)) {
             return true;
         }
 
@@ -76,6 +103,15 @@ public class ContentProviderRedirector {
         }
 
         if (ContactScopes.shouldSkipNotifyChange(uri)) {
+            return true;
+        }
+        if (CallLogScopes.shouldSkipNotifyChange(uri)) {
+            return true;
+        }
+        if (CalendarScopes.shouldSkipNotifyChange(uri)) {
+            return true;
+        }
+        if (SmsScopes.shouldSkipNotifyChange(uri)) {
             return true;
         }
 

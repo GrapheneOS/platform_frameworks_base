@@ -21,7 +21,11 @@ import android.annotation.NonNull;
 import android.annotation.SystemApi;
 import android.app.compat.gms.GmsCompat;
 
+import com.android.internal.app.CalendarScopes;
+import com.android.internal.app.CallLogScopes;
 import com.android.internal.app.ContactScopes;
+import com.android.internal.app.LocationScopes;
+import com.android.internal.app.SmsScopes;
 import com.android.internal.app.StorageScopesAppHooks;
 import com.android.internal.gmscompat.GmsCompatConfig;
 import com.android.internal.gmscompat.GmsHooks;
@@ -45,6 +49,22 @@ public class AppPermissionUtils {
         }
 
         if (ContactScopes.shouldSpoofSelfPermissionCheck(permName)) {
+            return true;
+        }
+
+        if (CallLogScopes.shouldSpoofSelfPermissionCheck(permName)) {
+            return true;
+        }
+
+        if (CalendarScopes.shouldSpoofSelfPermissionCheck(permName)) {
+            return true;
+        }
+
+        if (LocationScopes.shouldSpoofSelfPermissionCheck(permName)) {
+            return true;
+        }
+
+        if (SmsScopes.shouldSpoofSelfPermissionCheck(permName)) {
             return true;
         }
 
@@ -72,6 +92,22 @@ public class AppPermissionUtils {
             return true;
         }
 
+        if (CallLogScopes.shouldSpoofSelfAppOpCheck(op)) {
+            return true;
+        }
+
+        if (CalendarScopes.shouldSpoofSelfAppOpCheck(op)) {
+            return true;
+        }
+
+        if (LocationScopes.shouldSpoofSelfAppOpCheck(op)) {
+            return true;
+        }
+
+        if (SmsScopes.shouldSpoofSelfAppOpCheck(op)) {
+            return true;
+        }
+
         return false;
     }
 
@@ -91,6 +127,9 @@ public class AppPermissionUtils {
     }
 
     private static int getSpoofablePermissionDflag(GosPackageState ps, String perm, boolean forRequestDialog) {
+        if (ps == null) {
+            return 0;
+        }
         if (ps.hasFlag(GosPackageStateFlag.STORAGE_SCOPES_ENABLED)) {
             int permDflag = StorageScopesAppHooks.getSpoofablePermissionDflag(perm);
             if (permDflag != 0) {
@@ -105,6 +144,34 @@ public class AppPermissionUtils {
 
         if (ps.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
             int permDflag = ContactScopes.getSpoofablePermissionDflag(perm);
+            if (permDflag != 0) {
+                return permDflag;
+            }
+        }
+
+        if (ps.hasFlag(GosPackageStateFlag.CALL_LOG_SCOPES_ENABLED)) {
+            int permDflag = CallLogScopes.getSpoofablePermissionDflag(perm);
+            if (permDflag != 0) {
+                return permDflag;
+            }
+        }
+
+        if (ps.hasFlag(GosPackageStateFlag.CALENDAR_SCOPES_ENABLED)) {
+            int permDflag = CalendarScopes.getSpoofablePermissionDflag(perm);
+            if (permDflag != 0) {
+                return permDflag;
+            }
+        }
+
+        if (ps.hasFlag(GosPackageStateFlag.LOCATION_SCOPES_ENABLED)) {
+            int permDflag = LocationScopes.getSpoofablePermissionDflag(perm);
+            if (permDflag != 0) {
+                return permDflag;
+            }
+        }
+
+        if (ps.hasFlag(GosPackageStateFlag.SMS_SCOPES_ENABLED)) {
+            int permDflag = SmsScopes.getSpoofablePermissionDflag(perm);
             if (permDflag != 0) {
                 return permDflag;
             }

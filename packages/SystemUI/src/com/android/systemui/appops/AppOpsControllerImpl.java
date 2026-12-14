@@ -127,7 +127,9 @@ public class AppOpsControllerImpl extends BroadcastReceiver implements AppOpsCon
     };
 
     protected static final int[] OPS_OTHERS = new int[] {
-            AppOpsManager.OP_SYSTEM_ALERT_WINDOW
+            AppOpsManager.OP_SYSTEM_ALERT_WINDOW,
+            // GraphiumOS: sensors indicator, see AppOpsPrivacyItemMonitor
+            AppOpsManager.OP_OTHER_SENSORS
     };
 
     protected static final int[] OPS = concatOps(OPS_MIC, OPS_CAMERA, OPS_LOC, OPS_OTHERS);

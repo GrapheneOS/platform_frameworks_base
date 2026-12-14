@@ -1863,6 +1863,21 @@ public final class PowerManager {
     }
 
     /**
+     * Returns the package names of apps (not system processes) that currently hold an enabled
+     * wake lock, used by the SystemUI wake lock indicator.
+     */
+    @Hide
+    @RequiresPermission(android.Manifest.permission.DEVICE_POWER)
+    @NonNull
+    public String[] getActiveWakeLockPackages() {
+        try {
+            return mService.getActiveWakeLockPackages();
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /**
      * Adds a listener to be notified about changes in screen timeout policy.
      *
      * <p>The screen timeout policy determines the behavior of the device's screen

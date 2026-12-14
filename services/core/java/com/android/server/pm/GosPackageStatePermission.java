@@ -25,9 +25,14 @@ class GosPackageStatePermission {
     static final int FIELD_STORAGE_SCOPES = 0;
     static final int FIELD_CONTACT_SCOPES = 1;
     static final int FIELD_PACKAGE_FLAGS = 2;
+    static final int FIELD_CALL_LOG_SCOPES = 3;
+    static final int FIELD_CALENDAR_SCOPES = 4;
+    static final int FIELD_LOCATION_SCOPES = 5;
+    static final int FIELD_SMS_SCOPES = 6;
 
     @IntDef(prefix = "FIELD_", value = {
-            FIELD_STORAGE_SCOPES, FIELD_CONTACT_SCOPES, FIELD_PACKAGE_FLAGS
+            FIELD_STORAGE_SCOPES, FIELD_CONTACT_SCOPES, FIELD_PACKAGE_FLAGS, FIELD_CALL_LOG_SCOPES,
+            FIELD_CALENDAR_SCOPES, FIELD_LOCATION_SCOPES, FIELD_SMS_SCOPES
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface Field {}
@@ -214,6 +219,10 @@ class GosPackageStatePermission {
                 , canReadField(FIELD_PACKAGE_FLAGS) ? ps.packageFlagStorage : default_.packageFlagStorage
                 , canReadField(FIELD_STORAGE_SCOPES) ? ps.storageScopes : default_.storageScopes
                 , canReadField(FIELD_CONTACT_SCOPES) ? ps.contactScopes : default_.contactScopes
+                , canReadField(FIELD_CALL_LOG_SCOPES) ? ps.callLogScopes : default_.callLogScopes
+                , canReadField(FIELD_CALENDAR_SCOPES) ? ps.calendarScopes : default_.calendarScopes
+                , canReadField(FIELD_LOCATION_SCOPES) ? ps.locationScopes : default_.locationScopes
+                , canReadField(FIELD_SMS_SCOPES) ? ps.smsScopes : default_.smsScopes
         );
         if (default_.equals(res)) {
             return default_;
@@ -235,6 +244,10 @@ class GosPackageStatePermission {
                 , canWriteField(FIELD_PACKAGE_FLAGS) ? update.packageFlagStorage : current.packageFlagStorage
                 , canWriteField(FIELD_STORAGE_SCOPES) ? update.storageScopes : current.storageScopes
                 , canWriteField(FIELD_CONTACT_SCOPES) ? update.contactScopes : current.contactScopes
+                , canWriteField(FIELD_CALL_LOG_SCOPES) ? update.callLogScopes : current.callLogScopes
+                , canWriteField(FIELD_CALENDAR_SCOPES) ? update.calendarScopes : current.calendarScopes
+                , canWriteField(FIELD_LOCATION_SCOPES) ? update.locationScopes : current.locationScopes
+                , canWriteField(FIELD_SMS_SCOPES) ? update.smsScopes : current.smsScopes
         );
         var default_ = GosPackageState.DEFAULT;
         if (default_.equals(res)) {

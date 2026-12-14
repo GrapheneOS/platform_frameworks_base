@@ -2045,12 +2045,19 @@ public class AppOpsManager {
             AppOpEnums.APP_OP_START_ACTIVITIES_ON_LOGIN_SCREEN;
 
     /**
+     * GraphiumOS: use of sensors that are protected by the Sensors (OTHER_SENSORS) permission,
+     * noted by SensorService when an app enables such a sensor.
+     */
+    @Hide
+    public static final int OP_OTHER_SENSORS = AppOpEnums.APP_OP_OTHER_SENSORS;
+
+    /**
      * Total number of defined app ops.
      */
     @Hide
     @UnsupportedAppUsage(maxTargetSdk = Build.VERSION_CODES.R, trackingBug = 170729553)
     // CHECKSTYLE:OFF Unsupported app usage
-    public static final int _NUM_OP = 183;
+    public static final int _NUM_OP = 184;
     // CHECKSTYLE:ON Unsupported app usage
 
     /**
@@ -2237,6 +2244,7 @@ public class AppOpsManager {
             OPSTR_MANAGE_CONTACTS,
             OPSTR_MANAGE_ASSISTANT_AUDIO,
             OPSTR_START_ACTIVITIES_ON_LOGIN_SCREEN,
+            OPSTR_OTHER_SENSORS,
     })
     public @interface AppOpString {}
 
@@ -3206,6 +3214,12 @@ public class AppOpsManager {
     public static final String OPSTR_START_ACTIVITIES_ON_LOGIN_SCREEN =
             "android:start_activities_on_login_screen";
 
+    /**
+     * GraphiumOS: use of sensors protected by the Sensors permission.
+     */
+    @Hide
+    public static final String OPSTR_OTHER_SENSORS = "android:other_sensors";
+
     /** {@link #sAppOpsToNote} not initialized yet for this op */
     private static final byte SHOULD_COLLECT_NOTE_OP_NOT_INITIALIZED = 0;
     /** Should not collect noting of this app-op in {@link #sAppOpsToNote} */
@@ -3992,6 +4006,13 @@ public class AppOpsManager {
                 AppOpInfo.PCC_MODE_INHERIT)
                 .setPermission(android.multiuser.Flags.loginScreenAllowlistActivitiesPermission()
                         ? android.Manifest.permission.START_ACTIVITIES_ON_LOGIN_SCREEN : null)
+                .build(),
+        // GraphiumOS: noted by SensorService, for usage history and the privacy indicator.
+        // Access itself is enforced by SensorService with the OTHER_SENSORS permission.
+        new AppOpInfo.Builder(OP_OTHER_SENSORS, OPSTR_OTHER_SENSORS, "OTHER_SENSORS",
+                AppOpInfo.PCC_MODE_INHERIT)
+                .setPermission(Manifest.permission.OTHER_SENSORS)
+                .setDefaultMode(AppOpsManager.MODE_ALLOWED)
                 .build(),
     };
 

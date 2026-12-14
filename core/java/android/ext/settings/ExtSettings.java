@@ -43,6 +43,31 @@ public class ExtSettings {
             // also accessed in native code, in frameworks/native/cmds/servicemanager/Access.cpp
             "persist.sys.allow_google_apps_special_access_to_accelerators", true);
 
+    public static final BoolSetting BLOCK_PLAY_INTEGRITY_API_BY_DEFAULT = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.BLOCK_PLAY_INTEGRITY_API_BY_DEFAULT, false);
+
+    public static final BoolSetting HIDE_OTHER_APPS_INSTALL_DETAILS = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.HIDE_OTHER_APPS_INSTALL_DETAILS, false);
+
+    public static final BoolSetting FORCE_COARSE_LOCATION_BY_DEFAULT = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.FORCE_COARSE_LOCATION_BY_DEFAULT, false);
+
+    public static final BoolSetting SPOOF_BATTERY_STATE_BY_DEFAULT = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SPOOF_BATTERY_STATE_BY_DEFAULT, false);
+
+    public static final BoolSetting USE_UTC_TIME_ZONE_BY_DEFAULT = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.USE_UTC_TIME_ZONE_BY_DEFAULT, false);
+
+    public static final BoolSetting OTHER_SENSORS_OFF = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.OTHER_SENSORS_OFF, false);
+
+    // Time zone of each app that has the per-app time zone switch on: "package=zoneId;..."
+    public static final StringSetting APP_TIME_ZONES = new StringSetting(
+            Setting.Scope.PER_USER, Settings.Secure.APP_TIME_ZONES, "");
+
+    public static final BoolSetting PRIVACY_INDICATOR_SENSORS = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.PRIVACY_INDICATOR_SENSORS, true);
+
     // The amount of time in milliseconds before a disconnected Wi-Fi adapter is turned off
     public static final IntSetting WIFI_AUTO_OFF = new IntSetting(
             Setting.Scope.GLOBAL, Settings.Global.WIFI_AUTO_OFF, 0 /* off by default */);

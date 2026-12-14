@@ -1,0 +1,85 @@
+/*
+ * Copyright (C) 2026 GraphiumOS
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.android.systemui.qs.tiles
+
+import com.android.systemui.qs.QsEventLogger
+import com.android.systemui.qs.pipeline.shared.TileSpec
+import com.android.systemui.qs.shared.model.TileCategory
+import com.android.systemui.qs.tileimpl.QSTileImpl
+import com.android.systemui.qs.tiles.base.shared.model.QSTileConfig
+import com.android.systemui.qs.tiles.base.shared.model.QSTileUIConfig
+import com.android.systemui.res.R
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.multibindings.IntoMap
+import dagger.multibindings.StringKey
+
+/** GraphiumOS Quick Settings tiles. */
+@Module
+interface GraphiumTilesModule {
+
+    @Binds
+    @IntoMap
+    @StringKey(SensorsOffTile.TILE_SPEC)
+    fun bindSensorsOffTile(tile: SensorsOffTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(WakeLocksTile.TILE_SPEC)
+    fun bindWakeLocksTile(tile: WakeLocksTile): QSTileImpl<*>
+
+    companion object {
+        private fun config(
+            spec: String,
+            iconRes: Int,
+            labelRes: Int,
+            category: TileCategory,
+            uiEventLogger: QsEventLogger,
+        ) =
+            QSTileConfig(
+                tileSpec = TileSpec.create(spec),
+                uiConfig = QSTileUIConfig.Resource(iconRes = iconRes, labelRes = labelRes),
+                instanceId = uiEventLogger.getNewInstanceId(),
+                category = category,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(SensorsOffTile.TILE_SPEC)
+        fun provideSensorsOffTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                SensorsOffTile.TILE_SPEC,
+                R.drawable.ic_qs_sensors_off,
+                R.string.quick_settings_sensors_off_label,
+                TileCategory.PRIVACY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(WakeLocksTile.TILE_SPEC)
+        fun provideWakeLocksTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                WakeLocksTile.TILE_SPEC,
+                R.drawable.ic_qs_wake_locks,
+                R.string.quick_settings_wake_locks_label,
+                TileCategory.UTILITIES,
+                uiEventLogger,
+            )
+    }
+}

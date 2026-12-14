@@ -81,7 +81,9 @@ constructor(
             )
         val OPS_LOCATION =
             intArrayOf(AppOpsManager.OP_FINE_LOCATION, AppOpsManager.OP_COARSE_LOCATION)
-        val OPS = OPS_MIC_CAMERA + OPS_LOCATION
+        // GraphiumOS: shown together with location, as both are noted (not started) ops
+        val OPS_SENSORS = intArrayOf(AppOpsManager.OP_OTHER_SENSORS)
+        val OPS = OPS_MIC_CAMERA + OPS_LOCATION + OPS_SENSORS
         val USER_INDEPENDENT_OPS =
             intArrayOf(AppOpsManager.OP_PHONE_CALL_CAMERA, AppOpsManager.OP_PHONE_CALL_MICROPHONE)
     }
@@ -366,7 +368,7 @@ constructor(
 
     @GuardedBy("lock")
     private fun privacyItemForAppOpEnabledLocked(code: Int): Boolean {
-        if (code in OPS_LOCATION) {
+        if (code in OPS_LOCATION || code in OPS_SENSORS) {
             return locationAvailable
         } else if (code in OPS_MIC_CAMERA) {
             return micCameraAvailable
@@ -386,6 +388,13 @@ constructor(
                 AppOpsManager.OP_CAMERA -> PrivacyType.TYPE_CAMERA
                 AppOpsManager.OP_FINE_LOCATION,
                 AppOpsManager.OP_COARSE_LOCATION -> PrivacyType.TYPE_LOCATION
+                // "Sensors indicator" setting can hide sensor use.
+                AppOpsManager.OP_OTHER_SENSORS ->
+                    if (android.ext.settings.ExtSettings.PRIVACY_INDICATOR_SENSORS.get(context)) {
+                        PrivacyType.TYPE_SENSORS
+                    } else {
+                        return null
+                    }
                 AppOpsManager.OP_PHONE_CALL_MICROPHONE,
                 AppOpsManager.OP_RECEIVE_AMBIENT_TRIGGER_AUDIO,
                 AppOpsManager.OP_RECEIVE_EXPLICIT_USER_INTERACTION_AUDIO,

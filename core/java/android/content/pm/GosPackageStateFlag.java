@@ -41,6 +41,17 @@ public interface GosPackageStateFlag {
     @Hide int ALLOW_CLIPBOARD_READ_NON_DEFAULT = 31;
     @Hide int ALLOW_CLIPBOARD_READ = 32;
     @Hide int SUPPRESS_CLIPBOARD_ACCESS_DENIAL_NOTIF = 33;
+    /* SysApi */ int CALL_LOG_SCOPES_ENABLED = 34;
+    @Hide int BLOCK_PLAY_INTEGRITY_API_NON_DEFAULT = 35;
+    @Hide int FORCE_COARSE_LOCATION_NON_DEFAULT = 36;
+    @Hide int FORCE_COARSE_LOCATION = 37;
+    /* SysApi */ int CALENDAR_SCOPES_ENABLED = 38;
+    @Hide int SPOOF_BATTERY_STATE_NON_DEFAULT = 39;
+    @Hide int SPOOF_BATTERY_STATE = 40;
+    @Hide int USE_UTC_TIME_ZONE_NON_DEFAULT = 41;
+    @Hide int USE_UTC_TIME_ZONE = 42;
+    /* SysApi */ int LOCATION_SCOPES_ENABLED = 43;
+    /* SysApi */ int SMS_SCOPES_ENABLED = 44;
 
     @Hide
     @IntDef(value = {
@@ -74,6 +85,17 @@ public interface GosPackageStateFlag {
             ALLOW_CLIPBOARD_READ_NON_DEFAULT,
             ALLOW_CLIPBOARD_READ,
             SUPPRESS_CLIPBOARD_ACCESS_DENIAL_NOTIF,
+            CALL_LOG_SCOPES_ENABLED,
+            BLOCK_PLAY_INTEGRITY_API_NON_DEFAULT,
+            FORCE_COARSE_LOCATION_NON_DEFAULT,
+            FORCE_COARSE_LOCATION,
+            CALENDAR_SCOPES_ENABLED,
+            SPOOF_BATTERY_STATE_NON_DEFAULT,
+            SPOOF_BATTERY_STATE,
+            USE_UTC_TIME_ZONE_NON_DEFAULT,
+            USE_UTC_TIME_ZONE,
+            LOCATION_SCOPES_ENABLED,
+            SMS_SCOPES_ENABLED,
     })
     @Retention(RetentionPolicy.SOURCE)
     @interface Enum {}

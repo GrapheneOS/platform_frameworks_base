@@ -1583,6 +1583,11 @@ public class ComputerEngine implements Computer {
             packageInfo.packageName = packageInfo.applicationInfo.packageName =
                     resolveExternalPackageName(p);
 
+            if (shouldHideInstallDetails(ps, callingUid)) {
+                packageInfo.firstInstallTime = packageInfo.lastUpdateTime =
+                        com.android.server.pm.ext.InstallDetailsHiding.PLACEHOLDER_TIME;
+            }
+
             if (Flags.provideInfoOfApkInApex()) {
                 final String apexModuleName =  ps.getApexModuleName();
                 if (apexModuleName != null) {
@@ -1608,6 +1613,10 @@ public class ComputerEngine implements Computer {
             pi.sharedUserId = (sharedUser != null) ? sharedUser.getName() : null;
             pi.firstInstallTime = state.getFirstInstallTimeMillis();
             pi.lastUpdateTime = ps.getLastUpdateTime();
+            if (shouldHideInstallDetails(ps, callingUid)) {
+                pi.firstInstallTime = pi.lastUpdateTime =
+                        com.android.server.pm.ext.InstallDetailsHiding.PLACEHOLDER_TIME;
+            }
 
             ApplicationInfo ai = new ApplicationInfo();
             ai.packageName = ps.getPackageName();
@@ -5393,7 +5402,32 @@ public class ComputerEngine implements Computer {
             return null;
         }
 
+        if (shouldHideInstallDetails(ps, callingUid)) {
+            return InstallSource.EMPTY;
+        }
+
         return ps.getInstallSource();
+    }
+
+    /**
+     * Whether install times and the installer of {@code ps} are hidden from the caller, see
+     * {@link com.android.server.pm.ext.InstallDetailsHiding}.
+     */
+    private boolean shouldHideInstallDetails(PackageStateInternal ps, int callingUid) {
+        if (!com.android.server.pm.ext.InstallDetailsHiding.isEnabled()) {
+            return false;
+        }
+        int callingAppId = UserHandle.getAppId(callingUid);
+        if (callingAppId < Process.FIRST_APPLICATION_UID || callingAppId == ps.getAppId()) {
+            return false;
+        }
+        SettingBase callingSetting = mSettings.getSettingBase(callingAppId);
+        if (callingSetting == null) {
+            return true;
+        }
+        // system apps (including updated ones), e.g. app stores and the launcher, keep the real
+        // values
+        return (callingSetting.getFlags() & ApplicationInfo.FLAG_SYSTEM) == 0;
     }
 
     @Override

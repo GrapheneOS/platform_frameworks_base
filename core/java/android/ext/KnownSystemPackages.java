@@ -22,6 +22,9 @@ public final class KnownSystemPackages {
     }
 
     @NonNull public final String contactsProvider;
+    @NonNull public final String callLogProvider;
+    @NonNull public final String calendarProvider;
+    @NonNull public final String smsProvider;
     @NonNull public final String launcher;
     @NonNull public final String mediaProvider;
     @Hide @NonNull public final String nfc;
@@ -34,6 +37,9 @@ public final class KnownSystemPackages {
     private KnownSystemPackages(Context ctx) {
         Resources res = ctx.getResources();
         contactsProvider = "com.android.providers.contacts";
+        callLogProvider = "com.android.providers.contacts";
+        calendarProvider = "com.android.providers.calendar";
+        smsProvider = "com.android.providers.telephony";
         launcher = "com.android.launcher3";
         mediaProvider = "com.android.providers.media.module";
         nfc = "com.android.nfc";

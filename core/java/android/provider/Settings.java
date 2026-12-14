@@ -7462,6 +7462,23 @@ public final class Settings {
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String SCREENSHOT_TIMESTAMP_EXIF = "screenshot_timestamp_exif";
 
+        /**
+         * The time zone of each app that has the per-app time zone switch on, as
+         * "package=zoneId;package=zoneId". Apps read their own entry; only Settings writes it.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String APP_TIME_ZONES = "app_time_zones";
+
+        /**
+         * Whether the status bar privacy indicator shows apps using sensors that need the Sensors
+         * permission. Default: on.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String PRIVACY_INDICATOR_SENSORS = "privacy_indicator_sensors";
+
         @Hide
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String SCRAMBLE_PIN_LAYOUT_PRIMARY =
@@ -14464,6 +14481,75 @@ public final class Settings {
         @Hide
         @Protected(readWrite = KnownSystemPackage.SETTINGS)
         public static final String BLUETOOTH_AUTO_OFF = "bluetooth_off_timeout";
+
+        /**
+         * Whether the Play Integrity API is blocked for apps that don't have a per-app choice.
+         * Readable by apps, since it's checked in the app's own process.
+         */
+        @Hide
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BLOCK_PLAY_INTEGRITY_API_BY_DEFAULT =
+                "block_play_integrity_api_by_default";
+
+        /**
+         * Whether regular apps see placeholder install and update times, and no installer, for
+         * other apps.
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String HIDE_OTHER_APPS_INSTALL_DETAILS =
+                "hide_other_apps_install_details";
+
+        /**
+         * Give apps only approximate location unless they have their own choice.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String FORCE_COARSE_LOCATION_BY_DEFAULT =
+                "force_coarse_location_by_default";
+
+        /**
+         * Hide the real battery state from apps unless they have their own choice.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SPOOF_BATTERY_STATE_BY_DEFAULT =
+                "spoof_battery_state_by_default";
+
+        /**
+         * Give apps a UTC time zone unless they have their own choice.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String USE_UTC_TIME_ZONE_BY_DEFAULT =
+                "use_utc_time_zone_by_default";
+
+        /**
+         * When enabled, apps can't use sensors that are protected by the Sensors (OTHER_SENSORS)
+         * permission, e.g. the accelerometer and the gyroscope.
+         */
+        @Hide
+        @Protected(readWrite = {KnownSystemPackage.SETTINGS, KnownSystemPackage.SYSTEM_UI})
+        public static final String OTHER_SENSORS_OFF = "other_sensors_off";
+
+        /**
+         * Time in milliseconds after which the USB-C port is switched back from "On" to the mode
+         * it was in before, or 0 for never.
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String USBC_PORT_AUTO_REVERT = "usbc_port_auto_revert_timeout";
+
+        /**
+         * A copy of the USB-C port mode (the persist.security.usb_mode system property), kept by
+         * the system so that Settings can observe changes, also those of the auto-revert timer.
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String USBC_PORT_MODE_MIRROR = "usbc_port_mode_mirror";
 
         @Hide
         @Protected(read = KnownSystemPackage.NFC, readWrite = KnownSystemPackage.SETTINGS)

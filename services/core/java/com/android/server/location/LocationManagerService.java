@@ -55,6 +55,7 @@ import android.app.PendingIntent;
 import android.app.compat.CompatChanges;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.GosPackageState;
 import android.content.pm.PackageManager;
 import android.location.Criteria;
 import android.location.Geofence;
@@ -871,6 +872,20 @@ public class LocationManagerService extends ILocationManager.Stub implements
                 listenerId);
         int permissionLevel = LocationPermissions.getPermissionLevel(mContext, identity.getUid(),
                 identity.getPid());
+        GosPackageState locationScopes =
+                LocationScopesHooks.getScopedState(identity, permissionLevel);
+        if (locationScopes != null) {
+            // GraphiumOS Location Scopes
+            Location location = LocationScopesHooks.createLocation(locationScopes, provider);
+            if (location != null) {
+                try {
+                    consumer.onLocation(location);
+                } catch (RemoteException e) {
+                    // the client died
+                }
+            }
+            return null;
+        }
         if (permissionLevel == PERMISSION_NONE) {
             if (mContext.checkCallingPermission(LOCATION_BYPASS) != PERMISSION_GRANTED) {
                 LocationPermissions.enforceLocationPermission(
@@ -914,6 +929,20 @@ public class LocationManagerService extends ILocationManager.Stub implements
                 listenerId);
         int permissionLevel = LocationPermissions.getPermissionLevel(mContext, identity.getUid(),
                 identity.getPid());
+        GosPackageState locationScopes =
+                LocationScopesHooks.getScopedState(identity, permissionLevel);
+        if (locationScopes != null) {
+            // GraphiumOS Location Scopes: deliver the set location once, without registering
+            Location location = LocationScopesHooks.createLocation(locationScopes, provider);
+            if (location != null) {
+                try {
+                    listener.onLocationChanged(List.of(location), null);
+                } catch (RemoteException e) {
+                    // the client died
+                }
+            }
+            return;
+        }
         if (permissionLevel == PERMISSION_NONE) {
             if (mContext.checkCallingPermission(LOCATION_BYPASS) != PERMISSION_GRANTED) {
                 LocationPermissions.enforceLocationPermission(
@@ -944,6 +973,25 @@ public class LocationManagerService extends ILocationManager.Stub implements
                 AppOpsManager.toReceiverId(pendingIntent));
         int permissionLevel = LocationPermissions.getPermissionLevel(mContext, identity.getUid(),
                 identity.getPid());
+        GosPackageState locationScopes =
+                LocationScopesHooks.getScopedState(identity, permissionLevel);
+        if (locationScopes != null) {
+            // GraphiumOS Location Scopes: deliver the set location once, without registering
+            Location location = LocationScopesHooks.createLocation(locationScopes, provider);
+            if (location != null) {
+                Intent intent = new Intent().putExtra(LocationManager.KEY_LOCATION_CHANGED,
+                        location);
+                final long token = Binder.clearCallingIdentity();
+                try {
+                    pendingIntent.send(mContext, 0, intent);
+                } catch (PendingIntent.CanceledException e) {
+                    // ignored
+                } finally {
+                    Binder.restoreCallingIdentity(token);
+                }
+            }
+            return;
+        }
         if (permissionLevel == PERMISSION_NONE) {
             if (mContext.checkCallingPermission(LOCATION_BYPASS) != PERMISSION_GRANTED) {
                 LocationPermissions.enforceLocationPermission(
@@ -1108,6 +1156,12 @@ public class LocationManagerService extends ILocationManager.Stub implements
         CallerIdentity identity = CallerIdentity.fromBinder(mContext, packageName, attributionTag);
         int permissionLevel = LocationPermissions.getPermissionLevel(mContext, identity.getUid(),
                 identity.getPid());
+        GosPackageState locationScopes =
+                LocationScopesHooks.getScopedState(identity, permissionLevel);
+        if (locationScopes != null) {
+            // GraphiumOS Location Scopes
+            return LocationScopesHooks.createLocation(locationScopes, provider);
+        }
         if (permissionLevel == PERMISSION_NONE) {
             if (mContext.checkCallingPermission(LOCATION_BYPASS) != PERMISSION_GRANTED) {
                 LocationPermissions.enforceLocationPermission(
@@ -1192,6 +1246,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     @Override
     public void requestGeofence(Geofence geofence, PendingIntent intent, String packageName,
             String attributionTag) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: geofences are ignored
+        }
         mGeofenceManager.addGeofence(geofence, intent, packageName, attributionTag);
     }
 
@@ -1203,6 +1260,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     @Override
     public void registerGnssStatusCallback(IGnssStatusListener listener, String packageName,
             @Nullable String attributionTag, String listenerId) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: GNSS listeners are ignored
+        }
         if (mGnssManagerService != null) {
             mGnssManagerService.registerGnssStatusCallback(listener, packageName, attributionTag,
                     listenerId);
@@ -1219,6 +1279,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     @Override
     public void registerGnssNmeaCallback(IGnssNmeaListener listener, String packageName,
             @Nullable String attributionTag, String listenerId) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: GNSS listeners are ignored
+        }
         if (mGnssManagerService != null) {
             mGnssManagerService.registerGnssNmeaCallback(listener, packageName, attributionTag,
                     listenerId);
@@ -1236,6 +1299,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     public void addGnssMeasurementsListener(GnssMeasurementRequest request,
             IGnssMeasurementsListener listener, String packageName, @Nullable String attributionTag,
             String listenerId) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: GNSS listeners are ignored
+        }
         if (mGnssManagerService != null) {
             mGnssManagerService.addGnssMeasurementsListener(request, listener, packageName,
                     attributionTag, listenerId);
@@ -1253,6 +1319,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     @Override
     public void addGnssAntennaInfoListener(IGnssAntennaInfoListener listener, String packageName,
             @Nullable String attributionTag, String listenerId) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: GNSS listeners are ignored
+        }
         if (mGnssManagerService != null) {
             mGnssManagerService.addGnssAntennaInfoListener(listener, packageName, attributionTag,
                     listenerId);
@@ -1306,6 +1375,9 @@ public class LocationManagerService extends ILocationManager.Stub implements
     @Override
     public void addGnssNavigationMessageListener(IGnssNavigationMessageListener listener,
             String packageName, @Nullable String attributionTag, String listenerId) {
+        if (LocationScopesHooks.isScopedCaller(mContext, packageName)) {
+            return; // GraphiumOS Location Scopes: GNSS listeners are ignored
+        }
         if (mGnssManagerService != null) {
             mGnssManagerService.addGnssNavigationMessageListener(listener, packageName,
                     attributionTag, listenerId);

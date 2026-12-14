@@ -53,6 +53,15 @@
     <string name="usb_port_security_error_title">USB-C port security feature has malfunctioned</string>
     <java-symbol type="string" name="usb_port_security_error_title" />
 
+    <string name="usb_port_reminder_channel">USB-C port protection</string>
+    <java-symbol type="string" name="usb_port_reminder_channel" />
+
+    <string name="usb_port_reminder_title">USB-C port is fully enabled</string>
+    <java-symbol type="string" name="usb_port_reminder_title" />
+
+    <string name="usb_port_reminder_text">Any device can connect to the data port. Tap to restore protection.</string>
+    <java-symbol type="string" name="usb_port_reminder_text" />
+
     <string name="clipboard_access_blocked">%1$s was blocked from accessing your clipboard</string>
     <java-symbol type="string" name="clipboard_access_blocked" />
 

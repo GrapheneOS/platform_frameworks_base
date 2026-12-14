@@ -2289,6 +2289,7 @@ class ContextImpl extends Context {
             }
 
             if (intent != null) {
+                com.android.internal.app.AppFingerprintHooks.maybeSpoofBatteryIntent(intent);
                 intent.setExtrasClassLoader(getClassLoader());
                 // TODO: determine at registration time if caller is
                 // protecting themselves with signature permission

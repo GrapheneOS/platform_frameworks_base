@@ -11,8 +11,13 @@ import android.os.Bundle;
 import android.os.Process;
 import android.util.Log;
 
+import com.android.internal.app.AppFingerprintHooks;
+import com.android.internal.app.CalendarScopes;
+import com.android.internal.app.CallLogScopes;
 import com.android.internal.app.ContactScopes;
 import com.android.internal.app.GservicesFlags;
+import com.android.internal.app.LocationScopes;
+import com.android.internal.app.SmsScopes;
 import com.android.internal.app.StorageScopesAppHooks;
 import com.android.internal.gmscompat.GmsHooks;
 import com.android.internal.util.Preconditions;
@@ -107,6 +112,11 @@ class ActivityThreadHooks {
         }
         StorageScopesAppHooks.maybeEnable(state);
         ContactScopes.maybeEnable(ctx, state);
+        CallLogScopes.maybeEnable(ctx, state);
+        CalendarScopes.maybeEnable(ctx, state);
+        LocationScopes.maybeEnable(state);
+        SmsScopes.maybeEnable(ctx, state);
+        AppFingerprintHooks.update(ctx, state);
     }
 
     static Service instantiateService(String className) {

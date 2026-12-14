@@ -3676,9 +3676,10 @@ public class SettingsProvider extends ContentProvider {
                 m.update(sig);
             }
 
-            // Convert result to a string for storage in settings table. Only want first 64 bits.
-            final String ssaid = HexEncoding.encodeToString(m.doFinal(), false /* upperCase */)
-                    .substring(0, 16);
+            // The derived value is no longer used (it's kept to validate the user key): it would
+            // give a reinstalled app its old ANDROID_ID back. Instead, apps get a random value,
+            // which is shared by installed apps that have the same signing certificate.
+            m.doFinal();
 
             // Save the ssaid in the ssaid table.
             final String uid = Integer.toString(callingPkg.applicationInfo.uid);
@@ -3689,6 +3690,14 @@ public class SettingsProvider extends ContentProvider {
             if (ssaidSettings == null) {
                 throw new IllegalStateException("Ssaid settings not accessible");
             }
+
+            String ssaid = findSsaidOfSameSignerLocked(ssaidSettings,
+                    callingPkg.applicationInfo.uid);
+            if (ssaid == null) {
+                byte[] bytes = new byte[8];
+                new SecureRandom().nextBytes(bytes);
+                ssaid = HexEncoding.encodeToString(bytes, false /* upperCase */);
+            }
             final boolean success = ssaidSettings.insertSettingLocked(uid, ssaid, null, true,
                 callingPkg.packageName);
 
@@ -3697,6 +3706,41 @@ public class SettingsProvider extends ContentProvider {
             }
 
             return getSettingLocked(SETTINGS_TYPE_SSAID, userId, Context.DEVICE_ID_DEFAULT, uid);
+        }
+
+        /**
+         * Returns the stored ANDROID_ID of another installed app in the same user that has the
+         * same signing certificate as {@code uid}, or null if there is none.
+         */
+        @Nullable
+        private String findSsaidOfSameSignerLocked(SettingsState ssaidSettings, int uid) {
+            final long token = Binder.clearCallingIdentity();
+            try {
+                for (String name : ssaidSettings.getSettingNamesLocked()) {
+                    final int otherUid;
+                    try {
+                        otherUid = Integer.parseInt(name);
+                    } catch (NumberFormatException e) {
+                        continue; // e.g. the user key
+                    }
+                    if (otherUid == uid) {
+                        continue;
+                    }
+                    if (mPackageManager.checkUidSignatures(uid, otherUid)
+                            != PackageManager.SIGNATURE_MATCH) {
+                        continue;
+                    }
+                    Setting setting = ssaidSettings.getSettingLocked(name);
+                    if (setting != null && !setting.isNull() && setting.getValue() != null) {
+                        return setting.getValue();
+                    }
+                }
+            } catch (RemoteException e) {
+                Slog.e(LOG_TAG, "unable to check signatures", e);
+            } finally {
+                Binder.restoreCallingIdentity(token);
+            }
+            return null;
         }
 
         private void syncSsaidTableOnStartLocked() {

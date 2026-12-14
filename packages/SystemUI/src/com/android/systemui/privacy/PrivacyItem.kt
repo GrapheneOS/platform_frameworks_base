@@ -62,6 +62,13 @@ enum class PrivacyType(
         R.drawable.stat_sys_cast,
         android.Manifest.permission_group.UNDEFINED,
         "media projection",
+    ),
+    // GraphiumOS: sensors protected by the Sensors (OTHER_SENSORS) permission
+    TYPE_SENSORS(
+        R.string.privacy_type_sensors,
+        R.drawable.ic_privacy_sensors,
+        android.Manifest.permission_group.OTHER_SENSORS,
+        "sensors",
     );
 
     fun getName(context: Context) = context.resources.getString(nameId)

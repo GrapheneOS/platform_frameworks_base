@@ -21,6 +21,10 @@ class GosPackageStatePersistence {
     private static final String ATTR_PACKAGE_FLAG_STORAGE = "package-flags";
     private static final String ATTR_STORAGE_SCOPES = "storage-scopes";
     private static final String ATTR_CONTACT_SCOPES = "contact-scopes";
+    private static final String ATTR_CALL_LOG_SCOPES = "call-log-scopes";
+    private static final String ATTR_CALENDAR_SCOPES = "calendar-scopes";
+    private static final String ATTR_LOCATION_SCOPES = "location-scopes";
+    private static final String ATTR_SMS_SCOPES = "sms-scopes";
 
     /** @see Settings#writePackageRestrictions */
     static void serialize(PackageUserStateInternal packageUserState, TypedXmlSerializer serializer) throws IOException {
@@ -50,6 +54,30 @@ class GosPackageStatePersistence {
                 serializer.attributeBytesHex(null, ATTR_CONTACT_SCOPES, s);
             }
         }
+        if (ps.hasFlag(GosPackageStateFlag.CALL_LOG_SCOPES_ENABLED)) {
+            byte[] s = ps.callLogScopes;
+            if (s != null) {
+                serializer.attributeBytesHex(null, ATTR_CALL_LOG_SCOPES, s);
+            }
+        }
+        if (ps.hasFlag(GosPackageStateFlag.CALENDAR_SCOPES_ENABLED)) {
+            byte[] s = ps.calendarScopes;
+            if (s != null) {
+                serializer.attributeBytesHex(null, ATTR_CALENDAR_SCOPES, s);
+            }
+        }
+        if (ps.hasFlag(GosPackageStateFlag.LOCATION_SCOPES_ENABLED)) {
+            byte[] s = ps.locationScopes;
+            if (s != null) {
+                serializer.attributeBytesHex(null, ATTR_LOCATION_SCOPES, s);
+            }
+        }
+        if (ps.hasFlag(GosPackageStateFlag.SMS_SCOPES_ENABLED)) {
+            byte[] s = ps.smsScopes;
+            if (s != null) {
+                serializer.attributeBytesHex(null, ATTR_SMS_SCOPES, s);
+            }
+        }
         long packageFlagStorage = ps.packageFlagStorage;
         if (packageFlagStorage != 0L) {
             serializer.attributeLong(null, ATTR_PACKAGE_FLAG_STORAGE, ps.packageFlagStorage);
@@ -61,6 +89,10 @@ class GosPackageStatePersistence {
         long packageFlagStorage = 0L;
         byte[] storageScopes = null;
         byte[] contactScopes = null;
+        byte[] callLogScopes = null;
+        byte[] calendarScopes = null;
+        byte[] locationScopes = null;
+        byte[] smsScopes = null;
 
         for (int i = 0, numAttr = parser.getAttributeCount(); i < numAttr; ++i) {
             String attr = parser.getAttributeName(i);
@@ -73,11 +105,20 @@ class GosPackageStatePersistence {
                     storageScopes = parser.getAttributeBytesHex(i);
                 case ATTR_CONTACT_SCOPES ->
                     contactScopes = parser.getAttributeBytesHex(i);
+                case ATTR_CALL_LOG_SCOPES ->
+                    callLogScopes = parser.getAttributeBytesHex(i);
+                case ATTR_CALENDAR_SCOPES ->
+                    calendarScopes = parser.getAttributeBytesHex(i);
+                case ATTR_LOCATION_SCOPES ->
+                    locationScopes = parser.getAttributeBytesHex(i);
+                case ATTR_SMS_SCOPES ->
+                    smsScopes = parser.getAttributeBytesHex(i);
                 default ->
                     Slog.e(TAG, "deserialize: unknown attribute " + attr);
             }
         }
-        return new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes);
+        return new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes,
+                callLogScopes, calendarScopes, locationScopes, smsScopes);
     }
 
     // Compatibility with legacy serialized GosPackageState.
@@ -91,7 +132,8 @@ class GosPackageStatePersistence {
         long packageFlagStorage = parser.getAttributeLong(null, "GrapheneOS-package-flags", 0L);
         byte[] storageScopes = parser.getAttributeBytesHex(null, "GrapheneOS-storage-scopes", null);
         byte[] contactScopes = parser.getAttributeBytesHex(null, "GrapheneOS-contact-scopes", null);
-        return new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes);
+        byte[] callLogScopes = parser.getAttributeBytesHex(null, "GrapheneOS-call-log-scopes", null);
+        return new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes, callLogScopes);
     }
 
     private static long migrateLegacyFlags(int flags) {

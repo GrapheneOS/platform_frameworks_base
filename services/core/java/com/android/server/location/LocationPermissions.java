@@ -26,7 +26,15 @@ import android.annotation.IntDef;
 import android.annotation.RequiresPermission;
 import android.app.AppOpsManager;
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.GosPackageState;
+import android.content.pm.PackageManagerInternal;
+import android.ext.settings.app.AswForceCoarseLocation;
 import android.os.Binder;
+import android.os.Process;
+import android.os.UserHandle;
+
+import com.android.server.LocalServices;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -211,6 +219,9 @@ public final class LocationPermissions {
     @PermissionLevel
     public static int getPermissionLevel(Context context, int uid, int pid) {
         if (context.checkPermission(ACCESS_FINE_LOCATION, pid, uid) == PERMISSION_GRANTED) {
+            if (isForcedCoarse(context, uid)) {
+                return PERMISSION_COARSE;
+            }
             return PERMISSION_FINE;
         }
         if (context.checkPermission(ACCESS_COARSE_LOCATION, pid, uid) == PERMISSION_GRANTED) {
@@ -218,6 +229,49 @@ public final class LocationPermissions {
         }
 
         return PERMISSION_NONE;
+    }
+
+    /**
+     * Whether the user chose to give this app only approximate location, see
+     * {@link AswForceCoarseLocation}. For a shared UID, applies if it's on for any of its packages.
+     */
+    private static boolean isForcedCoarse(Context context, int uid) {
+        if (UserHandle.getAppId(uid) < Process.FIRST_APPLICATION_UID) {
+            return false;
+        }
+        PackageManagerInternal pmi = LocalServices.getService(PackageManagerInternal.class);
+        if (pmi == null) {
+            return false;
+        }
+        int userId = UserHandle.getUserId(uid);
+        final long token = Binder.clearCallingIdentity();
+        try {
+            String[] packages = context.getPackageManager().getPackagesForUid(uid);
+            if (packages == null) {
+                return false;
+            }
+            for (String pkg : packages) {
+                ApplicationInfo appInfo = pmi.getApplicationInfo(pkg, 0, Process.SYSTEM_UID,
+                        userId);
+                GosPackageState ps = pmi.getGosPackageState(pkg, userId);
+                if (appInfo == null) {
+                    continue;
+                }
+                if (ps == null) {
+                    // no per-app choice yet: the global default
+                    if (!appInfo.isSystemApp()
+                            && android.ext.settings.ExtSettings.FORCE_COARSE_LOCATION_BY_DEFAULT
+                                    .get(context)) {
+                        return true;
+                    }
+                } else if (AswForceCoarseLocation.I.get(context, userId, appInfo, ps)) {
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
     }
 
     private LocationPermissions() {}

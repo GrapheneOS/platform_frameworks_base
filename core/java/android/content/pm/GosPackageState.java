@@ -39,6 +39,14 @@ public final class GosPackageState implements Parcelable {
     public final byte[] storageScopes;
     @Nullable
     public final byte[] contactScopes;
+    @Nullable
+    public final byte[] callLogScopes;
+    @Nullable
+    public final byte[] calendarScopes;
+    @Nullable
+    public final byte[] locationScopes;
+    @Nullable
+    public final byte[] smsScopes;
     /**
      * These flags are lazily derived from persistent state. They are intentionally skipped from
      * equals() and hashCode(). derivedFlags are stored here for performance reasons, to avoid
@@ -62,15 +70,53 @@ public final class GosPackageState implements Parcelable {
 
     @Hide
     public GosPackageState(long flagStorage1, long packageFlagStorage,
-                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes) {
+                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes,
+                           @Nullable byte[] callLogScopes, @Nullable byte[] calendarScopes,
+                           @Nullable byte[] locationScopes, @Nullable byte[] smsScopes) {
         this.flagStorage1 = flagStorage1;
         this.packageFlagStorage = packageFlagStorage;
         this.storageScopes = storageScopes;
         this.contactScopes = contactScopes;
+        this.callLogScopes = callLogScopes;
+        this.calendarScopes = calendarScopes;
+        this.locationScopes = locationScopes;
+        this.smsScopes = smsScopes;
+    }
+
+    @Hide
+    public GosPackageState(long flagStorage1, long packageFlagStorage,
+                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes,
+                           @Nullable byte[] callLogScopes, @Nullable byte[] calendarScopes,
+                           @Nullable byte[] locationScopes) {
+        this(flagStorage1, packageFlagStorage, storageScopes, contactScopes, callLogScopes,
+                calendarScopes, locationScopes, null);
+    }
+
+    @Hide
+    public GosPackageState(long flagStorage1, long packageFlagStorage,
+                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes,
+                           @Nullable byte[] callLogScopes, @Nullable byte[] calendarScopes) {
+        this(flagStorage1, packageFlagStorage, storageScopes, contactScopes, callLogScopes,
+                calendarScopes, null, null);
+    }
+
+    @Hide
+    public GosPackageState(long flagStorage1, long packageFlagStorage,
+                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes,
+                           @Nullable byte[] callLogScopes) {
+        this(flagStorage1, packageFlagStorage, storageScopes, contactScopes, callLogScopes, null,
+                null, null);
+    }
+
+    @Hide
+    public GosPackageState(long flagStorage1, long packageFlagStorage,
+                           @Nullable byte[] storageScopes, @Nullable byte[] contactScopes) {
+        this(flagStorage1, packageFlagStorage, storageScopes, contactScopes, null, null, null,
+                null);
     }
 
     private static GosPackageState createEmpty() {
-        return new GosPackageState(0L, 0L, null, null);
+        return new GosPackageState(0L, 0L, null, null, null, null, null, null);
     }
 
     private static final int TYPE_NONE = 0;
@@ -93,6 +139,10 @@ public final class GosPackageState implements Parcelable {
         dest.writeLong(this.packageFlagStorage);
         dest.writeByteArray(storageScopes);
         dest.writeByteArray(contactScopes);
+        dest.writeByteArray(callLogScopes);
+        dest.writeByteArray(calendarScopes);
+        dest.writeByteArray(locationScopes);
+        dest.writeByteArray(smsScopes);
         dest.writeInt(derivedFlags);
     }
 
@@ -105,7 +155,8 @@ public final class GosPackageState implements Parcelable {
                 case TYPE_NONE: return NONE;
             };
             var res = new GosPackageState(in.readLong(), in.readLong(),
-                    in.createByteArray(), in.createByteArray());
+                    in.createByteArray(), in.createByteArray(), in.createByteArray(),
+                    in.createByteArray(), in.createByteArray(), in.createByteArray());
             res.derivedFlags = in.readInt();
             return res;
         }
@@ -118,7 +169,7 @@ public final class GosPackageState implements Parcelable {
 
     @Override
     public int hashCode() {
-        return Long.hashCode(flagStorage1) + Arrays.hashCode(storageScopes) + Arrays.hashCode(contactScopes) + Long.hashCode(packageFlagStorage);
+        return Long.hashCode(flagStorage1) + Arrays.hashCode(storageScopes) + Arrays.hashCode(contactScopes) + Arrays.hashCode(callLogScopes) + Arrays.hashCode(calendarScopes) + Arrays.hashCode(locationScopes) + Arrays.hashCode(smsScopes) + Long.hashCode(packageFlagStorage);
     }
 
     @Override
@@ -136,6 +187,18 @@ public final class GosPackageState implements Parcelable {
             return false;
         }
         if (!Arrays.equals(contactScopes, o.contactScopes)) {
+            return false;
+        }
+        if (!Arrays.equals(callLogScopes, o.callLogScopes)) {
+            return false;
+        }
+        if (!Arrays.equals(calendarScopes, o.calendarScopes)) {
+            return false;
+        }
+        if (!Arrays.equals(locationScopes, o.locationScopes)) {
+            return false;
+        }
+        if (!Arrays.equals(smsScopes, o.smsScopes)) {
             return false;
         }
         if (packageFlagStorage != o.packageFlagStorage) {
@@ -227,6 +290,18 @@ public final class GosPackageState implements Parcelable {
         if (contactScopes != null) {
             b.append("has contactScopes, ");
         }
+        if (callLogScopes != null) {
+            b.append("has callLogScopes, ");
+        }
+        if (calendarScopes != null) {
+            b.append("has calendarScopes, ");
+        }
+        if (locationScopes != null) {
+            b.append("has locationScopes, ");
+        }
+        if (smsScopes != null) {
+            b.append("has smsScopes, ");
+        }
         if (b.length() != origLength) {
             // trim trailing comma + space
             b.setLength(b.length() - 2);
@@ -300,6 +375,10 @@ public final class GosPackageState implements Parcelable {
         private long packageFlagStorage;
         private byte[] storageScopes;
         private byte[] contactScopes;
+        private byte[] callLogScopes;
+        private byte[] calendarScopes;
+        private byte[] locationScopes;
+        private byte[] smsScopes;
         private int editorFlags;
 
         @Hide
@@ -310,6 +389,10 @@ public final class GosPackageState implements Parcelable {
             this.packageFlagStorage = s.packageFlagStorage;
             this.storageScopes = s.storageScopes;
             this.contactScopes = s.contactScopes;
+            this.callLogScopes = s.callLogScopes;
+            this.calendarScopes = s.calendarScopes;
+            this.locationScopes = s.locationScopes;
+            this.smsScopes = s.smsScopes;
         }
 
         @NonNull
@@ -369,6 +452,30 @@ public final class GosPackageState implements Parcelable {
         }
 
         @NonNull
+        public Editor setCallLogScopes(@Nullable byte[] callLogScopes) {
+            this.callLogScopes = callLogScopes;
+            return this;
+        }
+
+        @NonNull
+        public Editor setCalendarScopes(@Nullable byte[] calendarScopes) {
+            this.calendarScopes = calendarScopes;
+            return this;
+        }
+
+        @NonNull
+        public Editor setLocationScopes(@Nullable byte[] locationScopes) {
+            this.locationScopes = locationScopes;
+            return this;
+        }
+
+        @NonNull
+        public Editor setSmsScopes(@Nullable byte[] smsScopes) {
+            this.smsScopes = smsScopes;
+            return this;
+        }
+
+        @NonNull
         public Editor killUidAfterApply() {
             return setKillUidAfterApply(true);
         }
@@ -398,7 +505,7 @@ public final class GosPackageState implements Parcelable {
         public boolean apply() {
             try {
                 return ActivityThread.getPackageManager().setGosPackageState(packageName, userId,
-                        new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes),
+                        new GosPackageState(flagStorage1, packageFlagStorage, storageScopes, contactScopes, callLogScopes, calendarScopes, locationScopes, smsScopes),
                         editorFlags);
             } catch (RemoteException e) {
                 throw e.rethrowFromSystemServer();

@@ -1,11 +1,20 @@
 package com.android.server.policy.keyguard;
 
 import android.annotation.Nullable;
+import android.Manifest;
 import android.app.ActivityThread;
+import android.app.AlarmManager;
+import android.database.ContentObserver;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.provider.Settings;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.ext.settings.UsbPortSecurity;
 import android.hardware.usb.UsbManager;
 import android.hardware.usb.UsbPort;
@@ -15,6 +24,7 @@ import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Process;
 import android.os.RemoteException;
+import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.util.ArraySet;
@@ -100,6 +110,42 @@ public class UsbPortSecurityHooks {
             pendingCallbacks.clear();
         }
         i.registerPortChangeReceiver();
+        i.registerAutoRevertObserver();
+        i.publishMode(UsbPortSecurity.MODE_SETTING.get());
+    }
+
+    /**
+     * A new auto-revert time applies at once: the running timer of a port that is On is started
+     * again with it, or cancelled for "Never".
+     */
+    void registerAutoRevertObserver() {
+        context.getContentResolver().registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.USBC_PORT_AUTO_REVERT), false,
+                new ContentObserver(handler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        int mode = UsbPortSecurity.MODE_SETTING.get();
+                        if (mode != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
+                            return;
+                        }
+                        int prev = autoRevertTargetMode >= 0 ? autoRevertTargetMode
+                                : UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED;
+                        maybeScheduleAutoRevert(prev, mode);
+                    }
+                }, UserHandle.USER_ALL);
+    }
+
+    /**
+     * The mode is a system property, which apps cannot observe: mirror it into a global setting
+     * so that Settings shows a change at once, also one made by the auto-revert timer.
+     */
+    private void publishMode(int mode) {
+        try {
+            Settings.Global.putInt(context.getContentResolver(),
+                    Settings.Global.USBC_PORT_MODE_MIRROR, mode);
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "could not publish the USB-C port mode", e);
+        }
     }
 
     void registerPortChangeReceiver() {
@@ -291,6 +337,146 @@ public class UsbPortSecurityHooks {
         if (userId == UserHandle.USER_SYSTEM && !showing) {
             keyguardDismissedAtLeastOnce = true;
         }
+
+        if (!showing && pendingUpdate != NO_PENDING_UPDATE) {
+            int pending = pendingUpdate;
+            updateSettingInner(pending);   // clears the pending update
+        }
+
+        if (!bootAutoRevertChecked) {
+            bootAutoRevertChecked = true;
+            // the port was left on before reboot, start the auto-revert timer again
+            if (setting == UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
+                maybeScheduleAutoRevert(UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED, setting);
+            }
+        }
+    }
+
+    // Reminder that the USB-C port is fully enabled: while it is (and no auto-revert timeout is
+    // set) a notification is posted every hour, and removed when the mode changes.
+    private static final String ACTION_USB_PORT_SECURITY_SETTINGS =
+            "android.settings.USB_PORT_SECURITY";
+    private static final long USB_PORT_REMINDER_INTERVAL_MS = 60 * 60 * 1000L;
+    private static final String USB_PORT_REMINDER_CHANNEL = "usb_port_protection_reminder";
+    private static final int USB_PORT_REMINDER_NOTIF_ID = 0x75b0;
+    private final AlarmManager.OnAlarmListener reminderListener = this::showProtectionReminder;
+    // AlarmManager logs a warning when asked to cancel a listener that has no pending alarm, so
+    // remember whether one is pending (handler thread only).
+    private boolean reminderPending;
+    private boolean autoRevertPending;
+
+    // Called on the handler thread.
+    private void updateProtectionReminder(int newValue, boolean autoRevertScheduled) {
+        AlarmManager am = context.getSystemService(AlarmManager.class);
+        if (reminderPending) {
+            am.cancel(reminderListener);
+            reminderPending = false;
+        }
+        var nm = context.getSystemService(NotificationManager.class);
+        nm.cancelAsUser(TAG, USB_PORT_REMINDER_NOTIF_ID, UserHandle.ALL);
+        if (newValue == UsbPortSecurity.MODE_ALL_PORTS_ENABLED && !autoRevertScheduled) {
+            am.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime()
+                    + USB_PORT_REMINDER_INTERVAL_MS, TAG, reminderListener, handler);
+            reminderPending = true;
+        }
+    }
+
+    // Runs on the handler thread when the reminder alarm fires.
+    private void showProtectionReminder() {
+        reminderPending = false;
+        if (UsbPortSecurity.MODE_SETTING.get() != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
+            return;
+        }
+        var nm = context.getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(USB_PORT_REMINDER_CHANNEL,
+                context.getString(R.string.usb_port_reminder_channel),
+                NotificationManager.IMPORTANCE_DEFAULT));
+        // Opens the USB-C port setting itself (Settings: UsbPortSecurityActivity)
+        var intent = new Intent(ACTION_USB_PORT_SECURITY_SETTINGS)
+                .setPackage("com.android.settings")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        var pi = PendingIntent.getActivityAsUser(context, 0, intent,
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT, null,
+                UserHandle.CURRENT);
+        var notif = new Notification.Builder(context, USB_PORT_REMINDER_CHANNEL)
+                .setSmallIcon(R.drawable.ic_usb_48dp)
+                .setContentTitle(context.getString(R.string.usb_port_reminder_title))
+                .setContentText(context.getString(R.string.usb_port_reminder_text))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .build();
+        nm.notifyAsUser(TAG, USB_PORT_REMINDER_NOTIF_ID, notif, UserHandle.ALL);
+        // Remind again later if the port is still fully enabled.
+        context.getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME,
+                SystemClock.elapsedRealtime() + USB_PORT_REMINDER_INTERVAL_MS, TAG,
+                reminderListener, handler);
+        reminderPending = true;
+    }
+
+    private boolean bootAutoRevertChecked;
+    private int autoRevertTargetMode = -1;
+    private final AlarmManager.OnAlarmListener autoRevertListener = this::autoRevert;
+
+    // Called on the handler thread. When the port is turned fully on and the auto-revert timeout
+    // is set, switch it back to the previous mode once the timeout expires.
+    private void maybeScheduleAutoRevert(int prevValue, int newValue) {
+        AlarmManager am = context.getSystemService(AlarmManager.class);
+        if (autoRevertPending) {
+            am.cancel(autoRevertListener);
+            autoRevertPending = false;
+        }
+        autoRevertTargetMode = -1;
+
+        if (newValue != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
+            updateProtectionReminder(newValue, false);
+            return;
+        }
+        int timeout = UsbPortSecurity.AUTO_REVERT_TIMEOUT.get(context);
+        if (timeout <= 0) {
+            updateProtectionReminder(newValue, false);
+            return;
+        }
+        updateProtectionReminder(newValue, true);
+        autoRevertTargetMode = prevValue != UsbPortSecurity.MODE_ALL_PORTS_ENABLED
+                ? prevValue : UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED;
+        Slogf.d(TAG, "scheduling auto-revert to mode %d in %d ms", autoRevertTargetMode, timeout);
+        am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + timeout,
+                TAG, autoRevertListener, handler);
+        autoRevertPending = true;
+    }
+
+    private void autoRevert() {
+        autoRevertPending = false;
+        int target = autoRevertTargetMode;
+        autoRevertTargetMode = -1;
+        if (target < 0 || UsbPortSecurity.MODE_SETTING.get() != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
+            return;
+        }
+        Slogf.d(TAG, "auto-revert: switching USB-C port to mode %d", target);
+        UsbPortSecurity.MODE_SETTING.put(target);
+        publishMode(target);
+
+        // Unlike updateSettingInner(), this can run while the device is locked. Apply the state
+        // that the new mode would have produced when the device got locked.
+        boolean locked = !Boolean.FALSE.equals(prevKeyguardShowing);
+        switch (target) {
+            case UsbPortSecurity.MODE_ALL_PORTS_DISABLED ->
+                    setSecurityStateForAllPorts(PortSecurityState.PORTS_DISABLED);
+            case UsbPortSecurity.MODE_CHARGING_ONLY ->
+                    setSecurityStateForAllPorts(PortSecurityState.CHARGING_ONLY_IMMEDIATE);
+            case UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED,
+                 UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED_AFU -> {
+                boolean applies = target == UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED
+                        || keyguardDismissedAtLeastOnce;
+                if (locked && applies) {
+                    setSecurityStateForAllPorts(PortSecurityState.CHARGING_ONLY);
+                    usbConnectEventCountBeforeLocked = usbConnectEventCount;
+                }
+                // when unlocked, the ports stay enabled until the next lock, as usual
+            }
+            default -> Slogf.w(TAG, "auto-revert: unexpected target mode %d", target);
+        }
     }
 
     private interface PortSecurityState {
@@ -342,8 +528,9 @@ public class UsbPortSecurityHooks {
 
     public static void updateSetting(int newValue) {
         int callingUid = Binder.getCallingUid();
-        if (callingUid != Process.SYSTEM_UID && callingUid != Process.SHELL_UID) {
-            throw new SecurityException("only system and shell are allowed to call updatePortSecuritySetting()");
+        if (callingUid != Process.SYSTEM_UID && callingUid != Process.SHELL_UID
+                && !isCallerSystemUi()) {
+            throw new SecurityException("only system, shell and SystemUI are allowed to call updatePortSecuritySetting()");
         }
 
         Slogf.d(TAG, "updateSetting: %d", newValue);
@@ -355,17 +542,67 @@ public class UsbPortSecurityHooks {
         instance.handler.post(() -> instance.updateSettingInner(newValue));
     }
 
+    // SystemUI (the USB-C port Quick Settings tile) holds STATUS_BAR_SERVICE, which is a
+    // signature permission
+    private static boolean isCallerSystemUi() {
+        Context ctx = ActivityThread.currentSystemContext();
+        return ctx.checkCallingPermission(Manifest.permission.STATUS_BAR_SERVICE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static final int NO_PENDING_UPDATE = Integer.MIN_VALUE;
+    private static final long PENDING_UPDATE_TIMEOUT_MS = 5000;
+    private int pendingUpdate = NO_PENDING_UPDATE;
+    private final Runnable dropPendingUpdate = () -> {
+        if (pendingUpdate != NO_PENDING_UPDATE) {
+            Slog.e(TAG, "keyguard was not dismissed in time, dropping the update of the port mode");
+            pendingUpdate = NO_PENDING_UPDATE;
+        }
+    };
+
+    /**
+     * Whether the keyguard is showing. The state reported by KeyguardServiceDelegate is unknown
+     * (null) until its first change, e.g. on a device without a screen lock that was never locked
+     * since boot: then ask the keyguard itself instead of treating it as showing and dropping the
+     * request after the timeout.
+     */
+    private boolean isKeyguardShowingNow() {
+        if (prevKeyguardShowing != null) {
+            return prevKeyguardShowing.booleanValue();
+        }
+        var km = context.getSystemService(android.app.KeyguardManager.class);
+        if (km == null) {
+            return true;
+        }
+        long token = Binder.clearCallingIdentity();
+        try {
+            return km.isKeyguardLocked();
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
     private void updateSettingInner(int newValue) {
-        if (!Boolean.FALSE.equals(prevKeyguardShowing)) {
-            // not strictly necessary, but allows to simplify the logic in code that changes port
-            // security state below
-            Slog.e(TAG, "keyguard has to be dismissed before calling updateSetting()");
+        if (isKeyguardShowingNow()) {
+            // Not strictly necessary, but allows to simplify the logic in code that changes port
+            // security state below. The Quick Settings tile asks right after the keyguard is
+            // dismissed, which can be before this class is told about it: keep the request for a
+            // few seconds and apply it as soon as the keyguard is reported as hidden.
+            Slog.w(TAG, "keyguard is showing, waiting for it to be dismissed to apply " + newValue);
+            pendingUpdate = newValue;
+            handler.removeCallbacks(dropPendingUpdate);
+            handler.postDelayed(dropPendingUpdate, PENDING_UPDATE_TIMEOUT_MS);
             return;
         }
+        pendingUpdate = NO_PENDING_UPDATE;
+        handler.removeCallbacks(dropPendingUpdate);
 
         int prevValue = UsbPortSecurity.MODE_SETTING.get();
 
         UsbPortSecurity.MODE_SETTING.put(newValue);
+        publishMode(newValue);
+
+        maybeScheduleAutoRevert(prevValue, newValue);
 
         boolean delayStateUpdate = false;
 

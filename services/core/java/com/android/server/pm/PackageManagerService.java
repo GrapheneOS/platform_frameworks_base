@@ -4849,6 +4849,7 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
                 "Only the system can claim the system is ready");
 
         final ContentResolver resolver = mContext.getContentResolver();
+        com.android.server.pm.ext.InstallDetailsHiding.init(mContext, mHandler);
         if (mReleaseOnSystemReady != null) {
             for (int i = mReleaseOnSystemReady.size() - 1; i >= 0; --i) {
                 final File dstCodePath = mReleaseOnSystemReady.get(i);

@@ -1596,7 +1596,8 @@ public final class ActivityThread extends ClientTransactionHandler
 
         @Override
         public void updateTimeZone() {
-            TimeZone.setDefault(null);
+            TimeZone.setDefault(
+                    com.android.internal.app.AppFingerprintHooks.getDefaultTimeZoneOverride());
         }
 
         @Override

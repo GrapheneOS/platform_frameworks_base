@@ -25,6 +25,9 @@ public class SpecialRuntimePermUtils {
     private static final ArraySet<String> specialRuntimePermissions = new ArraySet<>(new String[] {
             Manifest.permission.INTERNET,
             Manifest.permission.OTHER_SENSORS,
+            Manifest.permission.OTHER_SENSORS_BACKGROUND,
+            Manifest.permission.WAKE_LOCK,
+            Manifest.permission.NFC,
     });
 
     public static boolean isSpecialRuntimePermission(String permission) {
@@ -40,7 +43,8 @@ public class SpecialRuntimePermUtils {
             return false;
         }
 
-        if (Manifest.permission.OTHER_SENSORS.equals(perm)) {
+        if (Manifest.permission.OTHER_SENSORS.equals(perm)
+                || Manifest.permission.OTHER_SENSORS_BACKGROUND.equals(perm)) {
             if (ActivityManager.getService() == null) {
                 // a failsafe: should never happen
                 Slog.d(TAG, "AMS is null");

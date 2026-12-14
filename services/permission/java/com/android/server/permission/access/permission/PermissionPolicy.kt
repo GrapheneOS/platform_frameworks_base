@@ -281,10 +281,16 @@ class PermissionPolicy : Policy() {
         resetRuntimePermissions(packageName, userId, true)
     }
 
+    /**
+     * @param specialPermDefaults for special runtime permissions (INTERNET, OTHER_SENSORS), whether
+     * each one is granted by default. Special runtime permissions are reset to that default when
+     * this is non-null, and left unchanged when it's null.
+     */
     fun MutateStateScope.resetRuntimePermissions(
         packageName: String,
         userId: Int,
         restorePregrants: Boolean,
+        specialPermDefaults: Map<String, Boolean>? = null,
     ) {
         // It's okay to skip resetting permissions for packages that are removed,
         // because their states will be trimmed in onPackageRemoved()/onAppIdRemoved()
@@ -310,6 +316,14 @@ class PermissionPolicy : Policy() {
                 return@forEach
             }
             if (isSpecialRuntimePermission(permissionName)) {
+                val grantByDefault = specialPermDefaults?.get(permissionName) ?: return@forEach
+                var newFlags = oldFlags andInv USER_SETTABLE_MASK
+                newFlags = if (grantByDefault) {
+                    newFlags or PermissionFlags.RUNTIME_GRANTED
+                } else {
+                    newFlags andInv PermissionFlags.RUNTIME_GRANTED
+                }
+                setPermissionFlags(appId, userId, permissionName, newFlags)
                 return@forEach
             }
 
@@ -1252,6 +1266,13 @@ class PermissionPolicy : Policy() {
             }
         } else if (permission.isRuntime) {
             newFlags = oldFlags and PermissionFlags.MASK_RUNTIME
+            // A permission that changed from install-time to a special runtime permission (e.g.
+            // WAKE_LOCK) keeps its grant for apps that already had it.
+            if (isSpecialRuntimePermission(permissionName) &&
+                    oldFlags.hasBits(PermissionFlags.PROTECTION_GRANTED) &&
+                    !newFlags.hasBits(PermissionFlags.USER_SET)) {
+                newFlags = newFlags or PermissionFlags.RUNTIME_GRANTED
+            }
             val wasRevoked = newFlags != 0 && !PermissionFlags.isPermissionGranted(newFlags)
             val targetSdkVersion =
                 requestingPackageStates.reduceIndexed(Build.VERSION_CODES.CUR_DEVELOPMENT) {

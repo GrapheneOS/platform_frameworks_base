@@ -254,6 +254,7 @@ constructor(
             Manifest.permission_group.CAMERA -> PrivacyType.TYPE_CAMERA
             Manifest.permission_group.MICROPHONE -> PrivacyType.TYPE_MICROPHONE
             Manifest.permission_group.LOCATION -> PrivacyType.TYPE_LOCATION
+            Manifest.permission_group.OTHER_SENSORS -> PrivacyType.TYPE_SENSORS
             else -> null
         }
     }
@@ -263,7 +264,8 @@ constructor(
             if ((it == PrivacyType.TYPE_CAMERA || it == PrivacyType.TYPE_MICROPHONE) &&
                 privacyItemController.micCameraAvailable) {
                 it
-            } else if (it == PrivacyType.TYPE_LOCATION && privacyItemController.locationAvailable) {
+            } else if ((it == PrivacyType.TYPE_LOCATION || it == PrivacyType.TYPE_SENSORS) &&
+                privacyItemController.locationAvailable) {
                 it
             } else {
                 null

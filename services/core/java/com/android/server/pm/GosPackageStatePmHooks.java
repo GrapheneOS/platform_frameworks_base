@@ -32,6 +32,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static android.content.pm.GosPackageState.*;
 import static com.android.server.pm.GosPackageStateUtils.parseFlag;
 
+import libcore.util.HexEncoding;
+
 public class GosPackageStatePmHooks {
     private static final String TAG = "GosPackageStatePmHooks";
 
@@ -210,7 +212,11 @@ public class GosPackageStatePmHooks {
             return;
         }
 
-        if (!gosPs.hasFlag(GosPackageStateFlag.STORAGE_SCOPES_ENABLED) && !gosPs.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
+        if (!gosPs.hasFlag(GosPackageStateFlag.STORAGE_SCOPES_ENABLED) && !gosPs.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED) &&
+                !gosPs.hasFlag(GosPackageStateFlag.CALL_LOG_SCOPES_ENABLED) &&
+                !gosPs.hasFlag(GosPackageStateFlag.CALENDAR_SCOPES_ENABLED) &&
+                !gosPs.hasFlag(GosPackageStateFlag.LOCATION_SCOPES_ENABLED) &&
+                !gosPs.hasFlag(GosPackageStateFlag.SMS_SCOPES_ENABLED)) {
             return;
         }
 
@@ -310,6 +316,27 @@ public class GosPackageStatePmHooks {
                     flags |= DerivedPackageFlag.HAS_WRITE_CONTACTS_DECLARATION;
                     continue;
 
+                case Manifest.permission.READ_CALL_LOG:
+                    flags |= DerivedPackageFlag.HAS_READ_CALL_LOG_DECLARATION;
+                    continue;
+                case Manifest.permission.WRITE_CALL_LOG:
+                    flags |= DerivedPackageFlag.HAS_WRITE_CALL_LOG_DECLARATION;
+                    continue;
+                case Manifest.permission.READ_CALENDAR:
+                    flags |= DerivedPackageFlag.HAS_READ_CALENDAR_DECLARATION;
+                    continue;
+                case Manifest.permission.WRITE_CALENDAR:
+                    flags |= DerivedPackageFlag.HAS_WRITE_CALENDAR_DECLARATION;
+                    continue;
+                case Manifest.permission.ACCESS_FINE_LOCATION:
+                    flags |= DerivedPackageFlag.HAS_ACCESS_FINE_LOCATION_DECLARATION;
+                    continue;
+                case Manifest.permission.ACCESS_COARSE_LOCATION:
+                    flags |= DerivedPackageFlag.HAS_ACCESS_COARSE_LOCATION_DECLARATION;
+                    continue;
+                case Manifest.permission.READ_SMS:
+                    flags |= DerivedPackageFlag.HAS_READ_SMS_DECLARATION;
+                    continue;
                 case Manifest.permission.GET_ACCOUNTS:
                     flags |= DerivedPackageFlag.HAS_GET_ACCOUNTS_DECLARATION;
                     continue;
@@ -350,6 +377,17 @@ public class GosPackageStatePmHooks {
             // discard IDs that refer to entries in the contacts provider database
             clearContactScopesStorage(pm, userId);
         }
+        if (packageName.equals(KnownSystemPackages.get(pm.getContext()).callLogProvider)) {
+            clearCallLogScopesStorage(pm, userId);
+        }
+        if (packageName.equals(KnownSystemPackages.get(pm.getContext()).calendarProvider)) {
+            // discard IDs that refer to entries in the calendar provider database
+            clearCalendarScopesStorage(pm, userId);
+        }
+        if (packageName.equals(KnownSystemPackages.get(pm.getContext()).smsProvider)) {
+            // discard IDs that refer to entries in the message database
+            clearSmsScopesStorage(pm, userId);
+        }
     }
 
     private static void clearContactScopesStorage(PackageManagerService pm, int userId) {
@@ -364,11 +402,47 @@ public class GosPackageStatePmHooks {
         }
     }
 
+    private static void clearSmsScopesStorage(PackageManagerService pm, int userId) {
+        for (PackageStateInternal ps : pm.snapshotComputer().getPackageStates().values()) {
+            PackageUserStateInternal us = ps.getUserStateOrDefault(userId);
+            GosPackageState gosPs = us.getGosPackageState();
+            if (gosPs.smsScopes != null) {
+                gosPs.createEditor(ps.getPackageName(), userId)
+                        .setSmsScopes(null)
+                        .apply();
+            }
+        }
+    }
+
+    private static void clearCalendarScopesStorage(PackageManagerService pm, int userId) {
+        for (PackageStateInternal ps : pm.snapshotComputer().getPackageStates().values()) {
+            PackageUserStateInternal us = ps.getUserStateOrDefault(userId);
+            GosPackageState gosPs = us.getGosPackageState();
+            if (gosPs.calendarScopes != null) {
+                gosPs.createEditor(ps.getPackageName(), userId)
+                        .setCalendarScopes(null)
+                        .apply();
+            }
+        }
+    }
+
+    private static void clearCallLogScopesStorage(PackageManagerService pm, int userId) {
+        for (PackageStateInternal ps : pm.snapshotComputer().getPackageStates().values()) {
+            PackageUserStateInternal us = ps.getUserStateOrDefault(userId);
+            GosPackageState gosPs = us.getGosPackageState();
+            if (gosPs.callLogScopes != null) {
+                gosPs.createEditor(ps.getPackageName(), userId)
+                        .setCallLogScopes(null)
+                        .apply();
+            }
+        }
+    }
+
     static int runShellCommand(PackageManagerShellCommand cmd) {
         String packageName = cmd.getNextArgRequired();
         int userId = Integer.parseInt(cmd.getNextArgRequired());
 
-        GosPackageState.Editor ed = GosPackageState.edit(packageName, userId);
+        Editor ed = edit(packageName, userId);
         boolean updatePermissionState = false;
 
         for (;;) {
@@ -393,6 +467,14 @@ public class GosPackageStatePmHooks {
                     ed.setStorageScopes(getByteArrArg(cmd));
                 case "set-contact-scopes" ->
                     ed.setContactScopes(getByteArrArg(cmd));
+                case "set-call-log-scopes" ->
+                    ed.setCallLogScopes(getByteArrArg(cmd));
+                case "set-calendar-scopes" ->
+                    ed.setCalendarScopes(getByteArrArg(cmd));
+                case "set-location-scopes" ->
+                    ed.setLocationScopes(getByteArrArg(cmd));
+                case "set-sms-scopes" ->
+                    ed.setSmsScopes(getByteArrArg(cmd));
                 case "set-kill-uid-after-apply" ->
                     ed.setKillUidAfterApply(Boolean.parseBoolean(cmd.getNextArgRequired()));
                 case "set-notify-uid-after-apply" ->
@@ -408,6 +490,6 @@ public class GosPackageStatePmHooks {
     @Nullable
     private static byte[] getByteArrArg(ShellCommand cmd) {
         String s = cmd.getNextArgRequired();
-        return "null".equals(s) ? null : libcore.util.HexEncoding.decode(s);
+        return "null".equals(s) ? null : HexEncoding.decode(s);
     }
 }

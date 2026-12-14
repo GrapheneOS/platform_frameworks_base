@@ -312,6 +312,7 @@ constructor(
             Manifest.permission_group.CAMERA -> PrivacyType.TYPE_CAMERA
             Manifest.permission_group.MICROPHONE -> PrivacyType.TYPE_MICROPHONE
             Manifest.permission_group.LOCATION -> PrivacyType.TYPE_LOCATION
+            Manifest.permission_group.OTHER_SENSORS -> PrivacyType.TYPE_SENSORS
             else -> null
         }
     }
@@ -320,7 +321,8 @@ constructor(
         return when (group) {
             Manifest.permission_group.CAMERA -> privacyItemController.micCameraAvailable
             Manifest.permission_group.MICROPHONE -> privacyItemController.micCameraAvailable
-            Manifest.permission_group.LOCATION -> privacyItemController.locationAvailable
+            Manifest.permission_group.LOCATION,
+            Manifest.permission_group.OTHER_SENSORS -> privacyItemController.locationAvailable
             else -> false
         }
     }

@@ -6467,7 +6467,12 @@ public final class PowerManagerService extends SystemService
             }
             PowerManager.validateWakeLockParameters(flags, tag);
 
-            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
+            // GraphiumOS: WAKE_LOCK can be revoked by the user. Ignore the request instead of
+            // throwing, so that apps that don't expect the permission to be revoked don't crash.
+            if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
 
             if (isWakelockRequestByRestrictedPccUid(Binder.getCallingUid(), packageName,
                     "acquireWakeLock")) {
@@ -6539,7 +6544,9 @@ public final class PowerManagerService extends SystemService
                 throw new IllegalArgumentException("lock must not be null");
             }
 
-            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
+            // GraphiumOS: no permission check, so that a wake lock that was acquired before
+            // WAKE_LOCK was revoked can still be released. Wake locks are looked up by their
+            // token, which only the owner has.
 
             if (isWakelockRequestByRestrictedPccUid(Binder.getCallingUid(), /* packageName= */ null,
                     "releaseWakeLock")) {
@@ -6591,7 +6598,12 @@ public final class PowerManagerService extends SystemService
                 throw new IllegalArgumentException("lock must not be null");
             }
 
-            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
+            // GraphiumOS: WAKE_LOCK can be revoked by the user. Ignore the request instead of
+            // throwing, so that apps that don't expect the permission to be revoked don't crash.
+            if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
 
             if (isWakelockRequestByRestrictedPccUid(Binder.getCallingUid(), /* packageName= */ null,
                     "updateWakeLockWorkSource")) {
@@ -6619,7 +6631,12 @@ public final class PowerManagerService extends SystemService
                 throw new IllegalArgumentException("lock must not be null");
             }
 
-            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK, null);
+            // GraphiumOS: WAKE_LOCK can be revoked by the user. Ignore the request instead of
+            // throwing, so that apps that don't expect the permission to be revoked don't crash.
+            if (mContext.checkCallingOrSelfPermission(android.Manifest.permission.WAKE_LOCK)
+                    != PackageManager.PERMISSION_GRANTED) {
+                return;
+            }
 
             final int callingUid = Binder.getCallingUid();
             if (isWakelockRequestByRestrictedPccUid(callingUid, /* packageName= */ null,
@@ -6633,6 +6650,24 @@ public final class PowerManagerService extends SystemService
             } finally {
                 Binder.restoreCallingIdentity(ident);
             }
+        }
+
+        @Override // Binder call
+        public String[] getActiveWakeLockPackages() {
+            mContext.enforceCallingOrSelfPermission(android.Manifest.permission.DEVICE_POWER,
+                    null);
+            final android.util.ArraySet<String> packages = new android.util.ArraySet<>();
+            synchronized (mLock) {
+                for (int i = 0, n = mWakeLocks.size(); i < n; i++) {
+                    final WakeLock wl = mWakeLocks.get(i);
+                    if (wl.mDisabled || wl.mPackageName == null
+                            || UserHandle.getAppId(wl.mOwnerUid) < Process.FIRST_APPLICATION_UID) {
+                        continue;
+                    }
+                    packages.add(wl.mPackageName);
+                }
+            }
+            return packages.toArray(new String[0]);
         }
 
         @Override // Binder call

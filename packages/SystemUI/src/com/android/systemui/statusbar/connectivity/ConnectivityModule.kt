@@ -19,6 +19,7 @@ package com.android.systemui.statusbar.connectivity
 import android.os.UserManager
 import com.android.systemui.CoreStartable
 import com.android.systemui.bluetooth.qsdialog.dagger.AudioSharingModule
+import com.android.systemui.qs.tiles.GraphiumTilesModule
 import com.android.systemui.qs.QsEventLogger
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.shared.model.TileCategory
@@ -74,7 +75,7 @@ import dagger.multibindings.ClassKey
 import dagger.multibindings.IntoMap
 import dagger.multibindings.StringKey
 
-@Module(includes = [AudioSharingModule::class])
+@Module(includes = [AudioSharingModule::class, GraphiumTilesModule::class])
 interface ConnectivityModule {
 
     @Binds

@@ -18,8 +18,12 @@ import android.util.ArraySet;
 import android.util.Log;
 import android.util.Slog;
 
+import com.android.internal.app.CalendarScopes;
+import com.android.internal.app.CallLogScopes;
 import com.android.internal.app.ContactScopes;
 import com.android.internal.app.GservicesFlags;
+import com.android.internal.app.LocationScopes;
+import com.android.internal.app.SmsScopes;
 import com.android.server.pm.Computer;
 import com.android.server.pm.GosPackageStatePmHooks;
 import com.android.server.pm.ext.PackageExt;
@@ -59,9 +63,49 @@ public class PackageManagerHooks {
     {
         if (ContactScopes.getSpoofablePermissionDflag(permName) != 0) {
             GosPackageState gosPs = pm.getGosPackageState(packageName, userId);
-            if (gosPs.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
+            if (gosPs != null && gosPs.hasFlag(GosPackageStateFlag.CONTACT_SCOPES_ENABLED)) {
                 String msg = "refusing to grant " + permName + " to " + packageName +
                         ": Contact Scopes is enabled";
+                Slog.d("PermissionManager", msg);
+                return true;
+            }
+        }
+
+        if (CallLogScopes.getSpoofablePermissionDflag(permName) != 0) {
+            GosPackageState gosPs = pm.getGosPackageState(packageName, userId);
+            if (gosPs != null && gosPs.hasFlag(GosPackageStateFlag.CALL_LOG_SCOPES_ENABLED)) {
+                String msg = "refusing to grant " + permName + " to " + packageName +
+                        ": Call Log Scopes is enabled";
+                Slog.d("PermissionManager", msg);
+                return true;
+            }
+        }
+
+        if (CalendarScopes.getSpoofablePermissionDflag(permName) != 0) {
+            GosPackageState gosPs = pm.getGosPackageState(packageName, userId);
+            if (gosPs != null && gosPs.hasFlag(GosPackageStateFlag.CALENDAR_SCOPES_ENABLED)) {
+                String msg = "refusing to grant " + permName + " to " + packageName +
+                        ": Calendar Scopes is enabled";
+                Slog.d("PermissionManager", msg);
+                return true;
+            }
+        }
+
+        if (LocationScopes.getSpoofablePermissionDflag(permName) != 0) {
+            GosPackageState gosPs = pm.getGosPackageState(packageName, userId);
+            if (gosPs != null && gosPs.hasFlag(GosPackageStateFlag.LOCATION_SCOPES_ENABLED)) {
+                String msg = "refusing to grant " + permName + " to " + packageName +
+                        ": Location Scopes is enabled";
+                Slog.d("PermissionManager", msg);
+                return true;
+            }
+        }
+
+        if (SmsScopes.getSpoofablePermissionDflag(permName) != 0) {
+            GosPackageState gosPs = pm.getGosPackageState(packageName, userId);
+            if (gosPs != null && gosPs.hasFlag(GosPackageStateFlag.SMS_SCOPES_ENABLED)) {
+                String msg = "refusing to grant " + permName + " to " + packageName +
+                        ": SMS Scopes is enabled";
                 Slog.d("PermissionManager", msg);
                 return true;
             }

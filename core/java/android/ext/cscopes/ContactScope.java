@@ -13,7 +13,17 @@ public final class ContactScope implements Parcelable {
     public static final int TYPE_CONTACT = 1;
     public static final int TYPE_NUMBER = 2;
     public static final int TYPE_EMAIL = 3;
-    public static final int TYPE_COUNT = 4;
+    /**
+     * GraphiumOS: phone numbers (and names) of all contacts, without the other contact data.
+     * {@link #id} is unused.
+     */
+    public static final int TYPE_ALL_NUMBERS = 4;
+    /**
+     * GraphiumOS: email addresses (and names) of all contacts, without the other contact data.
+     * {@link #id} is unused.
+     */
+    public static final int TYPE_ALL_EMAILS = 5;
+    public static final int TYPE_COUNT = 6;
 
     public final int type;
     public final long id;

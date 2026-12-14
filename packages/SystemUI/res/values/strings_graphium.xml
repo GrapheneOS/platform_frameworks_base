@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Sensors off tile -->
+    <string name="quick_settings_sensors_off_label">Sensors off</string>
+    <string name="quick_settings_sensors_off_secondary_on">Apps can\'t use sensors</string>
+    <string name="quick_settings_sensors_off_secondary_off">Off</string>
+
+    <!-- Wake lock indicator tile -->
+    <string name="quick_settings_wake_locks_label">Keeping awake</string>
+    <string name="quick_settings_wake_locks_none_short">No apps</string>
+    <plurals name="quick_settings_wake_locks_count">
+        <item quantity="one"><xliff:g id="count">%d</xliff:g> app</item>
+        <item quantity="other"><xliff:g id="count">%d</xliff:g> apps</item>
+    </plurals>
+    <string name="quick_settings_wake_locks_dialog_title">Apps keeping the device awake</string>
+    <string name="quick_settings_wake_locks_none">No apps are keeping the device awake right now.</string>
+
+    <!-- Privacy indicator: name of the Sensors permission type, e.g. "App is using sensors" -->
+    <string name="privacy_type_sensors">sensors</string>
+</resources>
