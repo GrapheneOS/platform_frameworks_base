@@ -105,6 +105,7 @@ import android.annotation.UserHandleAware;
 import android.annotation.UserIdInt;
 import android.annotation.WorkerThread;
 import android.app.Activity;
+import android.app.AppGlobals;
 import android.app.IServiceConnection;
 import android.app.KeyguardManager;
 import android.app.admin.SecurityLog.SecurityEvent;
@@ -172,6 +173,7 @@ import android.util.Log;
 import android.util.Pair;
 
 import com.android.internal.annotations.VisibleForTesting;
+import com.android.internal.gmscompat.ManagedProfileGooglePlay;
 import com.android.internal.infra.AndroidFuture;
 import com.android.internal.net.NetworkUtilsInternal;
 import com.android.internal.os.BackgroundThread;
@@ -18499,8 +18501,10 @@ public class DevicePolicyManager {
             return null;
         }
         try {
-            return mService.createAndProvisionManagedProfile(
+            UserHandle profile = mService.createAndProvisionManagedProfile(
                     provisioningParams, mContext.getPackageName());
+            onManagedProfileCreated(provisioningParams, profile);
+            return profile;
         } catch (ServiceSpecificException e) {
             throw new ProvisioningException(e, e.errorCode);
         } catch (RemoteException e) {
@@ -18534,12 +18538,27 @@ public class DevicePolicyManager {
             return null;
         }
         try {
-            return mService.createManagedProfile(provisioningParams, mContext.getPackageName());
+            UserHandle profile = mService.createManagedProfile(provisioningParams,
+                    mContext.getPackageName());
+            onManagedProfileCreated(provisioningParams, profile);
+            return profile;
         } catch (ServiceSpecificException e) {
             throw new ProvisioningException(e, e.errorCode);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }
+    }
+
+    private void onManagedProfileCreated(ManagedProfileProvisioningParams provisioningParams,
+            @Nullable UserHandle profile) {
+        if (profile == null) {
+            return;
+        }
+        // Done by the work profile manager rather than by system_server, with the privileges that
+        // it already has
+        ManagedProfileGooglePlay.onManagedProfileCreated(mContext.getPackageManager(),
+                AppGlobals.getPackageManager(), this,
+                provisioningParams.getProfileAdminComponentName().getPackageName(), profile);
     }
 
     /**
