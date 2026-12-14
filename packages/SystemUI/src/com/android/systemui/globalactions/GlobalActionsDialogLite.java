@@ -1302,9 +1302,8 @@ public class GlobalActionsDialogLite implements DialogInterface.OnDismissListene
 
         @Override
         public void onPress() {
-            // Add a little delay before executing, to give the dialog a chance to go away before
-            // switching user
-            mHandler.postDelayed(mLogoutInteractor::logOut, mDialogPressDelay);
+            // Logging out immediately. Waiting would show previous content
+            mLogoutInteractor.logOut();
         }
     }
 
