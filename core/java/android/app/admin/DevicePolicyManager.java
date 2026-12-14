@@ -16006,6 +16006,66 @@ public class DevicePolicyManager {
     }
 
     /**
+     * Makes the profile owner of the managed profile {@code profile} trust {@code packageName} as
+     * an installer: PackageInstaller session installs from it are exempt from unknown sources
+     * restrictions in that profile, as long as the package is signed with the certificate that
+     * has the SHA-256 digest {@code certificateSha256}. User confirmation is still required, and
+     * {@link android.os.UserManager#DISALLOW_INSTALL_APPS} still applies.
+     *
+     * <p>This is meant for the work profile manager, to trust an app store that it installs into a
+     * managed profile because the profile owner depends on it. It can only be called before the
+     * provisioning of the profile is finalized.
+     *
+     * @throws SecurityException if the caller doesn't hold
+     * {@link android.Manifest.permission#MANAGE_PROFILE_AND_DEVICE_OWNERS}
+     * @throws IllegalArgumentException if {@code certificateSha256} isn't 32 bytes long
+     * @throws IllegalStateException if {@code profile} isn't a managed profile with a profile
+     * owner, or if its provisioning is already finalized
+     * @hide
+     */
+    @Hide
+    @RequiresPermission(android.Manifest.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS)
+    public void addTrustedInstallerPackage(@NonNull UserHandle profile,
+            @NonNull String packageName, @NonNull byte[] certificateSha256) {
+        throwIfParentInstance("addTrustedInstallerPackage");
+        if (mService != null) {
+            try {
+                mService.addTrustedInstallerPackage(profile.getIdentifier(), packageName,
+                        certificateSha256);
+            } catch (RemoteException re) {
+                throw re.rethrowFromSystemServer();
+            }
+        }
+    }
+
+    /**
+     * Returns whether the profile owner of the calling user trusts {@code packageName} as an
+     * installer, i.e. whether its PackageInstaller session installs are exempt from unknown
+     * sources restrictions in the calling user. See
+     * {@link #addTrustedInstallerPackage(UserHandle, String, byte[])}.
+     *
+     * <p>This returns false if the package isn't installed in the calling user, or if it isn't
+     * signed with the certificate that it was trusted with.
+     *
+     * @throws SecurityException if the caller doesn't hold
+     * {@link android.Manifest.permission#INSTALL_PACKAGES}
+     * @hide
+     */
+    @Hide
+    @RequiresPermission(android.Manifest.permission.INSTALL_PACKAGES)
+    public boolean isTrustedInstallerPackage(@NonNull String packageName) {
+        throwIfParentInstance("isTrustedInstallerPackage");
+        if (mService != null) {
+            try {
+                return mService.isTrustedInstallerPackage(packageName);
+            } catch (RemoteException re) {
+                throw re.rethrowFromSystemServer();
+            }
+        }
+        return false;
+    }
+
+    /**
      * Called by device owner or profile owner of an organization-owned managed profile to retrieve
      * device logs from before the device's last reboot.
      * <p>
