@@ -2021,6 +2021,21 @@ public final class SensorPrivacyService extends SystemService {
         }
 
         @Override
+        public void blockSensorForLockdown(int userId, int sensor) {
+            final SensorPrivacyServiceImpl sps =
+                    SensorPrivacyService.this.mSensorPrivacyServiceImpl;
+            if (!sps.supportsSensorToggle(TOGGLE_TYPE_SOFTWARE, sensor)) return;
+            final int user = userId == UserHandle.USER_CURRENT ? mCurrentUser : userId;
+            final int parentId = mUserManagerInternal.getProfileParentId(user);
+            forAllUsers(userId2 -> {
+                if (parentId == mUserManagerInternal.getProfileParentId(userId2)) {
+                    sps.setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId2, OTHER,
+                            sensor, true);
+                }
+            });
+        }
+
+        @Override
         public void setPhysicalToggleSensorPrivacy(int userId, int sensor, boolean enable) {
             final SensorPrivacyServiceImpl sps =
                     SensorPrivacyService.this.mSensorPrivacyServiceImpl;

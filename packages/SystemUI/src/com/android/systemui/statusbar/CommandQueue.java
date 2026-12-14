@@ -204,6 +204,8 @@ public class CommandQueue extends IStatusBar.Stub implements
     private static final int MSG_BIOMETRIC_ON_NEXT_TRANSLATION_OFFSET_UPDATED = 97 << MSG_SHIFT;
     private static final int MSG_GET_AGENT_STATE_SCREEN_LOCATION = 98 << MSG_SHIFT;
     private static final int MSG_NOTE_PCC_EGRESS_FROM_APP = 99 << MSG_SHIFT;
+    private static final int MSG_FLASHLIGHT_GESTURE = 100 << MSG_SHIFT;
+    private static final int MSG_LOCKDOWN_GESTURE = 101 << MSG_SHIFT;
 
     public static final int FLAG_EXCLUDE_NONE = 0;
     public static final int FLAG_EXCLUDE_SEARCH_PANEL = 1 << 0;
@@ -373,6 +375,16 @@ public class CommandQueue extends IStatusBar.Stub implements
          * Notifies SysUI that the wallet launch gesture was detected.
          */
         default void onWalletLaunchGestureDetected() {}
+
+        /**
+         * Notifies SysUI that the flashlight gesture was detected.
+         */
+        default void onFlashlightGestureDetected() {}
+
+        /**
+         * Notifies SysUI that the lockdown gesture was detected.
+         */
+        default void onLockdownGestureDetected() {}
 
         /**
          * Notifies SysUI that the emergency action gesture was detected.
@@ -1037,6 +1049,22 @@ public class CommandQueue extends IStatusBar.Stub implements
 
             mHandler.removeMessages(MSG_WALLET_ACTION_LAUNCH_GESTURE);
             mHandler.obtainMessage(MSG_WALLET_ACTION_LAUNCH_GESTURE).sendToTarget();
+        }
+    }
+
+    @Override
+    public void onFlashlightGestureDetected() {
+        synchronized (mLock) {
+            mHandler.removeMessages(MSG_FLASHLIGHT_GESTURE);
+            mHandler.obtainMessage(MSG_FLASHLIGHT_GESTURE).sendToTarget();
+        }
+    }
+
+    @Override
+    public void onLockdownGestureDetected() {
+        synchronized (mLock) {
+            mHandler.removeMessages(MSG_LOCKDOWN_GESTURE);
+            mHandler.obtainMessage(MSG_LOCKDOWN_GESTURE).sendToTarget();
         }
     }
 
@@ -1766,6 +1794,16 @@ public class CommandQueue extends IStatusBar.Stub implements
                 case MSG_WALLET_ACTION_LAUNCH_GESTURE:
                     for (Callbacks callback : mCallbacks) {
                         callback.onWalletLaunchGestureDetected();
+                    }
+                    break;
+                case MSG_FLASHLIGHT_GESTURE:
+                    for (Callbacks callback : mCallbacks) {
+                        callback.onFlashlightGestureDetected();
+                    }
+                    break;
+                case MSG_LOCKDOWN_GESTURE:
+                    for (Callbacks callback : mCallbacks) {
+                        callback.onLockdownGestureDetected();
                     }
                     break;
                 case MSG_EMERGENCY_ACTION_LAUNCH_GESTURE:

@@ -2297,4 +2297,26 @@ public class LockPatternUtils {
             throw e.rethrowFromSystemServer();
         }
     }
+
+    /**
+     * Sets or clears a lockscreen duress credential that deletes {@code targetUserId} when
+     * entered on the lockscreen. Pass {@link LockscreenCredential#createNone()} to remove it.
+     */
+    public void setUserDeleteCredential(int targetUserId,
+            @NonNull LockscreenCredential credential) {
+        try {
+            getLockSettings().setUserDeleteCredential(targetUserId, credential);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
+
+    /** Returns whether {@code targetUserId} has a lockscreen delete credential configured. */
+    public boolean hasUserDeleteCredential(int targetUserId) {
+        try {
+            return getLockSettings().hasUserDeleteCredential(targetUserId);
+        } catch (RemoteException e) {
+            throw e.rethrowFromSystemServer();
+        }
+    }
 }

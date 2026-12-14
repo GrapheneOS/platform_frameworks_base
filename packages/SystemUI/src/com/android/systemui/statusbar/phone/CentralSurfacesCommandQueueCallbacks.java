@@ -28,6 +28,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.Resources;
+import android.hardware.SensorPrivacyManager;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -70,6 +71,7 @@ import com.android.systemui.statusbar.CommandQueue;
 import com.android.systemui.statusbar.notification.headsup.HeadsUpManager;
 import com.android.systemui.statusbar.notification.stack.NotificationStackScrollLayoutController;
 import com.android.systemui.statusbar.policy.DeviceProvisionedController;
+import com.android.systemui.statusbar.policy.FlashlightController;
 import com.android.systemui.statusbar.policy.KeyguardStateController;
 import com.android.systemui.statusbar.policy.RemoteInputQuickSettingsDisabler;
 import com.android.systemui.wallet.controller.QuickAccessWalletController;
@@ -124,6 +126,7 @@ public class CentralSurfacesCommandQueueCallbacks implements CommandQueue.Callba
 
     private final EmergencyGestureIntentFactory mEmergencyGestureIntentFactory;
     private QuickAccessWalletController mWalletController;
+    private final FlashlightController mFlashlightController;
 
      enum PowerButtonLaunchGestureTarget {
         LAUNCH_CAMERA_ON_GESTURE, LAUNCH_WALLET_ON_GESTURE
@@ -163,7 +166,8 @@ public class CentralSurfacesCommandQueueCallbacks implements CommandQueue.Callba
             ActivityStarter activityStarter,
             KeyguardInteractor keyguardInteractor,
             EmergencyGestureIntentFactory emergencyGestureIntentFactory,
-            QuickAccessWalletController walletController) {
+            QuickAccessWalletController walletController,
+            FlashlightController flashlightController) {
         mCentralSurfaces = centralSurfaces;
         mQsController = quickSettingsController;
         mContext = context;
@@ -199,6 +203,7 @@ public class CentralSurfacesCommandQueueCallbacks implements CommandQueue.Callba
         mActivityStarter = activityStarter;
         mEmergencyGestureIntentFactory = emergencyGestureIntentFactory;
         mWalletController = walletController;
+        mFlashlightController = flashlightController;
     }
 
     @Override
@@ -430,6 +435,29 @@ public class CentralSurfacesCommandQueueCallbacks implements CommandQueue.Callba
         onPowerButtonLaunchGestureTriggered(
                 PowerButtonLaunchGestureTarget.LAUNCH_WALLET_ON_GESTURE,
                 /* cameraLaunchSource=*/ -1);
+    }
+
+    @Override
+    public void onFlashlightGestureDetected() {
+        if (mFlashlightController.isAvailable()) {
+            mFlashlightController.setFlashlight(!mFlashlightController.isEnabled());
+        }
+    }
+
+    @Override
+    public void onLockdownGestureDetected() {
+        SensorPrivacyManager privacyManager = mContext.getSystemService(SensorPrivacyManager.class);
+        if (privacyManager != null) {
+            boolean cameraBlocked = privacyManager.isSensorPrivacyEnabled(
+                    SensorPrivacyManager.Sensors.CAMERA);
+            boolean micBlocked = privacyManager.isSensorPrivacyEnabled(
+                    SensorPrivacyManager.Sensors.MICROPHONE);
+            boolean shouldBlock = !(cameraBlocked && micBlocked);
+            privacyManager.setSensorPrivacy(SensorPrivacyManager.Sources.SETTINGS,
+                    SensorPrivacyManager.Sensors.CAMERA, shouldBlock);
+            privacyManager.setSensorPrivacy(SensorPrivacyManager.Sources.SETTINGS,
+                    SensorPrivacyManager.Sensors.MICROPHONE, shouldBlock);
+        }
     }
 
     @Override

@@ -3053,6 +3053,7 @@ public class LockSettingsService extends ILockSettings.Stub {
             }
             Slogf.i(TAG, "Removing state for user %d", userId);
             removeUserState(userId);
+            duressPasswordHelper.clearUserDeleteCredential(userId);
         }
     }
 
@@ -4808,6 +4809,26 @@ public class LockSettingsService extends ILockSettings.Stub {
     public boolean hasDuressCredentials(LockscreenCredential ownerCredential) {
         checkHavePermission();
         return duressPasswordHelper.hasDuressCredentials(ownerCredential);
+    }
+
+    @Override
+    public void setUserDeleteCredential(int targetUserId, LockscreenCredential credential) {
+        checkWritePermission();
+        try {
+            duressPasswordHelper.setUserDeleteCredential(targetUserId, credential);
+        } catch (Throwable e) {
+            throw new ParcelableException(e);
+        } finally {
+            if (credential != null) {
+                credential.zeroize();
+            }
+        }
+    }
+
+    @Override
+    public boolean hasUserDeleteCredential(int targetUserId) {
+        checkHavePermission();
+        return duressPasswordHelper.hasUserDeleteCredential(targetUserId);
     }
 
     Context getContext() {

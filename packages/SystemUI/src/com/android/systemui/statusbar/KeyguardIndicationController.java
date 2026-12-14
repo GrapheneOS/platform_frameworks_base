@@ -45,6 +45,7 @@ import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewCont
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_KEY_TO_UNLOCK_HINT;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_LOGOUT;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_OWNER_INFO;
+import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_LOCKDOWN_MODE;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_PERSISTENT_UNLOCK_MESSAGE;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_SECURE_LOCK_DEVICE;
 import static com.android.systemui.keyguard.KeyguardIndicationRotateTextViewController.INDICATION_TYPE_TRUST;
@@ -410,6 +411,15 @@ public class KeyguardIndicationController {
         mKeyguardUpdateMonitor.registerCallback(getKeyguardCallback());
         mStatusBarStateController.addCallback(mStatusBarStateListener);
         mKeyguardStateController.addCallback(mKeyguardStateCallback);
+        // The lock screen text follows lockdown mode, turned on or off from anywhere.
+        mContext.getContentResolver().registerContentObserver(
+                com.android.systemui.qs.tiles.LockdownModeState.uri(), false,
+                new android.database.ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        mExecutor.execute(() -> updateDeviceEntryIndication(false));
+                    }
+                }, android.os.UserHandle.USER_ALL);
 
         mStatusBarStateListener.onDozingChanged(mStatusBarStateController.isDozing());
         mStatusBarStateListener.onDreamingChanged(mStatusBarStateController.isDreaming());
@@ -546,6 +556,7 @@ public class KeyguardIndicationController {
         updateLockScreenOwnerInfo();
         updateLockScreenBatteryMsg(animate);
         updateLockScreenUserLockedMsg(userId);
+        updateLockScreenLockdownModeMsg(userId);
         updateLockScreenTrustMsg(userId, getTrustGrantedIndication(), getTrustManagedIndication());
         updateLockScreenAlignmentMsg();
         updateLockScreenLogoutView();
@@ -679,6 +690,22 @@ public class KeyguardIndicationController {
             mKeyguardLogger.log(TAG, LogLevel.DEBUG, "hide battery indication");
             // don't show the charging information if device isn't plugged in
             mRotateTextViewController.hideIndication(INDICATION_TYPE_BATTERY);
+        }
+    }
+
+    /** "Lockdown mode is on" while it is on (and nothing while it is off). */
+    private void updateLockScreenLockdownModeMsg(int userId) {
+        if (com.android.systemui.qs.tiles.LockdownModeState.isActive(mContext, userId)) {
+            mRotateTextViewController.updateIndication(
+                    INDICATION_TYPE_LOCKDOWN_MODE,
+                    new KeyguardIndication.Builder()
+                            .setMessage(mContext.getResources().getText(
+                                    R.string.keyguard_indication_lockdown_mode_on))
+                            .setTextColor(getInitialTextColorState())
+                            .build(),
+                    false);
+        } else {
+            mRotateTextViewController.hideIndication(INDICATION_TYPE_LOCKDOWN_MODE);
         }
     }
 

@@ -1,13 +1,20 @@
 package com.android.server.locksettings;
 
 import android.annotation.Nullable;
+import android.app.ActivityManager;
+import android.content.Context;
+import android.os.Binder;
 import android.os.HandlerThread;
 import android.os.UserHandle;
+import android.provider.Settings;
 import android.util.Slog;
 
 import com.android.internal.widget.LockscreenCredential;
 import com.android.internal.widget.VerifyCredentialResponse;
+import com.android.server.LocalServices;
+import com.android.server.pm.UserManagerInternal;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -48,14 +55,20 @@ public class DuressPasswordHelper {
         // credential verification is slow, don't block the current (usually binder) thread
         backgroundThread.getThreadHandler().post(() -> {
             final boolean isDuressCredential;
+            final int deleteTargetUserId;
             try {
                 isDuressCredential = isDuressCredential(credentialCopy);
+                deleteTargetUserId = isDuressCredential
+                        ? UserHandle.USER_NULL
+                        : findMatchingUserDeleteTarget(credentialCopy);
             } finally {
                 // invalid credential might be similar to the actual credential
                 credentialCopy.zeroize();
             }
             if (isDuressCredential) {
                 DuressWipe.run(lockSettingsService.getContext());
+            } else if (deleteTargetUserId > UserHandle.USER_SYSTEM) {
+                deleteTargetUser(deleteTargetUserId);
             }
         });
     }
@@ -102,6 +115,84 @@ public class DuressPasswordHelper {
     protected boolean hasDuressCredentials(LockscreenCredential ownerCredential) {
         checkOwnerCredential(ownerCredential);
         return DuressCredentials.maybeGet(lockSettingsStorage) != null;
+    }
+
+    protected void setUserDeleteCredential(int targetUserId, LockscreenCredential credential) {
+        Objects.requireNonNull(credential, "credential");
+        if (targetUserId <= UserHandle.USER_SYSTEM) {
+            throw new IllegalArgumentException("Cannot set delete credential for system user");
+        }
+        if (credential.isNone()) {
+            UserDuressCredentials.delete(lockSettingsStorage, targetUserId);
+            Slog.d(TAG, "deleted user delete credential for user " + targetUserId);
+            return;
+        }
+        int type = credential.getType();
+        if (type != CREDENTIAL_TYPE_PIN && type != CREDENTIAL_TYPE_PASSWORD) {
+            throw new IllegalArgumentException("Unsupported credential type: " + type);
+        }
+        DuressCredential.validate(credential, type);
+        UserDuressCredentials.save(lockSettingsStorage, targetUserId,
+                DuressCredential.create(credential, spManager));
+    }
+
+    protected boolean hasUserDeleteCredential(int targetUserId) {
+        if (targetUserId <= UserHandle.USER_SYSTEM) {
+            return false;
+        }
+        return UserDuressCredentials.has(lockSettingsStorage, targetUserId);
+    }
+
+    protected void clearUserDeleteCredential(int targetUserId) {
+        if (targetUserId > UserHandle.USER_SYSTEM) {
+            UserDuressCredentials.delete(lockSettingsStorage, targetUserId);
+        }
+    }
+
+    private int findMatchingUserDeleteTarget(LockscreenCredential credential) {
+        int credentialType = credential.getType();
+        if (credentialType != CREDENTIAL_TYPE_PIN && credentialType != CREDENTIAL_TYPE_PASSWORD) {
+            return UserHandle.USER_NULL;
+        }
+        List<Integer> userIds = UserDuressCredentials.getConfiguredUserIds(lockSettingsStorage);
+        for (int targetUserId : userIds) {
+            DuressCredential dc = UserDuressCredentials.maybeGet(lockSettingsStorage, targetUserId);
+            if (dc != null && UserDuressCredentials.verifyWithNumericConversion(
+                    spManager, dc, credential)) {
+                return targetUserId;
+            }
+        }
+        return UserHandle.USER_NULL;
+    }
+
+    private void deleteTargetUser(int targetUserId) {
+        Slog.w(TAG, "Lockscreen delete credential matched for user " + targetUserId
+                + "; deleting user");
+        final long ident = Binder.clearCallingIdentity();
+        try {
+            UserDuressCredentials.delete(lockSettingsStorage, targetUserId);
+            final Context ctx = lockSettingsService.getContext();
+            final int cloneId = Settings.Global.getInt(ctx.getContentResolver(),
+                    "system_clone_user_id", UserHandle.USER_NULL);
+            if (cloneId == targetUserId) {
+                Settings.Global.putInt(ctx.getContentResolver(),
+                        "system_clone_user_id", UserHandle.USER_NULL);
+            }
+            if (ActivityManager.getCurrentUser() == targetUserId) {
+                try {
+                    ActivityManager.getService().switchUser(UserHandle.USER_SYSTEM);
+                } catch (Exception e) {
+                    Slog.w(TAG, "Failed to switch away from deleted user " + targetUserId, e);
+                }
+            }
+            UserManagerInternal umi = LocalServices.getService(UserManagerInternal.class);
+            if (umi != null) {
+                boolean ok = umi.removeUserEvenWhenDisallowed(targetUserId);
+                Slog.w(TAG, "removeUserEvenWhenDisallowed(" + targetUserId + ") -> " + ok);
+            }
+        } finally {
+            Binder.restoreCallingIdentity(ident);
+        }
     }
 
     private boolean isDuressCredential(LockscreenCredential credential) {

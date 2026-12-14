@@ -198,7 +198,10 @@ public class SecureSettingsValidators {
         VALIDATORS.put(Secure.CAMERA_DOUBLE_TWIST_TO_FLIP_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.DOUBLE_TAP_POWER_BUTTON_GESTURE,
-                new InclusiveIntegerRangeValidator(0, 1));
+                // camera, wallet, flashlight, lockdown, profile selector, audio recording, shutdown
+                new InclusiveIntegerRangeValidator(0, 6));
+        VALIDATORS.put(Secure.DOUBLE_TAP_POWER_LOCKDOWN_ACTIONS,
+                new InclusiveIntegerRangeValidator(0, Secure.LOCKDOWN_ACTIONS_ALL));
         VALIDATORS.put(Secure.CAMERA_DOUBLE_TAP_POWER_GESTURE_DISABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.SYSTEM_NAVIGATION_KEYS_ENABLED, BOOLEAN_VALIDATOR);
         VALIDATORS.put(Secure.QS_TILES, TILE_LIST_VALIDATOR);

@@ -3511,6 +3511,7 @@
   <java-symbol type="string" name="status_bar_microphone" />
   <java-symbol type="string" name="status_bar_camera" />
   <java-symbol type="string" name="status_bar_sensors_off" />
+  <java-symbol type="string" name="status_bar_lockdown" />
   <java-symbol type="string" name="status_bar_screen_record" />
   <java-symbol type="string" name="status_bar_oem_satellite" />
 
@@ -6927,5 +6928,8 @@
 
   <java-symbol type="string" name="permlab_manageAutomation" />
   <java-symbol type="string" name="permdesc_manageAutomation" />
+  <java-symbol type="string" name="lockdown_mode_on_toast" />
+  <java-symbol type="string" name="lockdown_mode_off_toast" />
+  <java-symbol type="string" name="lockdown_mode_off_locked_toast" />
 </resources>
 

@@ -123,6 +123,7 @@ public class PhoneStatusBarPolicy
     private final String mSlotMicrophone;
     private final String mSlotCamera;
     private final String mSlotSensorsOff;
+    private final String mSlotLockdown;
     private final String mSlotScreenRecord;
     private final String mSlotConnectedDisplay;
     private final int mDisplayId;
@@ -244,6 +245,7 @@ public class PhoneStatusBarPolicy
         mSlotMicrophone = resources.getString(com.android.internal.R.string.status_bar_microphone);
         mSlotCamera = resources.getString(com.android.internal.R.string.status_bar_camera);
         mSlotSensorsOff = resources.getString(com.android.internal.R.string.status_bar_sensors_off);
+        mSlotLockdown = resources.getString(com.android.internal.R.string.status_bar_lockdown);
         mSlotScreenRecord = resources.getString(
                 com.android.internal.R.string.status_bar_screen_record);
 
@@ -344,6 +346,19 @@ public class PhoneStatusBarPolicy
                 mResources.getString(R.string.accessibility_sensors_off_active));
         mIconController.setIconVisibility(mSlotSensorsOff,
                 mSensorPrivacyController.isSensorPrivacyEnabled());
+
+        // lockdown mode: shown for as long as it is on
+        mIconController.setIcon(mSlotLockdown, R.drawable.stat_sys_lockdown,
+                mResources.getString(R.string.status_bar_lockdown_mode));
+        updateLockdownIcon();
+        mUserTracker.getUserContext().getContentResolver().registerContentObserver(
+                com.android.systemui.qs.tiles.LockdownModeState.uri(), false,
+                new android.database.ContentObserver(mHandler) {
+                    @Override
+                    public void onChange(boolean selfChange) {
+                        updateLockdownIcon();
+                    }
+                }, android.os.UserHandle.USER_ALL);
 
         // screen record
         mIconController.setIcon(mSlotScreenRecord, R.drawable.stat_sys_screen_record, null);
@@ -576,9 +591,16 @@ public class PhoneStatusBarPolicy
                         updateAlarm();
                         updateProfileIcon();
                         onUserSetupChanged();
+                        updateLockdownIcon();
                     });
                 }
             };
+
+    private void updateLockdownIcon() {
+        mIconController.setIconVisibility(mSlotLockdown,
+                com.android.systemui.qs.tiles.LockdownModeState.isActive(
+                        mUserTracker.getUserContext(), mUserTracker.getUserId()));
+    }
 
     private final HotspotController.Callback mHotspotCallback = new HotspotController.Callback() {
         @Override

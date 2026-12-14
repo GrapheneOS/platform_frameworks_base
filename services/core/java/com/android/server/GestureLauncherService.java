@@ -28,6 +28,7 @@ import android.app.KeyguardManager;
 import android.app.PendingIntent;
 import android.app.StatusBarManager;
 import android.content.BroadcastReceiver;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -35,25 +36,39 @@ import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.database.ContentObserver;
 import android.ext.settings.ExtSettings;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothManager;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.hardware.SensorPrivacyManager;
+import android.hardware.SensorPrivacyManagerInternal;
 import android.hardware.TriggerEvent;
 import android.hardware.TriggerEventListener;
+import android.location.LocationManager;
+import android.net.ConnectivityManager;
+import android.net.TetheringManager;
+import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.nfc.NfcAdapter;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.PowerManager;
 import android.os.PowerManager.WakeLock;
+import android.os.RemoteException;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.Trace;
 import android.os.UserHandle;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.service.quickaccesswallet.QuickAccessWalletClient;
+import android.telephony.TelephonyManager;
 import android.util.MutableBoolean;
 import android.util.Slog;
 import android.view.KeyEvent;
+import android.widget.Toast;
 
 import com.android.internal.R;
 import com.android.internal.annotations.VisibleForTesting;
@@ -62,8 +77,12 @@ import com.android.internal.logging.UiEvent;
 import com.android.internal.logging.UiEventLogger;
 import com.android.internal.logging.UiEventLoggerImpl;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
+import com.android.internal.os.BackgroundThread;
 import com.android.server.statusbar.StatusBarManagerInternal;
 import com.android.server.wm.WindowManagerInternal;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The service that listens for gestures detected in sensor firmware and starts the intent
@@ -126,6 +145,32 @@ public class GestureLauncherService extends SystemService {
 
     /** Indicates wallet launch is selected as target action for multi target double tap power. */
     @VisibleForTesting static final int LAUNCH_WALLET_ON_DOUBLE_TAP_POWER = 1;
+
+    /** Indicates flashlight toggle is selected as target action for multi target double tap power. */
+    @VisibleForTesting static final int LAUNCH_FLASHLIGHT_ON_DOUBLE_TAP_POWER = 2;
+
+    /** Indicates lockdown mode activation is selected as target action for multi target double tap power. */
+    @VisibleForTesting static final int LAUNCH_LOCKDOWN_ON_DOUBLE_TAP_POWER = 3;
+
+    /** Indicates the profile (user) selector is selected as target action for multi target double tap power. */
+    @VisibleForTesting static final int LAUNCH_USER_SWITCHER_ON_DOUBLE_TAP_POWER = 4;
+
+    /** Indicates audio recording is selected as target action for multi target double tap power. */
+    @VisibleForTesting static final int LAUNCH_AUDIO_RECORD_ON_DOUBLE_TAP_POWER = 5;
+
+    /** Indicates the shutdown confirmation is selected as target action for multi target double tap power. */
+    @VisibleForTesting static final int LAUNCH_SHUTDOWN_ON_DOUBLE_TAP_POWER = 6;
+
+    /** SystemUI starts or stops the audio recording when it gets this broadcast (needs CREATE_USERS). */
+    private static final String ACTION_TOGGLE_AUDIO_RECORDING =
+            "com.android.systemui.action.TOGGLE_AUDIO_RECORDING";
+
+    /** How long after the double press the profile selector dialog is requested. */
+    private static final long USER_SWITCHER_DIALOG_DELAY_MS = 800;
+
+    /** SystemUI shows its user switcher dialog when it gets this broadcast (needs CREATE_USERS). */
+    private static final String ACTION_LAUNCH_USER_SWITCHER_DIALOG =
+            "com.android.systemui.action.LAUNCH_USER_SWITCHER_DIALOG";
 
     /** Number of taps required to launch the double tap shortcut (either camera or wallet). */
     public static final int DOUBLE_POWER_TAP_COUNT_THRESHOLD = 2;
@@ -196,6 +241,13 @@ public class GestureLauncherService extends SystemService {
     /** Whether wallet double tap power button gesture is currently enabled. */
     private boolean mWalletDoubleTapPowerEnabled;
 
+    /** Whether flashlight double tap power button gesture is currently enabled. */
+    private boolean mFlashlightDoubleTapPowerEnabled;
+    private boolean mLockdownDoubleTapPowerEnabled;
+    private boolean mUserSwitcherDoubleTapPowerEnabled;
+    private boolean mAudioRecordDoubleTapPowerEnabled;
+    private boolean mShutdownDoubleTapPowerEnabled;
+
     /**
      * Whether emergency gesture is currently enabled
      */
@@ -231,7 +283,22 @@ public class GestureLauncherService extends SystemService {
         GESTURE_EMERGENCY_TAP_POWER(661),
 
         @UiEvent(doc = "The user double-tapped power quickly enough to launch the wallet.")
-        GESTURE_WALLET_DOUBLE_TAP_POWER(2236);
+        GESTURE_WALLET_DOUBLE_TAP_POWER(2236),
+
+        @UiEvent(doc = "The user double-tapped power quickly enough to toggle the flashlight.")
+        GESTURE_FLASHLIGHT_DOUBLE_TAP_POWER(2237),
+
+        @UiEvent(doc = "The user double-tapped power quickly enough to activate lockdown mode.")
+        GESTURE_LOCKDOWN_DOUBLE_TAP_POWER(2238),
+
+        @UiEvent(doc = "The user double-tapped power quickly enough to open the profile selector.")
+        GESTURE_USER_SWITCHER_DOUBLE_TAP_POWER(2239),
+
+        @UiEvent(doc = "The user double-tapped power quickly enough to start or stop an audio recording.")
+        GESTURE_AUDIO_RECORD_DOUBLE_TAP_POWER(2240),
+
+        @UiEvent(doc = "The user double-tapped power quickly enough to open the shutdown confirmation.")
+        GESTURE_SHUTDOWN_DOUBLE_TAP_POWER(2241);
 
         private final int mId;
 
@@ -283,6 +350,11 @@ public class GestureLauncherService extends SystemService {
             updateCameraDoubleTapPowerEnabled();
             if (launchWalletOptionOnPowerDoubleTap()) {
                 updateWalletDoubleTapPowerEnabled();
+                updateFlashlightDoubleTapPowerEnabled();
+                updateLockdownDoubleTapPowerEnabled();
+                updateUserSwitcherDoubleTapPowerEnabled();
+                updateAudioRecordDoubleTapPowerEnabled();
+                updateShutdownDoubleTapPowerEnabled();
             }
             updateEmergencyGestureEnabled();
             updateEmergencyGesturePowerButtonCooldownPeriodMs();
@@ -290,6 +362,14 @@ public class GestureLauncherService extends SystemService {
             mUserId = ActivityManager.getCurrentUser();
             mContext.registerReceiver(mUserReceiver, new IntentFilter(Intent.ACTION_USER_SWITCHED));
             registerContentObservers();
+            // The lockdown mode Quick Settings tile (SystemUI) switches lockdown mode with this.
+            mContext.registerReceiverAsUser(new BroadcastReceiver() {
+                @Override
+                public void onReceive(Context context, Intent intent) {
+                    BackgroundThread.getHandler().post(GestureLauncherService.this::toggleLockdownMode);
+                }
+            }, UserHandle.ALL, new IntentFilter(ACTION_TOGGLE_LOCKDOWN_MODE),
+                    android.Manifest.permission.STATUS_BAR_SERVICE, null);
 
             mHasFeatureWatch =
                     mContext.getPackageManager().hasSystemFeature(PackageManager.FEATURE_WATCH);
@@ -354,6 +434,46 @@ public class GestureLauncherService extends SystemService {
         boolean enabled = isWalletDoubleTapPowerSettingEnabled(mContext, mUserId);
         synchronized (this) {
             mWalletDoubleTapPowerEnabled = enabled;
+        }
+    }
+
+    @VisibleForTesting
+    void updateFlashlightDoubleTapPowerEnabled() {
+        boolean enabled = isFlashlightDoubleTapPowerSettingEnabled(mContext, mUserId);
+        synchronized (this) {
+            mFlashlightDoubleTapPowerEnabled = enabled;
+        }
+    }
+
+    @VisibleForTesting
+    void updateShutdownDoubleTapPowerEnabled() {
+        boolean enabled = isShutdownDoubleTapPowerSettingEnabled(mContext, mUserId);
+        synchronized (this) {
+            mShutdownDoubleTapPowerEnabled = enabled;
+        }
+    }
+
+    @VisibleForTesting
+    void updateAudioRecordDoubleTapPowerEnabled() {
+        boolean enabled = isAudioRecordDoubleTapPowerSettingEnabled(mContext, mUserId);
+        synchronized (this) {
+            mAudioRecordDoubleTapPowerEnabled = enabled;
+        }
+    }
+
+    @VisibleForTesting
+    void updateUserSwitcherDoubleTapPowerEnabled() {
+        boolean enabled = isUserSwitcherDoubleTapPowerSettingEnabled(mContext, mUserId);
+        synchronized (this) {
+            mUserSwitcherDoubleTapPowerEnabled = enabled;
+        }
+    }
+
+    @VisibleForTesting
+    void updateLockdownDoubleTapPowerEnabled() {
+        boolean enabled = isLockdownDoubleTapPowerSettingEnabled(mContext, mUserId);
+        synchronized (this) {
+            mLockdownDoubleTapPowerEnabled = enabled;
         }
     }
 
@@ -520,6 +640,71 @@ public class GestureLauncherService extends SystemService {
                 == LAUNCH_WALLET_ON_DOUBLE_TAP_POWER;
     }
 
+    /** Checks if flashlight should be toggled on double tap of the power button. */
+    public static boolean isFlashlightDoubleTapPowerSettingEnabled(Context context, int userId) {
+        if (!launchWalletOptionOnPowerDoubleTap()) {
+            return false;
+        }
+
+        return getDoubleTapPowerGestureMode(context.getResources())
+                == DOUBLE_TAP_POWER_MULTI_TARGET_MODE
+                && isMultiTargetDoubleTapPowerGestureSettingEnabled(context, userId)
+                && getDoubleTapPowerGestureAction(context, userId)
+                == LAUNCH_FLASHLIGHT_ON_DOUBLE_TAP_POWER;
+    }
+
+    /** Checks if lockdown mode should be activated on double tap of the power button. */
+    public static boolean isLockdownDoubleTapPowerSettingEnabled(Context context, int userId) {
+        if (!launchWalletOptionOnPowerDoubleTap()) {
+            return false;
+        }
+
+        return getDoubleTapPowerGestureMode(context.getResources())
+                == DOUBLE_TAP_POWER_MULTI_TARGET_MODE
+                && isMultiTargetDoubleTapPowerGestureSettingEnabled(context, userId)
+                && getDoubleTapPowerGestureAction(context, userId)
+                == LAUNCH_LOCKDOWN_ON_DOUBLE_TAP_POWER;
+    }
+
+    /** Checks if the shutdown confirmation should open on double tap of the power button. */
+    public static boolean isShutdownDoubleTapPowerSettingEnabled(Context context, int userId) {
+        if (!launchWalletOptionOnPowerDoubleTap()) {
+            return false;
+        }
+
+        return getDoubleTapPowerGestureMode(context.getResources())
+                == DOUBLE_TAP_POWER_MULTI_TARGET_MODE
+                && isMultiTargetDoubleTapPowerGestureSettingEnabled(context, userId)
+                && getDoubleTapPowerGestureAction(context, userId)
+                == LAUNCH_SHUTDOWN_ON_DOUBLE_TAP_POWER;
+    }
+
+    /** Checks if audio recording should start or stop on double tap of the power button. */
+    public static boolean isAudioRecordDoubleTapPowerSettingEnabled(Context context, int userId) {
+        if (!launchWalletOptionOnPowerDoubleTap()) {
+            return false;
+        }
+
+        return getDoubleTapPowerGestureMode(context.getResources())
+                == DOUBLE_TAP_POWER_MULTI_TARGET_MODE
+                && isMultiTargetDoubleTapPowerGestureSettingEnabled(context, userId)
+                && getDoubleTapPowerGestureAction(context, userId)
+                == LAUNCH_AUDIO_RECORD_ON_DOUBLE_TAP_POWER;
+    }
+
+    /** Checks if the profile selector should open on double tap of the power button. */
+    public static boolean isUserSwitcherDoubleTapPowerSettingEnabled(Context context, int userId) {
+        if (!launchWalletOptionOnPowerDoubleTap()) {
+            return false;
+        }
+
+        return getDoubleTapPowerGestureMode(context.getResources())
+                == DOUBLE_TAP_POWER_MULTI_TARGET_MODE
+                && isMultiTargetDoubleTapPowerGestureSettingEnabled(context, userId)
+                && getDoubleTapPowerGestureAction(context, userId)
+                == LAUNCH_USER_SWITCHER_ON_DOUBLE_TAP_POWER;
+    }
+
     public static boolean isCameraLiftTriggerSettingEnabled(Context context, int userId) {
         return isCameraLiftTriggerEnabled(context.getResources())
                 && (Settings.Secure.getIntForUser(context.getContentResolver(),
@@ -670,6 +855,11 @@ public class GestureLauncherService extends SystemService {
         }
         boolean launchCamera = false;
         boolean launchWallet = false;
+        boolean launchFlashlight = false;
+        boolean launchLockdown = false;
+        boolean launchUserSwitcher = false;
+        boolean launchAudioRecord = false;
+        boolean launchShutdown = false;
         boolean launchEmergencyGesture = false;
         boolean intercept = false;
         long powerTapInterval;
@@ -736,6 +926,36 @@ public class GestureLauncherService extends SystemService {
                     && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
                 launchWallet = true;
                 intercept = interactive;
+            } else if (launchWalletOptionOnPowerDoubleTap()
+                    && mFlashlightDoubleTapPowerEnabled
+                    && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
+                    && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
+                launchFlashlight = true;
+                intercept = interactive;
+            } else if (launchWalletOptionOnPowerDoubleTap()
+                    && mLockdownDoubleTapPowerEnabled
+                    && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
+                    && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
+                launchLockdown = true;
+                intercept = interactive;
+            } else if (launchWalletOptionOnPowerDoubleTap()
+                    && mUserSwitcherDoubleTapPowerEnabled
+                    && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
+                    && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
+                launchUserSwitcher = true;
+                intercept = interactive;
+            } else if (launchWalletOptionOnPowerDoubleTap()
+                    && mAudioRecordDoubleTapPowerEnabled
+                    && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
+                    && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
+                launchAudioRecord = true;
+                intercept = interactive;
+            } else if (launchWalletOptionOnPowerDoubleTap()
+                    && mShutdownDoubleTapPowerEnabled
+                    && powerTapInterval < POWER_DOUBLE_TAP_MAX_TIME_MS
+                    && mPowerButtonConsecutiveTaps == DOUBLE_POWER_TAP_COUNT_THRESHOLD) {
+                launchShutdown = true;
+                intercept = interactive;
             }
         }
         if (mPowerButtonConsecutiveTaps > 1 || mPowerButtonSlowConsecutiveTaps > 1) {
@@ -762,6 +982,41 @@ public class GestureLauncherService extends SystemService {
             if (launchWallet) {
                 mUiEventLogger.log(GestureLauncherEvent.GESTURE_WALLET_DOUBLE_TAP_POWER);
             }
+        } else if (launchFlashlight) {
+            Slog.i(TAG, "Power button double tap gesture detected, toggling flashlight. Interval="
+                    + powerTapInterval + "ms");
+            launchFlashlight = handleFlashlightGesture();
+            if (launchFlashlight) {
+                mUiEventLogger.log(GestureLauncherEvent.GESTURE_FLASHLIGHT_DOUBLE_TAP_POWER);
+            }
+        } else if (launchLockdown) {
+            Slog.i(TAG, "Power button double tap gesture detected, activating lockdown. Interval="
+                    + powerTapInterval + "ms");
+            launchLockdown = handleLockdownGesture();
+            if (launchLockdown) {
+                mUiEventLogger.log(GestureLauncherEvent.GESTURE_LOCKDOWN_DOUBLE_TAP_POWER);
+            }
+        } else if (launchUserSwitcher) {
+            Slog.i(TAG, "Power button double tap gesture detected, opening the profile selector."
+                    + " Interval=" + powerTapInterval + "ms");
+            launchUserSwitcher = handleUserSwitcherGesture();
+            if (launchUserSwitcher) {
+                mUiEventLogger.log(GestureLauncherEvent.GESTURE_USER_SWITCHER_DOUBLE_TAP_POWER);
+            }
+        } else if (launchAudioRecord) {
+            Slog.i(TAG, "Power button double tap gesture detected, toggling the audio recording."
+                    + " Interval=" + powerTapInterval + "ms");
+            launchAudioRecord = handleAudioRecordGesture();
+            if (launchAudioRecord) {
+                mUiEventLogger.log(GestureLauncherEvent.GESTURE_AUDIO_RECORD_DOUBLE_TAP_POWER);
+            }
+        } else if (launchShutdown) {
+            Slog.i(TAG, "Power button double tap gesture detected, asking to shut down."
+                    + " Interval=" + powerTapInterval + "ms");
+            launchShutdown = handleShutdownGesture();
+            if (launchShutdown) {
+                mUiEventLogger.log(GestureLauncherEvent.GESTURE_SHUTDOWN_DOUBLE_TAP_POWER);
+            }
         } else if (launchEmergencyGesture) {
             Slog.i(TAG, "Emergency gesture detected, launching.");
             launchEmergencyGesture = handleEmergencyGesture();
@@ -777,7 +1032,9 @@ public class GestureLauncherService extends SystemService {
                 mPowerButtonSlowConsecutiveTaps);
         mMetricsLogger.histogram("power_double_tap_interval", (int) powerTapInterval);
 
-        outLaunched.value = launchCamera || launchEmergencyGesture || launchWallet;
+        outLaunched.value = launchCamera || launchEmergencyGesture || launchWallet
+                || launchFlashlight || launchLockdown || launchUserSwitcher
+                || launchAudioRecord || launchShutdown;
         // Intercept power key event if the press is part of a gesture (camera, eGesture) and the
         // user has completed setup.
         return intercept && isUserSetupComplete();
@@ -910,6 +1167,365 @@ public class GestureLauncherService extends SystemService {
         }
     }
 
+    @VisibleForTesting
+    boolean handleFlashlightGesture() {
+        Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER,
+                "GestureLauncher:handleFlashlightGesture");
+        try {
+            boolean userSetupComplete = isUserSetupComplete();
+            if (!userSetupComplete) {
+                if (DBG) {
+                    Slog.d(TAG, "userSetupComplete = false, ignoring flashlight gesture.");
+                }
+                return false;
+            }
+            if (DBG) {
+                Slog.d(TAG, "userSetupComplete = true, performing flashlight gesture.");
+            }
+
+            StatusBarManagerInternal service = LocalServices.getService(
+                    StatusBarManagerInternal.class);
+            service.onFlashlightGestureDetected();
+            return true;
+        } finally {
+            Trace.traceEnd(Trace.TRACE_TAG_ACTIVITY_MANAGER);
+        }
+    }
+
+    @VisibleForTesting
+    boolean handleAudioRecordGesture() {
+        if (!isUserSetupComplete()) {
+            return false;
+        }
+        // SystemUI runs as the system user and records the audio in a foreground service.
+        mContext.sendBroadcastAsUser(
+                new Intent(ACTION_TOGGLE_AUDIO_RECORDING)
+                        .setPackage("com.android.systemui")
+                        .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                UserHandle.SYSTEM);
+        return true;
+    }
+
+    /** Shows the system's shutdown confirmation: nothing is turned off without it. */
+    @VisibleForTesting
+    boolean handleShutdownGesture() {
+        if (!isUserSetupComplete()) {
+            return false;
+        }
+        // Like the profile selector, it is shown after the screen is on again: the first press
+        // of the double press turns the screen off.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() ->
+                mContext.startActivityAsUser(
+                        new Intent(Intent.ACTION_REQUEST_SHUTDOWN)
+                                .putExtra(Intent.EXTRA_KEY_CONFIRM, true)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        UserHandle.CURRENT), USER_SWITCHER_DIALOG_DELAY_MS);
+        return true;
+    }
+
+    /** The user that was active before a double press switched to the chosen one. */
+    private int mUserBeforeQuickSwitch = UserHandle.USER_NULL;
+
+    /**
+     * Switches straight to the user chosen in Settings ({@link ExtSettings#POWER_DOUBLE_PRESS_USER}),
+     * and back to the previous user when pressed while that user is active. Returns false when no
+     * user is chosen or it can't be switched to, so the profile selector is shown instead.
+     */
+    private boolean quickSwitchUser() {
+        final int target = ExtSettings.POWER_DOUBLE_PRESS_USER.get(mContext);
+        if (target < 0) {
+            return false;
+        }
+        final UserManager um = mContext.getSystemService(UserManager.class);
+        if (um == null || um.hasUserRestriction(UserManager.DISALLOW_USER_SWITCH)) {
+            return false;
+        }
+        final android.content.pm.UserInfo targetInfo = um.getUserInfo(target);
+        if (targetInfo == null || !targetInfo.isFull()) {
+            return false;
+        }
+        final int current = android.app.ActivityManager.getCurrentUser();
+        int to;
+        if (current != target) {
+            mUserBeforeQuickSwitch = current;
+            to = target;
+        } else {
+            to = UserHandle.USER_NULL;
+            final android.content.pm.UserInfo before = mUserBeforeQuickSwitch == UserHandle.USER_NULL
+                    ? null : um.getUserInfo(mUserBeforeQuickSwitch);
+            if (before != null && before.isFull() && before.id != current) {
+                to = before.id;
+            } else {
+                // After a reboot nothing is remembered: go to the first other user.
+                for (android.content.pm.UserInfo u : um.getAliveUsers()) {
+                    if (u.isFull() && u.id != current && (to == UserHandle.USER_NULL
+                            || u.id < to)) {
+                        to = u.id;
+                    }
+                }
+            }
+            if (to == UserHandle.USER_NULL) {
+                return false;
+            }
+        }
+        final int switchTo = to;
+        BackgroundThread.getHandler().post(() -> {
+            try {
+                android.app.ActivityManager.getService().switchUser(switchTo);
+            } catch (RemoteException e) {
+                Slog.e(TAG, "Couldn't switch to user " + switchTo, e);
+            }
+        });
+        return true;
+    }
+
+    @VisibleForTesting
+    boolean handleUserSwitcherGesture() {
+        if (!isUserSetupComplete()) {
+            return false;
+        }
+        if (quickSwitchUser()) {
+            return true;
+        }
+        // SystemUI runs as the system user and shows its profile selector dialog. The first press
+        // of the double press turns the screen off and the second one wakes it up again, and a
+        // dialog that is shown during that closes itself when it sees the screen turning off.
+        // So the dialog is requested after the screen is on again.
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() ->
+                mContext.sendBroadcastAsUser(
+                        new Intent(ACTION_LAUNCH_USER_SWITCHER_DIALOG)
+                                .setPackage("com.android.systemui")
+                                .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                        UserHandle.SYSTEM), USER_SWITCHER_DIALOG_DELAY_MS);
+        return true;
+    }
+
+    @VisibleForTesting
+    boolean handleLockdownGesture() {
+        Trace.traceBegin(Trace.TRACE_TAG_ACTIVITY_MANAGER,
+                "GestureLauncher:handleLockdownGesture");
+        try {
+            boolean userSetupComplete = isUserSetupComplete();
+            if (!userSetupComplete) {
+                if (DBG) {
+                    Slog.d(TAG, "userSetupComplete = false, ignoring lockdown gesture.");
+                }
+                return false;
+            }
+            if (DBG) {
+                Slog.d(TAG, "userSetupComplete = true, performing lockdown gesture.");
+            }
+
+            // Toggles lockdown mode. It does not lock the device or change how it unlocks.
+            BackgroundThread.getHandler().post(this::toggleLockdownMode);
+            return true;
+        } finally {
+            Trace.traceEnd(Trace.TRACE_TAG_ACTIVITY_MANAGER);
+        }
+    }
+
+    /**
+     * Per-user record of lockdown mode: {@link #LOCKDOWN_STATE_ACTIVE} plus one bit per item
+     * lockdown turned off or blocked (Settings.Secure.LOCKDOWN_ACTION_* bits, NFC separate),
+     * so turning lockdown off restores only what it changed. Kept in Settings so it survives
+     * a reboot. 0 = lockdown mode is off.
+     */
+    private static final String LOCKDOWN_STATE_SETTING = "double_tap_power_lockdown_state";
+    /** Sent by SystemUI (the Quick Settings tile); see LockdownModeState in SystemUI. */
+    private static final String ACTION_TOGGLE_LOCKDOWN_MODE =
+            "com.android.server.action.TOGGLE_LOCKDOWN_MODE";
+    private static final int LOCKDOWN_STATE_ACTIVE = 1 << 16;
+    private static final int LOCKDOWN_STATE_NFC = 1 << 8;
+    private static final int LOCKDOWN_STATE_SENSORS = Settings.Secure.LOCKDOWN_ACTION_MICROPHONE
+            | Settings.Secure.LOCKDOWN_ACTION_CAMERA;
+
+    /** One thing lockdown can turn off and later turn back on. */
+    private static final class LockdownItem {
+        final int actionFlag;   // Settings.Secure.LOCKDOWN_ACTION_* that selects it
+        final int stateBit;     // bit recorded in LOCKDOWN_STATE_SETTING when changed
+        final String name;
+        final java.util.function.BooleanSupplier isOn;   // on / not blocked right now
+        final Runnable turnOff;
+        final Runnable restore;
+
+        LockdownItem(int actionFlag, int stateBit, String name,
+                java.util.function.BooleanSupplier isOn, Runnable turnOff, Runnable restore) {
+            this.actionFlag = actionFlag;
+            this.stateBit = stateBit;
+            this.name = name;
+            this.isOn = isOn;
+            this.turnOff = turnOff;
+            this.restore = restore;
+        }
+    }
+
+    /**
+     * In application order: airplane mode first (it turns Wi-Fi and Bluetooth off itself, so
+     * their "was on" state is read before anything changes); restored in reverse order.
+     */
+    private List<LockdownItem> lockdownItems() {
+        final Context btContext = mContext.createAttributionContext("lockdown");
+        final ConnectivityManager cm = mContext.getSystemService(ConnectivityManager.class);
+        final WifiManager wifi = mContext.getSystemService(WifiManager.class);
+        final TetheringManager tethering = mContext.getSystemService(TetheringManager.class);
+        final TelephonyManager telephony = mContext.getSystemService(TelephonyManager.class);
+        final SensorPrivacyManagerInternal spm =
+                LocalServices.getService(SensorPrivacyManagerInternal.class);
+        final List<LockdownItem> items = new ArrayList<>();
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_AIRPLANE_MODE,
+                Settings.Secure.LOCKDOWN_ACTION_AIRPLANE_MODE, "airplane mode",
+                () -> Settings.Global.getInt(mContext.getContentResolver(),
+                        Settings.Global.AIRPLANE_MODE_ON, 0) == 0,
+                () -> cm.setAirplaneMode(true),
+                () -> cm.setAirplaneMode(false)));
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_HOTSPOT,
+                Settings.Secure.LOCKDOWN_ACTION_HOTSPOT, "hotspot",
+                wifi::isWifiApEnabled,
+                () -> tethering.stopTethering(TetheringManager.TETHERING_WIFI),
+                () -> tethering.startTethering(new TetheringManager.TetheringRequest.Builder(
+                                TetheringManager.TETHERING_WIFI)
+                                .setShouldShowEntitlementUi(false).build(),
+                        Runnable::run, new TetheringManager.StartTetheringCallback() {})));
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_WIFI,
+                Settings.Secure.LOCKDOWN_ACTION_WIFI, "wifi",
+                wifi::isWifiEnabled,
+                () -> wifi.setWifiEnabled(false),
+                () -> wifi.setWifiEnabled(true)));
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_BLUETOOTH,
+                Settings.Secure.LOCKDOWN_ACTION_BLUETOOTH, "bluetooth",
+                () -> {
+                    BluetoothAdapter a = bluetooth(btContext);
+                    return a != null && a.isEnabled();
+                },
+                // The Bluetooth service rejects system_server calls without an attribution tag.
+                () -> bluetooth(btContext).disable(),
+                () -> bluetooth(btContext).enable()));
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_RADIOS,
+                Settings.Secure.LOCKDOWN_ACTION_RADIOS, "mobile radio",
+                () -> telephony != null && !telephony.getRadioPowerOffReasons()
+                        .contains(TelephonyManager.RADIO_POWER_REASON_USER),
+                () -> telephony.requestRadioPowerOffForReason(
+                        TelephonyManager.RADIO_POWER_REASON_USER),
+                () -> telephony.clearRadioPowerOffForReason(
+                        TelephonyManager.RADIO_POWER_REASON_USER)));
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_RADIOS,
+                LOCKDOWN_STATE_NFC, "nfc",
+                () -> {
+                    NfcAdapter nfc = NfcAdapter.getDefaultAdapter(mContext);
+                    return nfc != null && nfc.isEnabled();
+                },
+                () -> NfcAdapter.getDefaultAdapter(mContext).disable(),
+                () -> NfcAdapter.getDefaultAdapter(mContext).enable()));
+        final LocationManager location = mContext.getSystemService(LocationManager.class);
+        final UserHandle user = UserHandle.of(mUserId);
+        items.add(new LockdownItem(Settings.Secure.LOCKDOWN_ACTION_LOCATION,
+                Settings.Secure.LOCKDOWN_ACTION_LOCATION, "location",
+                () -> location.isLocationEnabledForUser(user),
+                () -> location.setLocationEnabledForUser(false, user),
+                () -> location.setLocationEnabledForUser(true, user)));
+        for (int sensor : new int[] {SensorPrivacyManager.Sensors.MICROPHONE,
+                SensorPrivacyManager.Sensors.CAMERA}) {
+            int flag = sensor == SensorPrivacyManager.Sensors.MICROPHONE
+                    ? Settings.Secure.LOCKDOWN_ACTION_MICROPHONE
+                    : Settings.Secure.LOCKDOWN_ACTION_CAMERA;
+            items.add(new LockdownItem(flag, flag,
+                    sensor == SensorPrivacyManager.Sensors.MICROPHONE ? "microphone" : "camera",
+                    () -> !spm.isSensorPrivacyEnabled(mUserId, sensor),
+                    // Blocking works even while locked (it can only make things stricter).
+                    () -> spm.blockSensorForLockdown(mUserId, sensor),
+                    // Unblocking goes through the normal path, which refuses while locked.
+                    () -> mContext.getSystemService(SensorPrivacyManager.class)
+                            .setSensorPrivacyForProfileGroup(SensorPrivacyManager.Sources.OTHER,
+                                    sensor, false, mUserId)));
+        }
+        return items;
+    }
+
+    private static BluetoothAdapter bluetooth(Context context) {
+        return context.getSystemService(BluetoothManager.class).getAdapter();
+    }
+
+    /** Runs on BackgroundThread, so toggles never overlap. */
+    private void toggleLockdownMode() {
+        final ContentResolver cr = mContext.getContentResolver();
+        final int state = Settings.Secure.getIntForUser(cr, LOCKDOWN_STATE_SETTING, 0, mUserId);
+        final List<LockdownItem> items = lockdownItems();
+
+        if ((state & LOCKDOWN_STATE_ACTIVE) == 0) {
+            final int actions = Settings.Secure.getIntForUser(cr,
+                    Settings.Secure.DOUBLE_TAP_POWER_LOCKDOWN_ACTIONS,
+                    Settings.Secure.LOCKDOWN_ACTIONS_DEFAULT, mUserId);
+            // Read every "was on" first: airplane mode changes Wi-Fi and Bluetooth.
+            final boolean[] wasOn = new boolean[items.size()];
+            for (int i = 0; i < items.size(); i++) {
+                LockdownItem item = items.get(i);
+                wasOn[i] = (actions & item.actionFlag) != 0
+                        && runLockdownStep("check " + item.name, () -> item.isOn.getAsBoolean());
+            }
+            int changed = 0;
+            for (int i = 0; i < items.size(); i++) {
+                LockdownItem item = items.get(i);
+                if (wasOn[i] && runLockdownStep(item.name + " off", () -> {
+                    item.turnOff.run();
+                    return true;
+                })) {
+                    changed |= item.stateBit;
+                }
+            }
+            Settings.Secure.putIntForUser(cr, LOCKDOWN_STATE_SETTING,
+                    LOCKDOWN_STATE_ACTIVE | changed, mUserId);
+            Slog.i(TAG, "Lockdown mode on: actions=0x" + Integer.toHexString(actions)
+                    + " changed=0x" + Integer.toHexString(changed));
+            showLockdownToast(com.android.internal.R.string.lockdown_mode_on_toast);
+            return;
+        }
+
+        // Turning off: restore in reverse order. Camera and microphone can't be unblocked
+        // while the device is locked; they stay blocked and lockdown stays on for them.
+        final boolean locked = mContext.getSystemService(KeyguardManager.class)
+                .isDeviceLocked(mUserId);
+        int remaining = 0;
+        for (int i = items.size() - 1; i >= 0; i--) {
+            LockdownItem item = items.get(i);
+            if ((state & item.stateBit) == 0) continue;
+            if (locked && (item.stateBit & LOCKDOWN_STATE_SENSORS) != 0) {
+                remaining |= item.stateBit;
+                continue;
+            }
+            runLockdownStep(item.name + " on", () -> {
+                item.restore.run();
+                return true;
+            });
+        }
+        if (remaining != 0) {
+            Settings.Secure.putIntForUser(cr, LOCKDOWN_STATE_SETTING,
+                    LOCKDOWN_STATE_ACTIVE | remaining, mUserId);
+            Slog.i(TAG, "Lockdown mode partly off; camera/mic stay blocked until unlocked");
+            showLockdownToast(com.android.internal.R.string.lockdown_mode_off_locked_toast);
+        } else {
+            Settings.Secure.putIntForUser(cr, LOCKDOWN_STATE_SETTING, 0, mUserId);
+            Slog.i(TAG, "Lockdown mode off: restored=0x" + Integer.toHexString(state
+                    & ~LOCKDOWN_STATE_ACTIVE));
+            showLockdownToast(com.android.internal.R.string.lockdown_mode_off_toast);
+        }
+    }
+
+    private void showLockdownToast(int resId) {
+        UiThread.getHandler().post(() ->
+                Toast.makeText(mContext, resId, Toast.LENGTH_SHORT).show());
+    }
+
+    /** Runs one lockdown step; a failure is logged, returns false, and does not stop others. */
+    private static boolean runLockdownStep(String name,
+            java.util.function.BooleanSupplier step) {
+        try {
+            return step.getAsBoolean();
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "Lockdown step '" + name + "' failed", e);
+            return false;
+        }
+    }
+
     /**
      * @return true if emergency gesture UI was launched, false otherwise.
      */
@@ -958,6 +1574,11 @@ public class GestureLauncherService extends SystemService {
                 updateCameraDoubleTapPowerEnabled();
                 if (launchWalletOptionOnPowerDoubleTap()) {
                     updateWalletDoubleTapPowerEnabled();
+                    updateFlashlightDoubleTapPowerEnabled();
+                    updateLockdownDoubleTapPowerEnabled();
+                    updateUserSwitcherDoubleTapPowerEnabled();
+                    updateAudioRecordDoubleTapPowerEnabled();
+                    updateShutdownDoubleTapPowerEnabled();
                 }
                 updateEmergencyGestureEnabled();
                 updateEmergencyGesturePowerButtonCooldownPeriodMs();
@@ -966,12 +1587,17 @@ public class GestureLauncherService extends SystemService {
     };
 
     private final ContentObserver mSettingObserver = new ContentObserver(new Handler()) {
-        public void onChange(boolean selfChange, android.net.Uri uri, int userId) {
+        public void onChange(boolean selfChange, Uri uri, int userId) {
             if (userId == mUserId) {
                 updateCameraRegistered();
                 updateCameraDoubleTapPowerEnabled();
                 if (launchWalletOptionOnPowerDoubleTap()) {
                     updateWalletDoubleTapPowerEnabled();
+                    updateFlashlightDoubleTapPowerEnabled();
+                    updateLockdownDoubleTapPowerEnabled();
+                    updateUserSwitcherDoubleTapPowerEnabled();
+                    updateAudioRecordDoubleTapPowerEnabled();
+                    updateShutdownDoubleTapPowerEnabled();
                 }
                 updateEmergencyGestureEnabled();
                 updateEmergencyGesturePowerButtonCooldownPeriodMs();

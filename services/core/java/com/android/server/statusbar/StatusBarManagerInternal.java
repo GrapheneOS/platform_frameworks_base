@@ -124,6 +124,16 @@ public interface StatusBarManagerInternal {
      * Notifies SysUI that the wallet launch gesture has been detected.
      */
     void onWalletLaunchGestureDetected();
+
+    /**
+     * Notifies SysUI that the flashlight toggle gesture has been detected.
+     */
+    void onFlashlightGestureDetected();
+
+    /**
+     * Notifies SysUI that the lockdown gesture has been detected.
+     */
+    void onLockdownGestureDetected();
     void setDisableFlags(int displayId, int flags, String cause);
     void toggleSplitScreen();
     void appTransitionFinished(int displayId);

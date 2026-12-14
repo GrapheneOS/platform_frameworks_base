@@ -1306,6 +1306,18 @@
             </intent-filter>
         </receiver>
 
+        <receiver android:name=".audiorecord.AudioRecordReceiver"
+            android:exported="true"
+            android:permission="android.permission.CREATE_USERS">
+            <intent-filter>
+                <action android:name="com.android.systemui.action.TOGGLE_AUDIO_RECORDING" />
+            </intent-filter>
+        </receiver>
+
+        <service android:name=".audiorecord.AudioRecordService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+
         <receiver android:name=".user.UserDialogReceiver"
             android:exported="true"
             android:permission="android.permission.CREATE_USERS">

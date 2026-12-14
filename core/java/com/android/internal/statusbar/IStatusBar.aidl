@@ -147,6 +147,16 @@ oneway interface IStatusBar
     void onWalletLaunchGestureDetected();
 
     /**
+     * Notifies the status bar that a flashlight toggle gesture has been detected.
+     */
+    void onFlashlightGestureDetected();
+
+    /**
+     * Notifies the status bar that a lockdown mode gesture has been detected.
+     */
+    void onLockdownGestureDetected();
+
+    /**
      * Notifies the status bar that the Emergency Action launch gesture has been detected.
      *
      * TODO(b/169175022) Update method name and docs when feature name is locked.

@@ -117,6 +117,8 @@ interface ILockSettings {
     boolean writeRepairModeCredential(int userId);
     void setDuressCredentials(in LockscreenCredential ownerCredential, in LockscreenCredential duressPin, in LockscreenCredential duressPassword);
     boolean hasDuressCredentials(in LockscreenCredential ownerCredential);
+    void setUserDeleteCredential(int targetUserId, in LockscreenCredential credential);
+    boolean hasUserDeleteCredential(int targetUserId);
 
     boolean setBiometricSecondFactorPin(in LockscreenCredential pin, in LockscreenCredential primaryCredential, boolean autoConfirm, int userId);
     int checkBiometricSecondFactorPin(in LockscreenCredential pin, int userId);

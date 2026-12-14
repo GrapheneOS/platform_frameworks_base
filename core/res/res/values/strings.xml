@@ -7616,4 +7616,11 @@
     <string name="cross_device_trust_title">Cross-Device Trust</string>
     <!-- Summary of CrossDeviceTrustAgentService. [CHAR LIMIT=NONE] -->
     <string name="cross_device_trust_summary">Cross-device trust agent</string>
+
+    <!-- Toast when double-pressing the power button turns lockdown mode on. [CHAR LIMIT=60] -->
+    <string name="lockdown_mode_on_toast">Lockdown mode on</string>
+    <!-- Toast when double-pressing the power button turns lockdown mode off. [CHAR LIMIT=60] -->
+    <string name="lockdown_mode_off_toast">Lockdown mode off</string>
+    <!-- Toast when lockdown mode is turned off while the device is locked: camera and microphone stay blocked. [CHAR LIMIT=NONE] -->
+    <string name="lockdown_mode_off_locked_toast">Lockdown mode off. Unlock and double-press again to unblock camera and microphone</string>
 </resources>

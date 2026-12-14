@@ -68,4 +68,11 @@ public abstract class SensorPrivacyManagerInternal {
      *  Set the HW toggle sensor value based on HW switch states, called from InputManagerService
      */
     public abstract void setPhysicalToggleSensorPrivacy(int userId, int sensor, boolean enable);
+
+    /**
+     * Blocks a sensor (turns its software privacy toggle on) for the profile group of
+     * {@code userId}, even while the device is locked. Used by lockdown. It can only block,
+     * never unblock, so skipping the "device is locked" check is safe.
+     */
+    public abstract void blockSensorForLockdown(int userId, int sensor);
 }

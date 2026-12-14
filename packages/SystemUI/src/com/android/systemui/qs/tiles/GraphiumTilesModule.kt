@@ -40,6 +40,11 @@ interface GraphiumTilesModule {
 
     @Binds
     @IntoMap
+    @StringKey(LockdownTile.TILE_SPEC)
+    fun bindLockdownTile(tile: LockdownTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
     @StringKey(WakeLocksTile.TILE_SPEC)
     fun bindWakeLocksTile(tile: WakeLocksTile): QSTileImpl<*>
 
@@ -66,6 +71,18 @@ interface GraphiumTilesModule {
                 SensorsOffTile.TILE_SPEC,
                 R.drawable.ic_qs_sensors_off,
                 R.string.quick_settings_sensors_off_label,
+                TileCategory.PRIVACY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(LockdownTile.TILE_SPEC)
+        fun provideLockdownTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                LockdownTile.TILE_SPEC,
+                R.drawable.ic_qs_lockdown,
+                R.string.quick_settings_lockdown_label,
                 TileCategory.PRIVACY,
                 uiEventLogger,
             )

@@ -27,6 +27,7 @@ import android.annotation.Hide;
 import android.annotation.NonNull;
 import android.content.Context;
 import android.content.res.Resources;
+import android.ext.settings.ExtSettings;
 import android.graphics.Rect;
 import android.graphics.Region;
 import android.hardware.display.DisplayManagerGlobal;
@@ -39,8 +40,12 @@ import android.view.DisplayInfo;
 import android.view.GestureDetector;
 import android.view.InputDevice;
 import android.view.MotionEvent;
+import android.view.WindowManager;
 import android.view.WindowManagerPolicyConstants.PointerEventListener;
 import android.widget.OverScroller;
+
+import com.android.internal.util.ScreenshotHelper;
+import com.android.internal.util.ScreenshotRequest;
 
 import java.io.PrintWriter;
 
@@ -86,6 +91,7 @@ class SystemGesturesPointerEventListener implements PointerEventListener {
     int screenWidth;
     private int mDownPointers;
     private boolean mSwipeFireable;
+    private boolean mThreeFingerArmed;
     private boolean mDebugFireable;
     private boolean mMouseHoveringAtLeft;
     private boolean mMouseHoveringAtTop;
@@ -207,6 +213,8 @@ class SystemGesturesPointerEventListener implements PointerEventListener {
                 break;
             case MotionEvent.ACTION_POINTER_DOWN:
                 captureDown(event, event.getActionIndex());
+                mThreeFingerArmed = event.isTouchEvent() && event.getPointerCount() == 3
+                        && ExtSettings.THREE_FINGER_SCREENSHOT.get(mContext);
                 if (mDebugFireable) {
                     mDebugFireable = event.getPointerCount() < 5;
                     if (!mDebugFireable) {
@@ -216,6 +224,9 @@ class SystemGesturesPointerEventListener implements PointerEventListener {
                 }
                 break;
             case MotionEvent.ACTION_MOVE:
+                if (mThreeFingerArmed) {
+                    checkThreeFingerSwipeDown(event);
+                }
                 if (mSwipeFireable) {
                     int trackpadSwipe = detectTrackpadThreeFingerSwipe(event);
                     mSwipeFireable = trackpadSwipe == TRACKPAD_SWIPE_NONE;
@@ -289,6 +300,7 @@ class SystemGesturesPointerEventListener implements PointerEventListener {
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
+                mThreeFingerArmed = false;
                 mSwipeFireable = false;
                 mDebugFireable = false;
                 mCallbacks.onUpOrCancel();
@@ -296,6 +308,36 @@ class SystemGesturesPointerEventListener implements PointerEventListener {
             default:
                 if (DEBUG) Slog.d(TAG, "Ignoring " + event);
         }
+    }
+
+    /**
+     * Fires a full-screen screenshot once all three fingers have moved down by a fifth of the
+     * screen height, mostly vertically. Disarmed afterwards until the next three-finger touch.
+     */
+    private void checkThreeFingerSwipeDown(MotionEvent event) {
+        if (event.getPointerCount() != 3) {
+            mThreeFingerArmed = false;
+            return;
+        }
+        final float minDy = Math.max(screenHeight * 0.2f, mSwipeDistanceThreshold);
+        for (int i = 0; i < 3; i++) {
+            final int idx = findIndex(event.getPointerId(i));
+            if (idx == UNTRACKED_POINTER) {
+                return;
+            }
+            final float dy = event.getY(i) - mDownY[idx];
+            final float dx = Math.abs(event.getX(i) - mDownX[idx]);
+            if (dy < minDy || dx > dy) {
+                return;
+            }
+        }
+        mThreeFingerArmed = false;
+        mSwipeFireable = false;
+        mHandler.post(() -> new ScreenshotHelper(mContext).takeScreenshot(
+                new ScreenshotRequest.Builder(WindowManager.TAKE_SCREENSHOT_FULLSCREEN,
+                        WindowManager.ScreenshotSource.SCREENSHOT_KEY_OTHER)
+                        .setDisplayId(mContext.getDisplayId()).build(),
+                mHandler, null /* completionConsumer */));
     }
 
     private void captureDown(MotionEvent event, int pointerIndex) {

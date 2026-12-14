@@ -17,4 +17,20 @@
 
     <!-- Privacy indicator: name of the Sensors permission type, e.g. "App is using sensors" -->
     <string name="privacy_type_sensors">sensors</string>
+
+    <!-- Audio recording via double-press power -->
+    <string name="audio_record_channel_name">Audio recording</string>
+    <string name="audio_record_notification_title">Recording audio</string>
+    <string name="audio_record_stop">Stop</string>
+    <string name="audio_record_saved">Audio recording saved</string>
+    <string name="audio_record_failed">Couldn\'t record audio</string>
+
+    <!-- Lock screen indication while lockdown mode is on -->
+    <string name="keyguard_indication_lockdown_mode_on">Lockdown mode is on</string>
+
+    <!-- Lockdown mode Quick Settings tile and status bar icon -->
+    <string name="quick_settings_lockdown_label">Lockdown mode</string>
+    <string name="quick_settings_lockdown_on">On</string>
+    <string name="quick_settings_lockdown_off">Off</string>
+    <string name="status_bar_lockdown_mode">Lockdown mode is on</string>
 </resources>

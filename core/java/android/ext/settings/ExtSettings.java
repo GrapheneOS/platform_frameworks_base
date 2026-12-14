@@ -49,6 +49,9 @@ public class ExtSettings {
     public static final BoolSetting HIDE_OTHER_APPS_INSTALL_DETAILS = new BoolSetting(
             Setting.Scope.GLOBAL, Settings.Global.HIDE_OTHER_APPS_INSTALL_DETAILS, false);
 
+    public static final IntSetting POWER_DOUBLE_PRESS_USER = new IntSetting(
+            Setting.Scope.GLOBAL, Settings.Global.POWER_DOUBLE_PRESS_USER, -1);
+
     public static final BoolSetting FORCE_COARSE_LOCATION_BY_DEFAULT = new BoolSetting(
             Setting.Scope.GLOBAL, Settings.Global.FORCE_COARSE_LOCATION_BY_DEFAULT, false);
 
@@ -60,6 +63,27 @@ public class ExtSettings {
 
     public static final BoolSetting OTHER_SENSORS_OFF = new BoolSetting(
             Setting.Scope.GLOBAL, Settings.Global.OTHER_SENSORS_OFF, false);
+
+    public static final BoolSetting THREE_FINGER_SCREENSHOT = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.THREE_FINGER_SCREENSHOT, false);
+
+    public static final IntSetting SHAKE_GESTURE_ACTION = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.SHAKE_GESTURE_ACTION, 0);
+
+    public static final IntSetting SHAKE_GESTURE_SENSITIVITY = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.SHAKE_GESTURE_SENSITIVITY, 5);
+
+    public static final IntSetting BACK_TAP_SINGLE_ACTION = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.BACK_TAP_SINGLE_ACTION, 0);
+
+    public static final IntSetting BACK_TAP_DOUBLE_ACTION = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.BACK_TAP_DOUBLE_ACTION, 0);
+
+    public static final IntSetting BACK_TAP_SENSITIVITY = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.BACK_TAP_SENSITIVITY, 5);
+
+    public static final BoolSetting VOLUME_KEY_MUSIC_CONTROL = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.VOLUME_KEY_MUSIC_CONTROL, false);
 
     // Time zone of each app that has the per-app time zone switch on: "package=zoneId;..."
     public static final StringSetting APP_TIME_ZONES = new StringSetting(

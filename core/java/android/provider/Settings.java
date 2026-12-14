@@ -7463,6 +7463,65 @@ public final class Settings {
         public static final String SCREENSHOT_TIMESTAMP_EXIF = "screenshot_timestamp_exif";
 
         /**
+         * Whether swiping down with three fingers takes a screenshot.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String THREE_FINGER_SCREENSHOT = "three_finger_screenshot";
+
+        /**
+         * What shaking the phone does: 0 nothing, 1..15 unified gesture actions.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SHAKE_GESTURE_ACTION = "shake_gesture_action";
+
+        /**
+         * How easily shaking the phone triggers {@link #SHAKE_GESTURE_ACTION}, from 1 (needs a
+         * hard shake) to 10 (very sensitive). Defaults to 5.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SHAKE_GESTURE_SENSITIVITY = "shake_gesture_sensitivity";
+
+        /**
+         * Action performed on a single tap on the back of the device (0 = none, 1..15 = actions).
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BACK_TAP_SINGLE_ACTION = "back_tap_single_action";
+
+        /**
+         * Action performed on a double tap on the back of the device (0 = none, 1..15 = actions).
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BACK_TAP_DOUBLE_ACTION = "back_tap_double_action";
+
+        /**
+         * Sensitivity of back-of-device tap detection, from 1 (firm tap) to 10 (light tap).
+         * Defaults to 5.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String BACK_TAP_SENSITIVITY = "back_tap_sensitivity";
+
+        /**
+         * Whether holding volume up or down while the screen is off and music plays skips to the
+         * next or previous track. The system server reads it; only Settings may change it.
+         * Default: off.
+         */
+        @Hide
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String VOLUME_KEY_MUSIC_CONTROL = "volume_key_music_control";
+
+        /**
          * The time zone of each app that has the per-app time zone switch on, as
          * "package=zoneId;package=zoneId". Apps read their own entry; only Settings writes it.
          */
@@ -11907,11 +11966,79 @@ public final class Settings {
          * Double tap power button gesture behavior.
          * 0 = Camera launch
          * 1 = Wallet launch
+         * 2 = Flashlight toggle
+         * 3 = Lockdown mode
+         * 4 = Profile selector
+         * 5 = Audio recording
+         * 6 = Shutdown confirmation
          */
         @Hide
         @Readable
         public static final String DOUBLE_TAP_POWER_BUTTON_GESTURE =
                 "double_tap_power_button_gesture";
+
+        /**
+         * What the double tap power button lockdown mode turns off or blocks. Double tap
+         * again to turn lockdown mode off, which turns back on what it changed. It does not
+         * lock the device. Bitmask of the LOCKDOWN_ACTION_* flags.
+         * Default: {@link #LOCKDOWN_ACTIONS_DEFAULT}.
+         */
+        @Hide
+        @Readable
+        public static final String DOUBLE_TAP_POWER_LOCKDOWN_ACTIONS =
+                "double_tap_power_lockdown_actions";
+
+        /**
+         * Lockdown: turn Bluetooth off.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_BLUETOOTH = 1;
+        /**
+         * Lockdown: turn Wi-Fi off.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_WIFI = 1 << 1;
+        /**
+         * Lockdown: turn the Wi-Fi hotspot off.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_HOTSPOT = 1 << 2;
+        /**
+         * Lockdown: turn airplane mode on.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_AIRPLANE_MODE = 1 << 3;
+        /**
+         * Lockdown: block microphone access.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_MICROPHONE = 1 << 4;
+        /**
+         * Lockdown: block camera access.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_CAMERA = 1 << 5;
+        /**
+         * Lockdown: turn other radios off (mobile radio and NFC).
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_RADIOS = 1 << 6;
+        /**
+         * Lockdown: turn location off.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTION_LOCATION = 1 << 7;
+        /**
+         * All lockdown action flags.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTIONS_ALL = (1 << 8) - 1;
+        /**
+         * Default lockdown actions: block camera and microphone.
+         */
+        @Hide
+        public static final int LOCKDOWN_ACTIONS_DEFAULT =
+                LOCKDOWN_ACTION_MICROPHONE | LOCKDOWN_ACTION_CAMERA;
 
         /**
          * Whether the camera launch gesture to double tap the power button when the screen is off
@@ -14500,6 +14627,16 @@ public final class Settings {
         @Protected(readWrite = KnownSystemPackage.SETTINGS)
         public static final String HIDE_OTHER_APPS_INSTALL_DETAILS =
                 "hide_other_apps_install_details";
+
+        /**
+         * The user a double press of the power button switches to (when the double press action is
+         * the profile selector): a user id, or -1 to show the profile selector instead. Pressing
+         * again while that user is active switches back to the previous user.
+         */
+        @Hide
+        @Readable
+        @Protected(restrictReads = false, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String POWER_DOUBLE_PRESS_USER = "power_double_press_user";
 
         /**
          * Give apps only approximate location unless they have their own choice.

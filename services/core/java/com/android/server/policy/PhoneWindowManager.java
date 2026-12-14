@@ -701,6 +701,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     private static final int BRIGHTNESS_STEPS = 10;
 
     SettingsObserver mSettingsObserver;
+    private ShakeGestureDetector mShakeGestureDetector;
+    private BackTapGestureDetector mBackTapGestureDetector;
     ModifierShortcutManager mModifierShortcutManager;
     /** Currently fully consumed key codes per device */
     private final SparseArray<Set<Integer>> mConsumedKeysForDevice = new SparseArray<>();
@@ -4718,6 +4720,11 @@ public class PhoneWindowManager implements WindowManagerPolicy {
                         break;
                     }
                 }
+                if (keyCode != KeyEvent.KEYCODE_VOLUME_MUTE && !interactive
+                        && (result & ACTION_PASS_TO_USER) == 0
+                        && handleVolumeKeyMusicControl(event, down)) {
+                    break;
+                }
                 if (mUseTvRouting || mHandleVolumeKeysInWM) {
                     // Defer special key handlings to
                     // {@link interceptKeyBeforeDispatching()}.
@@ -5322,6 +5329,65 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         mBroadcastWakeLock.release();
     }
 
+    /** Whether the long press of a volume key already skipped a track, for its key up. */
+    private boolean mVolumeMusicLongPressed;
+    /** The volume key held down for the music control, and whether its key down was taken. */
+    private int mVolumeMusicKeyCode;
+    private boolean mVolumeMusicDownHandled;
+
+    /** Skips to the next or previous track once a volume key is held down. */
+    private final Runnable mVolumeMusicLongPress = () -> {
+        mVolumeMusicLongPressed = true;
+        final int media = mVolumeMusicKeyCode == KeyEvent.KEYCODE_VOLUME_UP
+                ? KeyEvent.KEYCODE_MEDIA_NEXT : KeyEvent.KEYCODE_MEDIA_PREVIOUS;
+        final long now = SystemClock.uptimeMillis();
+        dispatchMediaKeyWithWakeLockToAudioService(
+                new KeyEvent(now, now, KeyEvent.ACTION_DOWN, media, 0));
+        dispatchMediaKeyWithWakeLockToAudioService(
+                new KeyEvent(now, now, KeyEvent.ACTION_UP, media, 0));
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS,
+                "Volume - Long Press - Music Control");
+    };
+
+    /**
+     * "Skip tracks with the volume keys": while the screen is off and music plays, holding
+     * volume up or down skips to the next or previous track; a short press still changes the
+     * volume. Returns whether the event was handled here.
+     */
+    private boolean handleVolumeKeyMusicControl(KeyEvent event, boolean down) {
+        if (down) {
+            if (event.getRepeatCount() > 0) {
+                return mVolumeMusicDownHandled;
+            }
+            final AudioManager audio = mContext.getSystemService(AudioManager.class);
+            final TelecomManager telecom = getTelecommService();
+            mVolumeMusicDownHandled =
+                    android.ext.settings.ExtSettings.VOLUME_KEY_MUSIC_CONTROL.get(mContext)
+                    && audio != null && audio.isMusicActive()
+                    && (telecom == null || !telecom.isInCall());
+            if (mVolumeMusicDownHandled) {
+                mVolumeMusicLongPressed = false;
+                mVolumeMusicKeyCode = event.getKeyCode();
+                mHandler.postDelayed(mVolumeMusicLongPress,
+                        ViewConfiguration.getLongPressTimeout());
+            }
+            return mVolumeMusicDownHandled;
+        }
+        if (!mVolumeMusicDownHandled) {
+            return false;
+        }
+        mVolumeMusicDownHandled = false;
+        mHandler.removeCallbacks(mVolumeMusicLongPress);
+        if (!mVolumeMusicLongPressed) {
+            // A short press: change the volume as the key would have without this feature.
+            final MediaSessionLegacyHelper helper = MediaSessionLegacyHelper.getHelper(mContext);
+            helper.sendVolumeKeyEvent(KeyEvent.changeAction(event, KeyEvent.ACTION_DOWN),
+                    AudioManager.USE_DEFAULT_STREAM_TYPE, true);
+            helper.sendVolumeKeyEvent(event, AudioManager.USE_DEFAULT_STREAM_TYPE, true);
+        }
+        return true;
+    }
+
     void dispatchMediaKeyWithWakeLockToAudioService(KeyEvent event) {
         if (mActivityManagerInternal.isSystemReady()) {
             MediaSessionLegacyHelper.getHelper(mContext).sendMediaButtonEvent(event, true);
@@ -5406,9 +5472,168 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
     };
 
+    private void onShake(int action) {
+        performGestureAction(action, false, "Shake");
+    }
+
+    private void onBackTap(int action, boolean isDoubleTap) {
+        performGestureAction(action, true, isDoubleTap ? "Back Double Tap" : "Back Tap");
+    }
+
+    private void performGestureAction(int action, boolean haptic, String reason) {
+        if (action == BackTapGestureDetector.ACTION_NONE) return;
+        if (haptic) {
+            performHapticFeedback(HapticFeedbackConstants.CONFIRM, reason);
+        }
+        switch (action) {
+            case BackTapGestureDetector.ACTION_FLASHLIGHT: {
+                final android.hardware.camera2.CameraManager cm =
+                        mContext.getSystemService(android.hardware.camera2.CameraManager.class);
+                if (cm == null) break;
+                try {
+                    for (String id : cm.getCameraIdList()) {
+                        final android.hardware.camera2.CameraCharacteristics cc =
+                                cm.getCameraCharacteristics(id);
+                        final Boolean flash = cc.get(
+                                android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                        if (Boolean.TRUE.equals(flash)) {
+                            mShakeTorchOn = !mShakeTorchOn;
+                            cm.setTorchMode(id, mShakeTorchOn);
+                            break;
+                        }
+                    }
+                } catch (android.hardware.camera2.CameraAccessException e) {
+                    Slog.w(TAG, reason + ": cannot toggle flashlight", e);
+                }
+                break;
+            }
+            case BackTapGestureDetector.ACTION_SCREENSHOT:
+                new com.android.internal.util.ScreenshotHelper(mContext).takeScreenshot(
+                        new com.android.internal.util.ScreenshotRequest.Builder(
+                                WindowManager.TAKE_SCREENSHOT_FULLSCREEN,
+                                WindowManager.ScreenshotSource.SCREENSHOT_KEY_OTHER).build(),
+                        mHandler, null);
+                break;
+            case BackTapGestureDetector.ACTION_CAMERA:
+                mContext.startActivityAsUser(
+                        new Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        UserHandle.CURRENT);
+                break;
+            case BackTapGestureDetector.ACTION_LOCK:
+                lockNow(null);
+                break;
+            case BackTapGestureDetector.ACTION_MEDIA_PLAY_PAUSE:
+                dispatchMediaGestureKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE);
+                break;
+            case BackTapGestureDetector.ACTION_MEDIA_NEXT:
+                dispatchMediaGestureKey(KeyEvent.KEYCODE_MEDIA_NEXT);
+                break;
+            case BackTapGestureDetector.ACTION_NOTIFICATIONS: {
+                final android.app.StatusBarManager sbm =
+                        mContext.getSystemService(android.app.StatusBarManager.class);
+                if (sbm != null) sbm.expandNotificationsPanel();
+                break;
+            }
+            case BackTapGestureDetector.ACTION_QUICK_SETTINGS: {
+                final android.app.StatusBarManager sbm =
+                        mContext.getSystemService(android.app.StatusBarManager.class);
+                if (sbm != null) sbm.expandSettingsPanel();
+                break;
+            }
+            case BackTapGestureDetector.ACTION_RECENTS:
+                toggleRecentApps();
+                break;
+            case BackTapGestureDetector.ACTION_HOME:
+                launchHomeFromHotKey(DEFAULT_DISPLAY);
+                break;
+            case BackTapGestureDetector.ACTION_BACK:
+                injectGestureKey(KeyEvent.KEYCODE_BACK);
+                break;
+            case BackTapGestureDetector.ACTION_DND: {
+                final NotificationManager nm =
+                        mContext.getSystemService(NotificationManager.class);
+                if (nm != null) {
+                    final int cur = nm.getCurrentInterruptionFilter();
+                    nm.setInterruptionFilter(
+                            cur == NotificationManager.INTERRUPTION_FILTER_ALL
+                                    ? NotificationManager.INTERRUPTION_FILTER_PRIORITY
+                                    : NotificationManager.INTERRUPTION_FILTER_ALL);
+                }
+                break;
+            }
+            case BackTapGestureDetector.ACTION_RINGER_TOGGLE: {
+                final android.media.AudioManager am =
+                        mContext.getSystemService(android.media.AudioManager.class);
+                if (am != null) {
+                    final int nextMode;
+                    switch (am.getRingerModeInternal()) {
+                        case android.media.AudioManager.RINGER_MODE_NORMAL:
+                            nextMode = android.media.AudioManager.RINGER_MODE_VIBRATE;
+                            break;
+                        case android.media.AudioManager.RINGER_MODE_VIBRATE:
+                            nextMode = android.media.AudioManager.RINGER_MODE_SILENT;
+                            break;
+                        default:
+                            nextMode = android.media.AudioManager.RINGER_MODE_NORMAL;
+                            break;
+                    }
+                    am.setRingerModeInternal(nextMode);
+                }
+                break;
+            }
+            case BackTapGestureDetector.ACTION_VOLUME_PANEL: {
+                final android.media.AudioManager am =
+                        mContext.getSystemService(android.media.AudioManager.class);
+                if (am != null) {
+                    am.adjustSuggestedStreamVolume(
+                            android.media.AudioManager.ADJUST_SAME,
+                            android.media.AudioManager.USE_DEFAULT_STREAM_TYPE,
+                            android.media.AudioManager.FLAG_SHOW_UI);
+                }
+                break;
+            }
+            case BackTapGestureDetector.ACTION_ASSISTANT:
+                launchAssistAction(
+                        null,
+                        INVALID_INPUT_DEVICE_ID,
+                        DEFAULT_DISPLAY,
+                        SystemClock.uptimeMillis(),
+                        AssistUtils.INVOCATION_TYPE_UNKNOWN);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void dispatchMediaGestureKey(int keyCode) {
+        final android.media.AudioManager am =
+                mContext.getSystemService(android.media.AudioManager.class);
+        if (am == null) return;
+        final long now = SystemClock.uptimeMillis();
+        am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
+        am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
+    }
+
+    private void injectGestureKey(int keyCode) {
+        final long now = SystemClock.uptimeMillis();
+        final KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                KeyEvent.FLAG_FROM_SYSTEM, android.view.InputDevice.SOURCE_KEYBOARD);
+        final KeyEvent up = new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0, 0,
+                android.view.KeyCharacterMap.VIRTUAL_KEYBOARD, 0,
+                KeyEvent.FLAG_FROM_SYSTEM, android.view.InputDevice.SOURCE_KEYBOARD);
+        final android.hardware.input.InputManagerGlobal im =
+                android.hardware.input.InputManagerGlobal.getInstance();
+        im.injectInputEvent(down, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);
+        im.injectInputEvent(up, InputManager.INJECT_INPUT_EVENT_MODE_ASYNC);
+    }
+    private boolean mShakeTorchOn;
+
     @Override
     public void startedWakingUpGlobal(@WakeReason int reason) {
-
+        if (mShakeGestureDetector != null) mShakeGestureDetector.setInteractive(true);
+        if (mBackTapGestureDetector != null) mBackTapGestureDetector.setInteractive(true);
     }
 
     @Override
@@ -5419,6 +5644,8 @@ public class PhoneWindowManager implements WindowManagerPolicy {
     @Override
     public void startedGoingToSleepGlobal(@PowerManager.GoToSleepReason int reason) {
         mDeviceGoingToSleep = true;
+        if (mShakeGestureDetector != null) mShakeGestureDetector.setInteractive(false);
+        if (mBackTapGestureDetector != null) mBackTapGestureDetector.setInteractive(false);
     }
 
     @Override
@@ -6009,6 +6236,18 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         // In normal flow, systemReady is called before other system services are ready.
         // So it is better not to bind keyguard here.
         mKeyguardDelegate.onSystemReady();
+        final android.hardware.camera2.CameraManager torchCm =
+                mContext.getSystemService(android.hardware.camera2.CameraManager.class);
+        if (torchCm != null) {
+            torchCm.registerTorchCallback(new android.hardware.camera2.CameraManager.TorchCallback() {
+                @Override
+                public void onTorchModeChanged(@NonNull String cameraId, boolean enabled) {
+                    mShakeTorchOn = enabled;
+                }
+            }, mHandler);
+        }
+        mShakeGestureDetector = new ShakeGestureDetector(mContext, mHandler, this::onShake);
+        mBackTapGestureDetector = new BackTapGestureDetector(mContext, mHandler, this::onBackTap);
 
         mVrManagerInternal = LocalServices.getService(VrManagerInternal.class);
         if (mVrManagerInternal != null) {
