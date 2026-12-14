@@ -675,10 +675,16 @@ constructor(
         isUserSwitcherEnabled: Boolean,
     ): List<UserModel> {
         val canSwitchUsers = canSwitchUsers(selectedUserId)
+        val order = android.ext.settings.UserDisplayOrder.get(applicationContext)
 
         return userInfos
-            // The guest user should go in the last position.
-            .sortedBy { it.isGuest }
+            // The order chosen in Settings, then the guest user in the last position.
+            .sortedWith(
+                compareBy<UserInfo>(
+                    { it.isGuest },
+                    { android.ext.settings.UserDisplayOrder.rank(order, it.id) },
+                )
+            )
             .mapNotNull { userInfo ->
                 filterAndMapToUserModel(
                     userInfo = userInfo,

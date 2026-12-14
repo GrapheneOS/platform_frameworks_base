@@ -2342,7 +2342,11 @@ class UserController implements Handler.Callback {
                 mInjector.getWindowManager().setSwitchingUser(true);
                 // Only lock if the user has a secure keyguard PIN/Pattern/Pwd
                 if (mInjector.getKeyguardManager().isDeviceSecure(userId)) {
-                    if (skipKeyguardWhenSwitchingToUnlockedUsers
+                    if (isSystemCloneSwitch(oldCurUserId, userId)
+                            && mInjector.isCeStorageUnlocked(userId)) {
+                        Slogf.i(TAG, "Skipping keyguard lock for unlocked System Cloner switch to "
+                                + userId);
+                    } else if (skipKeyguardWhenSwitchingToUnlockedUsers
                             && mInjector.isCeStorageUnlocked(userId)
                             && mLockPatternUtils.isTrustAllowedForUser(userId)) {
                         Slogf.i(TAG, "Skipping keyguard due to "
@@ -2621,7 +2625,8 @@ class UserController implements Handler.Callback {
             ActivityManager.invalidateGetCurrentUserIdCache();
             userSwitchUiEnabled = mUserSwitchUiEnabled;
         }
-        if (userSwitchUiEnabled) {
+        final boolean hideSwitchUi = isSystemCloneSwitch(currentUserId, targetUserId);
+        if (userSwitchUiEnabled && !hideSwitchUi) {
             UserInfo currentUserInfo = getUserInfo(currentUserId);
             Pair<UserInfo, UserInfo> userNames = new Pair<>(currentUserInfo, targetUserInfo);
             mUiHandler.removeMessages(START_USER_SWITCH_UI_MSG);
@@ -3258,12 +3263,50 @@ class UserController implements Handler.Callback {
             mHandler.removeMessages(REPORT_USER_SWITCH_COMPLETE_MSG);
             mHandler.sendMessage(mHandler.obtainMessage(
                     REPORT_USER_SWITCH_COMPLETE_MSG, oldUserId, newUserId));
+            maybeStopSystemCloneOnExit(oldUserId, newUserId);
         };
-        if (isUserSwitchUiEnabled()) {
+        if (isUserSwitchUiEnabled() && !isSystemCloneSwitch(oldUserId, newUserId)) {
             dismissUserSwitchDialog(runnable);
         } else {
             runnable.run();
         }
+    }
+
+    private boolean isSystemCloneSwitch(int fromUserId, int toUserId) {
+        final int cloneUserId = Settings.Global.getInt(mInjector.getContext().getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        if (cloneUserId <= UserHandle.USER_SYSTEM) {
+            return false;
+        }
+        return fromUserId == cloneUserId || toUserId == cloneUserId;
+    }
+
+    private void maybeStopSystemCloneOnExit(int oldUserId, int newUserId) {
+        if (oldUserId == newUserId || oldUserId <= UserHandle.USER_SYSTEM) {
+            return;
+        }
+        final int cloneUserId = Settings.Global.getInt(mInjector.getContext().getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        if (oldUserId != cloneUserId) {
+            return;
+        }
+        final boolean stopOnExit = Settings.Global.getInt(mInjector.getContext().getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_STOP_ON_EXIT, 0) != 0;
+        if (!stopOnExit) {
+            return;
+        }
+        mHandler.postDelayed(() -> {
+            if (getCurrentUserId() == oldUserId) {
+                return;
+            }
+            final long ident = Binder.clearCallingIdentity();
+            try {
+                Slogf.i(TAG, "Stopping System Clone user #" + oldUserId + " on exit");
+                stopUser(oldUserId, /* allowDelayedLocking= */ false, null, null);
+            } finally {
+                Binder.restoreCallingIdentity(ident);
+            }
+        }, 1500L);
     }
 
     // The two methods sendUserStartedBroadcast() and sendUserStartingBroadcast()

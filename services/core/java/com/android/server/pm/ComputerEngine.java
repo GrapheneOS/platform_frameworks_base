@@ -2714,6 +2714,9 @@ public class ComputerEngine implements Computer {
         if (isCallerSameApp(ps.getPackageName(), callingUid)) {
             return false;
         }
+        if (HiddenAppsPolicy.shouldFilter(ps.getPackageName(), callingUid, userId)) {
+            return true;
+        }
         if (callerIsInstantApp) {
             // both caller and target are both instant, but, different applications, filter
             if (ps.getUserStateOrDefault(userId).isInstantApp()) {

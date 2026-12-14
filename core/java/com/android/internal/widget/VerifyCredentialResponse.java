@@ -20,6 +20,7 @@ import android.annotation.IntDef;
 import android.annotation.Nullable;
 import android.os.Parcel;
 import android.os.Parcelable;
+import android.os.UserHandle;
 import android.service.gatekeeper.GateKeeperResponse;
 import android.util.Slog;
 
@@ -92,6 +93,7 @@ public final class VerifyCredentialResponse implements Parcelable {
     private final Duration mTimeout;
     @Nullable private final byte[] mGatekeeperHAT;
     private final long mGatekeeperPasswordHandle;
+    private final int mSwitchedUserId;
 
     public static final Parcelable.Creator<VerifyCredentialResponse> CREATOR =
             new Parcelable.Creator<VerifyCredentialResponse>() {
@@ -102,12 +104,14 @@ public final class VerifyCredentialResponse implements Parcelable {
                     final long timeoutNanos = source.readInt();
                     final byte[] gatekeeperHAT = source.createByteArray();
                     long gatekeeperPasswordHandle = source.readLong();
+                    int switchedUserId = source.readInt();
 
                     return new VerifyCredentialResponse(
                             responseCode,
                             Duration.ofSeconds(timeoutSeconds, timeoutNanos),
                             gatekeeperHAT,
-                            gatekeeperPasswordHandle);
+                            gatekeeperPasswordHandle,
+                            switchedUserId);
                 }
 
                 @Override
@@ -119,6 +123,7 @@ public final class VerifyCredentialResponse implements Parcelable {
     public static class Builder {
         @Nullable private byte[] mGatekeeperHAT;
         private long mGatekeeperPasswordHandle;
+        private int mSwitchedUserId = UserHandle.USER_NULL;
 
         /**
          * @param gatekeeperHAT Gatekeeper HardwareAuthToken, minted upon successful authentication.
@@ -133,6 +138,11 @@ public final class VerifyCredentialResponse implements Parcelable {
             return this;
         }
 
+        public Builder setSwitchedUserId(int switchedUserId) {
+            mSwitchedUserId = switchedUserId;
+            return this;
+        }
+
         /**
          * Builds a VerifyCredentialResponse with {@link #RESPONSE_OK} and any other parameters
          * that were preveiously set.
@@ -143,7 +153,8 @@ public final class VerifyCredentialResponse implements Parcelable {
                     RESPONSE_OK,
                     Duration.ZERO /* timeout */,
                     mGatekeeperHAT,
-                    mGatekeeperPasswordHandle);
+                    mGatekeeperPasswordHandle,
+                    mSwitchedUserId);
         }
     }
 
@@ -220,10 +231,20 @@ public final class VerifyCredentialResponse implements Parcelable {
             Duration timeout,
             @Nullable byte[] gatekeeperHAT,
             long gatekeeperPasswordHandle) {
+        this(responseCode, timeout, gatekeeperHAT, gatekeeperPasswordHandle, UserHandle.USER_NULL);
+    }
+
+    private VerifyCredentialResponse(
+            @ResponseCode int responseCode,
+            Duration timeout,
+            @Nullable byte[] gatekeeperHAT,
+            long gatekeeperPasswordHandle,
+            int switchedUserId) {
         mResponseCode = responseCode;
         mTimeout = timeout;
         mGatekeeperHAT = gatekeeperHAT;
         mGatekeeperPasswordHandle = gatekeeperPasswordHandle;
+        mSwitchedUserId = switchedUserId;
     }
 
     @Override
@@ -236,6 +257,7 @@ public final class VerifyCredentialResponse implements Parcelable {
         dest.writeInt(mTimeout.getNano());
         dest.writeByteArray(mGatekeeperHAT);
         dest.writeLong(mGatekeeperPasswordHandle);
+        dest.writeInt(mSwitchedUserId);
     }
 
     @Override
@@ -250,6 +272,10 @@ public final class VerifyCredentialResponse implements Parcelable {
 
     public long getGatekeeperPasswordHandle() {
         return mGatekeeperPasswordHandle;
+    }
+
+    public int getSwitchedUserId() {
+        return mSwitchedUserId;
     }
 
     public boolean containsGatekeeperPasswordHandle() {
@@ -321,7 +347,9 @@ public final class VerifyCredentialResponse implements Parcelable {
                 + ", GK HAT: "
                 + (mGatekeeperHAT != null)
                 + ", GK PW: "
-                + (mGatekeeperPasswordHandle != 0L);
+                + (mGatekeeperPasswordHandle != 0L)
+                + ", SwitchedUser: "
+                + mSwitchedUserId;
     }
 
     @Override
@@ -331,6 +359,7 @@ public final class VerifyCredentialResponse implements Parcelable {
         return mResponseCode == that.mResponseCode
                 && Objects.equals(mTimeout, that.mTimeout)
                 && mGatekeeperPasswordHandle == that.mGatekeeperPasswordHandle
+                && mSwitchedUserId == that.mSwitchedUserId
                 && Objects.deepEquals(mGatekeeperHAT, that.mGatekeeperHAT);
     }
 
@@ -340,7 +369,8 @@ public final class VerifyCredentialResponse implements Parcelable {
                 mResponseCode,
                 mTimeout,
                 Arrays.hashCode(mGatekeeperHAT),
-                mGatekeeperPasswordHandle);
+                mGatekeeperPasswordHandle,
+                mSwitchedUserId);
     }
 
     public static VerifyCredentialResponse fromGateKeeperResponse(

@@ -4850,6 +4850,16 @@ public class PackageManagerService implements PackageSender, TestUtilityService 
 
         final ContentResolver resolver = mContext.getContentResolver();
         com.android.server.pm.ext.InstallDetailsHiding.init(mContext, mHandler);
+        HiddenAppsPolicy.init(mContext, mHandler, (pkg, userId) -> {
+            final Computer snapshot = snapshotComputer();
+            final PackageStateInternal ps = snapshot.getPackageStateInternal(pkg);
+            if (ps == null) return;
+            final java.util.ArrayList<String> components = new java.util.ArrayList<>();
+            components.add(pkg);
+            mBroadcastHelper.sendPackageChangedBroadcast(snapshot, pkg, true /* dontKillApp */,
+                    components, UserHandle.getUid(userId, ps.getAppId()), "hidden_apps",
+                    "hidden_apps", Process.SYSTEM_UID);
+        });
         if (mReleaseOnSystemReady != null) {
             for (int i = mReleaseOnSystemReady.size() - 1; i >= 0; --i) {
                 final File dstCodePath = mReleaseOnSystemReady.get(i);

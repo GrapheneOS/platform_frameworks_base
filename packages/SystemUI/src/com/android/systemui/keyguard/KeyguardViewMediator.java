@@ -698,7 +698,10 @@ public class KeyguardViewMediator implements CoreStartable,
             mKeyguardStateController.notifyKeyguardGoingAway(false);
             mUpdateMonitor.setKeyguardGoingAway(false);
             if (mLockPatternUtils.isSecure(userId) && !mShowing) {
-                if (android.multiuser.Flags.credentialCapture()
+                if (isSystemCloneUserSwitchTarget(userId)
+                        && StorageManager.isCeStorageUnlocked(userId)) {
+                    Log.d(TAG, "Skipping keyguard for unlocked System Cloner space " + userId);
+                } else if (android.multiuser.Flags.credentialCapture()
                         && mContext.getResources().getBoolean(com.android.internal.R.bool
                             .config_multiuserSkipKeyguardWhenSwitchingToUnlockedUsers)
                         && StorageManager.isCeStorageUnlocked(userId)
@@ -708,11 +711,18 @@ public class KeyguardViewMediator implements CoreStartable,
                 } else {
                     doKeyguardLocked(null);
                 }
-            } else {
+            } else if (!SystemClonerSwitchCoordinator.hasPendingUnlock(userId)) {
                 resetStateLocked();
             }
             resultCallback.run();
         }
+    }
+
+    private boolean isSystemCloneUserSwitchTarget(int targetUserId) {
+        final int cloneUserId = Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        return cloneUserId > UserHandle.USER_SYSTEM
+                && (targetUserId == cloneUserId || targetUserId == UserHandle.USER_SYSTEM);
     }
 
     /** Handle {@link #USER_SWITCHING} */
@@ -720,7 +730,12 @@ public class KeyguardViewMediator implements CoreStartable,
     void handleUserSwitching(int userId, Runnable resultCallback) {
         Log.d(TAG, String.format("onUserSwitching %d", userId));
         synchronized (KeyguardViewMediator.this) {
-            if(!mLockPatternUtils.isSecure(userId)) {
+            if (!mShowing && isSystemCloneUserSwitchTarget(userId)
+                    && StorageManager.isCeStorageUnlocked(userId)) {
+                resultCallback.run();
+            } else if (SystemClonerSwitchCoordinator.hasPendingUnlock(userId)) {
+                resultCallback.run();
+            } else if (!mLockPatternUtils.isSecure(userId)) {
                 dismiss(null, null);
                 resultCallback.run();
             } else if(transitionToBouncerWhileSwitchingUsersFlagEnabled()){
@@ -793,6 +808,20 @@ public class KeyguardViewMediator implements CoreStartable,
     @VisibleForTesting
     void handleUserSwitchComplete(int userId) {
         Log.d(TAG, String.format("onUserSwitchComplete %d", userId));
+        android.os.UserManager um = mContext.getSystemService(android.os.UserManager.class);
+        final boolean targetCeUnlocked = StorageManager.isCeStorageUnlocked(userId)
+                || (um != null && um.isUserUnlocked(userId));
+        if (SystemClonerSwitchCoordinator.consumePendingUnlock(userId) && targetCeUnlocked) {
+            Log.d(TAG, "System Cloner authenticated space switch complete for user " + userId);
+            tryKeyguardDone(userId);
+            adjustStatusBarLocked();
+            return;
+        }
+        if (!mShowing && isSystemCloneUserSwitchTarget(userId) && targetCeUnlocked) {
+            Log.d(TAG, "System Cloner staying unlocked after switch to " + userId);
+            adjustStatusBarLocked();
+            return;
+        }
         if (!transitionToBouncerWhileSwitchingUsersFlagEnabled()) {
             // Calling dismiss on a secure user will show the bouncer
             if (mLockPatternUtils.isSecure(userId)) {

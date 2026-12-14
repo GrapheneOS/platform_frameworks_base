@@ -5,6 +5,7 @@ import android.annotation.Hide;
 import android.annotation.IntegerRes;
 import android.annotation.StringRes;
 import android.content.Context;
+import android.os.UserHandle;
 import android.provider.Settings;
 
 import com.android.internal.R;
@@ -63,6 +64,38 @@ public class ExtSettings {
 
     public static final BoolSetting OTHER_SENSORS_OFF = new BoolSetting(
             Setting.Scope.GLOBAL, Settings.Global.OTHER_SENSORS_OFF, false);
+
+    // GraphiumOS System Cloner
+    public static final IntSetting SYSTEM_CLONE_USER_ID = new IntSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+
+    public static final BoolSetting SYSTEM_CLONE_HIDE_ENTRY = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_HIDE_ENTRY, false);
+
+    public static final StringSetting SYSTEM_CLONE_SECRET_CODE = new StringSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_SECRET_CODE, "25663");
+
+    public static final BoolSetting SYSTEM_CLONE_STOP_ON_EXIT = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_STOP_ON_EXIT, false);
+
+    public static final BoolSetting SYSTEM_CLONE_BRIDGE_NOTIFICATIONS = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_BRIDGE_NOTIFICATIONS, false);
+
+    public static final BoolSetting SYSTEM_CLONE_ALLOW_CALLS_SMS = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_ALLOW_CALLS_SMS, true);
+
+    public static final BoolSetting SYSTEM_CLONE_SHOW_QS_TILE = new BoolSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_SHOW_QS_TILE, false);
+
+    public static final IntSetting SYSTEM_CLONE_FINGER_ID = new IntSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_FINGER_ID, 0);
+
+    public static final IntSetting SYSTEM_CLONE_RETURN_FINGER_ID = new IntSetting(
+            Setting.Scope.GLOBAL, Settings.Global.SYSTEM_CLONE_RETURN_FINGER_ID, 0);
+
+    // Packages hidden from the launcher and from other apps: "package;package"
+    public static final StringSetting HIDDEN_APPS = new StringSetting(
+            Setting.Scope.PER_USER, Settings.Secure.HIDDEN_APPS, "");
 
     public static final BoolSetting THREE_FINGER_SCREENSHOT = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.THREE_FINGER_SCREENSHOT, false);

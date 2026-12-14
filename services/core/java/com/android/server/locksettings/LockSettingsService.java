@@ -36,6 +36,7 @@ import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACT
 import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_OK;
 import static com.android.internal.widget.LockPatternUtils.BIOMETRIC_SECOND_FACTOR_PIN_WRONG;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_NONE;
+import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PASSWORD;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PASSWORD_OR_PIN;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_PIN;
 import static com.android.internal.widget.LockPatternUtils.CREDENTIAL_TYPE_UNKNOWN;
@@ -2646,7 +2647,8 @@ public class LockSettingsService extends ILockSettings.Stub {
         checkReadPermission();
         final long identity = Binder.clearCallingIdentity();
         try {
-            return doVerifyCredential(credential, userId, progressCallback, 0 /* flags */);
+            return doVerifyCredential(credential, userId, progressCallback, 0 /* flags */,
+                    progressCallback != null /* allowSystemCloneSwitch */);
         } finally {
             Binder.restoreCallingIdentity(identity);
             LockscreenCredential.zeroizeIfFromParcel(credential);
@@ -2716,13 +2718,136 @@ public class LockSettingsService extends ILockSettings.Stub {
     private VerifyCredentialResponse doVerifyCredential(LockscreenCredential credential,
             int userId, ICheckCredentialProgressCallback progressCallback,
             @LockPatternUtils.VerifyFlag int flags) {
+        return doVerifyCredential(credential, userId, progressCallback, flags,
+                false /* allowSystemCloneSwitch */);
+    }
+
+    private VerifyCredentialResponse doVerifyCredential(LockscreenCredential credential,
+            int userId, ICheckCredentialProgressCallback progressCallback,
+            @LockPatternUtils.VerifyFlag int flags, boolean allowSystemCloneSwitch) {
         VerifyCredentialResponse res = null;
         try {
             res = doVerifyCredentialInner(credential, userId, progressCallback, flags);
+            if (allowSystemCloneSwitch
+                    && res != null && !res.isMatched() && !res.hasTimeout()) {
+                VerifyCredentialResponse switched =
+                        tryVerifySystemCloneAlternateSpace(credential, userId);
+                if (switched != null) {
+                    res = switched;
+                }
+            }
             return res;
         } finally {
             duressPasswordHelper.onVerifyCredentialResult(res, credential);
         }
+    }
+
+    /**
+     * When the user enters the opposite space's lock-screen credential (Clone credential on Main
+     * lock screen, or Main credential on Clone lock screen), verify and unlock that space's CE
+     * storage and switch to it seamlessly.
+     */
+    @Nullable
+    private VerifyCredentialResponse tryVerifySystemCloneAlternateSpace(
+            LockscreenCredential credential, int currentUserId) {
+        final int cloneUserId = Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        if (cloneUserId <= UserHandle.USER_SYSTEM) {
+            return null;
+        }
+        // Android requires the system user (user 0) to be unlocked at least once after boot
+        // before switching to a secondary user (SWITCHABILITY_STATUS_SYSTEM_USER_LOCKED).
+        // Switching while user 0 is still BFU crashes/reboots system_server.
+        if (!mUserManager.isUserUnlocked(UserHandle.USER_SYSTEM)) {
+            Slog.i(TAG, "Ignoring System Cloner switch while system user 0 is still locked (BFU)");
+            return null;
+        }
+        final int otherUserId;
+        if (currentUserId == UserHandle.USER_SYSTEM) {
+            otherUserId = cloneUserId;
+        } else if (currentUserId == cloneUserId) {
+            otherUserId = UserHandle.USER_SYSTEM;
+        } else {
+            return null;
+        }
+        if (mUserManager.getUserInfo(otherUserId) == null) {
+            return null;
+        }
+        final int otherType = getCredentialTypeInternal(otherUserId);
+        if (otherType == CREDENTIAL_TYPE_NONE) {
+            return null;
+        }
+        LockscreenCredential candidate = credential;
+        LockscreenCredential converted = null;
+        if (otherType != credential.getType()) {
+            // Allow typing a numeric Clone PIN on a Password lock screen (or numeric password on PIN).
+            if (otherType == CREDENTIAL_TYPE_PIN
+                    && credential.getType() == CREDENTIAL_TYPE_PASSWORD) {
+                final byte[] raw = credential.getCredential();
+                if (raw == null || raw.length < 4) {
+                    return null;
+                }
+                final char[] chars = new char[raw.length];
+                for (int i = 0; i < raw.length; i++) {
+                    if (raw[i] < '0' || raw[i] > '9') {
+                        java.util.Arrays.fill(chars, '\0');
+                        return null;
+                    }
+                    chars[i] = (char) raw[i];
+                }
+                converted = LockscreenCredential.createPin(java.nio.CharBuffer.wrap(chars));
+                java.util.Arrays.fill(chars, '\0');
+                candidate = converted;
+            } else if (otherType == CREDENTIAL_TYPE_PASSWORD
+                    && credential.getType() == CREDENTIAL_TYPE_PIN) {
+                final byte[] raw = credential.getCredential();
+                if (raw == null || raw.length < 4) {
+                    return null;
+                }
+                final char[] chars = new char[raw.length];
+                for (int i = 0; i < raw.length; i++) {
+                    chars[i] = (char) (raw[i] & 0xFF);
+                }
+                converted = LockscreenCredential.createPassword(java.nio.CharBuffer.wrap(chars));
+                java.util.Arrays.fill(chars, '\0');
+                candidate = converted;
+            } else {
+                return null;
+            }
+        }
+        if (!mUserManager.isUserRunning(otherUserId)) {
+            try {
+                mActivityManager.startUserInBackground(otherUserId);
+            } catch (RemoteException e) {
+                Slog.w(TAG, "Failed to pre-start System Cloner user " + otherUserId, e);
+            }
+        }
+        final VerifyCredentialResponse otherRes;
+        try {
+            otherRes = doVerifyCredentialInner(candidate, otherUserId,
+                    /* progressCallback= */ null, /* flags= */ 0);
+        } finally {
+            if (converted != null) {
+                converted.zeroize();
+            }
+        }
+        if (otherRes == null || !otherRes.isMatched()) {
+            return null;
+        }
+        Slogf.i(TAG, "System Cloner credential matched alternate user %d; switching from %d",
+                otherUserId, currentUserId);
+        mHandler.post(() -> {
+            try {
+                mActivityManager.switchUser(otherUserId);
+            } catch (RemoteException e) {
+                Slog.e(TAG, "Failed to switch to System Cloner user " + otherUserId, e);
+            }
+        });
+        return new VerifyCredentialResponse.Builder()
+                .setGatekeeperHAT(otherRes.getGatekeeperHAT())
+                .setGatekeeperPasswordHandle(otherRes.getGatekeeperPasswordHandle())
+                .setSwitchedUserId(otherUserId)
+                .build();
     }
 
     private VerifyCredentialResponse doVerifyCredentialInner(LockscreenCredential credential,

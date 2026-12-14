@@ -24,6 +24,7 @@ import android.content.res.ColorStateList;
 import android.os.AsyncTask;
 import android.os.CountDownTimer;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.uilatencystats.UiLatencyStatsManager;
 import android.util.Log;
 import android.util.PluralsMessageFormatter;
@@ -47,6 +48,7 @@ import com.android.systemui.bouncer.ui.helper.BouncerHapticPlayer;
 import com.android.systemui.classifier.FalsingClassifier;
 import com.android.systemui.classifier.FalsingCollector;
 import com.android.systemui.flags.FeatureFlags;
+import com.android.systemui.keyguard.SystemClonerSwitchCoordinator;
 import com.android.systemui.res.R;
 import com.android.systemui.statusbar.policy.DevicePostureController;
 import com.android.systemui.user.domain.interactor.SelectedUserInteractor;
@@ -159,12 +161,25 @@ public class KeyguardPatternViewController
                         @Override
                         public void onChecked(VerifyCredentialResponse response) {
                             boolean matched = response.isMatched();
+                            int switchedUserId = response.getSwitchedUserId();
                             Duration timeout = response.getTimeout();
                             boolean isDuplicate = response.isCredAlreadyTried();
                             mLatencyTracker.onActionEnd(ACTION_CHECK_CREDENTIAL_UNLOCKED);
                             mLockPatternView.enableInput();
                             mPendingLockCheck = null;
-                            if (!matched) {
+                            if (matched && switchedUserId != UserHandle.USER_NULL) {
+                                mBouncerHapticPlayer.playAuthenticationFeedback(
+                                        /* authenticationSucceeded = */ true);
+                                SystemClonerSwitchCoordinator.markPendingUnlock(switchedUserId);
+                                mLockPatternView.animate()
+                                        .alpha(0f)
+                                        .setDuration(140L)
+                                        .withEndAction(() -> {
+                                            mLockPatternView.clearPattern();
+                                            mLockPatternView.setAlpha(1f);
+                                        })
+                                        .start();
+                            } else if (!matched) {
                                 onPatternChecked(
                                         userId,
                                         false /* matched */,

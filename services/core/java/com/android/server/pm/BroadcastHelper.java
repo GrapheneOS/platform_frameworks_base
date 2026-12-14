@@ -128,6 +128,14 @@ public final class BroadcastHelper {
         try {
             final IActivityManager am = ActivityManager.getService();
             if (am == null) return;
+            if (pkg != null && targetPkg == null && HiddenAppsPolicy.isHiddenForAnyUser(pkg)) {
+                // Install/update/uninstall of a hidden app is only announced to system uids.
+                final int[] systemOnly = {Process.SYSTEM_UID};
+                broadcastAllowList = new SparseArray<>();
+                for (int u : (userIds == null ? am.getRunningUserIds() : userIds)) {
+                    broadcastAllowList.put(u, systemOnly);
+                }
+            }
             final int[] resolvedUserIds;
             if (userIds == null) {
                 resolvedUserIds = am.getRunningUserIds();

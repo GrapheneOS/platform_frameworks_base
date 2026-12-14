@@ -75,6 +75,7 @@ import android.hardware.biometrics.IBiometricEnabledOnKeyguardCallback;
 import android.hardware.biometrics.SensorProperties;
 import android.hardware.biometrics.SensorPropertiesInternal;
 import android.hardware.face.FaceManager;
+import android.hardware.fingerprint.Fingerprint;
 import android.hardware.fingerprint.FingerprintAuthenticateOptions;
 import android.hardware.fingerprint.FingerprintManager;
 import android.hardware.fingerprint.FingerprintManager.AuthenticationCallback;
@@ -152,6 +153,7 @@ import com.android.systemui.dump.DumpManager;
 import com.android.systemui.dump.DumpsysTableLogger;
 import com.android.systemui.keyguard.domain.interactor.KeyguardServiceShowLockscreenInteractor;
 import com.android.systemui.keyguard.domain.interactor.ShowWhileAwakeReason;
+import com.android.systemui.keyguard.SystemClonerSwitchCoordinator;
 import com.android.systemui.keyguard.shared.constants.TrustAgentUiEvent;
 import com.android.systemui.log.SessionTracker;
 import com.android.systemui.plugins.keyguard.data.model.WeatherData;
@@ -1129,6 +1131,63 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
         Trace.endSection();
     }
 
+    /**
+     * Checks whether the matched fingerprint is designated as a System Cloner space-switch finger.
+     * If so, switches to the target space (marking it for instant unlock if already AFU) instead
+     * of unlocking the current user.
+     */
+    private boolean maybeHandleSystemCloneFingerprint(AuthenticationResult result) {
+        final Fingerprint fp = result != null ? result.getFingerprint() : null;
+        if (fp == null) {
+            return false;
+        }
+        final int fpId = fp.getBiometricId();
+        if (fpId == 0) {
+            return false;
+        }
+        final int cloneUserId = Settings.Global.getInt(mContext.getContentResolver(),
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        if (cloneUserId <= UserHandle.USER_SYSTEM
+                || !mUserManager.isUserUnlocked(UserHandle.USER_SYSTEM)) {
+            return false;
+        }
+        final int currentUserId = mSelectedUserInteractor.getSelectedUserId();
+        int targetUserId = UserHandle.USER_NULL;
+        if (currentUserId == UserHandle.USER_SYSTEM) {
+            final int cloneFingerId = Settings.Global.getInt(mContext.getContentResolver(),
+                    Settings.Global.SYSTEM_CLONE_FINGER_ID, 0);
+            if (cloneFingerId != 0 && fpId == cloneFingerId) {
+                targetUserId = cloneUserId;
+            }
+        } else if (currentUserId == cloneUserId) {
+            final int returnFingerId = Settings.Global.getInt(mContext.getContentResolver(),
+                    Settings.Global.SYSTEM_CLONE_RETURN_FINGER_ID, 0);
+            if (returnFingerId != 0 && fpId == returnFingerId) {
+                targetUserId = UserHandle.USER_SYSTEM;
+            }
+        }
+        if (targetUserId == UserHandle.USER_NULL) {
+            return false;
+        }
+        setFingerprintRunningState(BIOMETRIC_STATE_STOPPED);
+        android.os.PowerManager pm = mContext.getSystemService(android.os.PowerManager.class);
+        if (pm != null && !pm.isInteractive()) {
+            pm.wakeUp(android.os.SystemClock.uptimeMillis(),
+                    android.os.PowerManager.WAKE_REASON_BIOMETRIC, "SystemClonerFingerprint");
+        }
+        if (android.os.storage.StorageManager.isCeStorageUnlocked(targetUserId)
+                || mUserManager.isUserUnlocked(targetUserId)) {
+            SystemClonerSwitchCoordinator.markPendingUnlock(targetUserId);
+        }
+        try {
+            android.app.ActivityManager.getService().switchUser(targetUserId);
+        } catch (android.os.RemoteException e) {
+            mLogger.e("Failed to switch to System Cloner user " + targetUserId + ": " + e);
+            return false;
+        }
+        return true;
+    }
+
     private void handleFingerprintAuthenticated(int authUserId, boolean isStrongBiometric) {
         Trace.beginSection("KeyGuardUpdateMonitor#handlerFingerPrintAuthenticated");
         if (mHandler.hasCallbacks(mFpCancelNotReceived)) {
@@ -2003,6 +2062,10 @@ public class KeyguardUpdateMonitor implements TrustManager.TrustListener, CoreSt
                 @Override
                 public void onAuthenticationSucceeded(AuthenticationResult result) {
                     Trace.beginSection("KeyguardUpdateMonitor#onAuthenticationSucceeded");
+                    if (maybeHandleSystemCloneFingerprint(result)) {
+                        Trace.endSection();
+                        return;
+                    }
                     handleFingerprintAuthenticated(result.getUserId(), result.isStrongBiometric());
                     Trace.endSection();
                 }

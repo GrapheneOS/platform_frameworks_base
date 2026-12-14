@@ -344,7 +344,8 @@ public class UserManagerService extends IUserManager.Stub {
             | UserInfo.FLAG_GUEST
             | UserInfo.FLAG_DEMO
             | UserInfo.FLAG_FULL
-            | UserInfo.FLAG_FOR_TESTING;
+            | UserInfo.FLAG_FOR_TESTING
+            | UserInfo.FLAG_SYSTEM_CLONE;
 
     @VisibleForTesting
     static final int MIN_USER_ID = UserHandle.MIN_SECONDARY_USER_ID;
@@ -7600,6 +7601,21 @@ public class UserManagerService extends IUserManager.Stub {
                 // profiles are queried.
                 addUserInfoFlags(userData.info, UserInfo.FLAG_DISABLED);
                 writeUserLP(userData);
+            }
+
+            if (userData.info.isSystemClone()
+                    || userId == Settings.Global.getInt(mContext.getContentResolver(),
+                            Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL)) {
+                Settings.Global.putInt(mContext.getContentResolver(),
+                        Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+                Settings.Global.putInt(mContext.getContentResolver(),
+                        Settings.Global.SYSTEM_CLONE_FINGER_ID, 0);
+                Settings.Global.putInt(mContext.getContentResolver(),
+                        Settings.Global.SYSTEM_CLONE_RETURN_FINGER_ID, 0);
+                Settings.Global.putInt(mContext.getContentResolver(),
+                        Settings.Global.SYSTEM_CLONE_HIDE_ENTRY, 0);
+                Settings.Global.putInt(mContext.getContentResolver(),
+                        Settings.Global.SYSTEM_CLONE_SHOW_QS_TILE, 0);
             }
 
             mUserJourneyLogger.logUserJourneyBegin(userId, USER_JOURNEY_USER_REMOVE);

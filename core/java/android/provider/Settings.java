@@ -7463,6 +7463,14 @@ public final class Settings {
         public static final String SCREENSHOT_TIMESTAMP_EXIF = "screenshot_timestamp_exif";
 
         /**
+         * Packages the user hid from the launcher and from other apps' package queries, as
+         * "package;package". Only system_server and Settings may read it.
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String HIDDEN_APPS = "hidden_apps";
+
+        /**
          * Whether swiping down with three fingers takes a screenshot.
          */
         @Hide
@@ -14688,6 +14696,72 @@ public final class Settings {
         @Hide
         @Protected(readWrite = KnownSystemPackage.SETTINGS)
         public static final String USBC_PORT_MODE_MIRROR = "usbc_port_mode_mirror";
+
+        /**
+         * User ID of the GraphiumOS System Cloner space, or {@link android.os.UserHandle#USER_NULL}
+         * when no clone exists.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_USER_ID = "system_clone_user_id";
+
+        /**
+         * Whether the System Cloner entry is hidden from the Main space Settings hub.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_HIDE_ENTRY = "system_clone_hide_entry";
+
+        /**
+         * Secret dialer code digits (dialed as *#*#<code>#*#*) that open System Cloner Settings
+         * even when the Settings entry is hidden.
+         */
+        @Hide
+        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_SECRET_CODE = "system_clone_secret_code";
+
+        /**
+         * Whether switching away from the System Clone stops its background processes and locks
+         * its CE storage immediately.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_STOP_ON_EXIT = "system_clone_stop_on_exit";
+
+        /**
+         * Whether privacy-safe placeholder notifications are bridged between Main and Clone spaces.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_BRIDGE_NOTIFICATIONS = "system_clone_bridge_notifications";
+
+        /**
+         * Whether incoming/outgoing calls and SMS are allowed while inside the System Clone space.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_ALLOW_CALLS_SMS = "system_clone_allow_calls_sms";
+
+        /**
+         * Whether the optional System Cloner Quick Settings switch tile is available.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_SHOW_QS_TILE = "system_clone_show_qs_tile";
+
+        /**
+         * Fingerprint biometricId enrolled in Main (user 0) that switches directly to the System Clone.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_FINGER_ID = "system_clone_finger_id";
+
+        /**
+         * Fingerprint biometricId enrolled in Clone that switches directly back to Main (user 0).
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String SYSTEM_CLONE_RETURN_FINGER_ID = "system_clone_return_finger_id";
 
         @Hide
         @Protected(read = KnownSystemPackage.NFC, readWrite = KnownSystemPackage.SETTINGS)

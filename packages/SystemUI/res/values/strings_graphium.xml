@@ -33,4 +33,13 @@
     <string name="quick_settings_lockdown_on">On</string>
     <string name="quick_settings_lockdown_off">Off</string>
     <string name="status_bar_lockdown_mode">Lockdown mode is on</string>
+
+    <!-- System Cloner Quick Settings tile and privacy-safe cross-space notification bridge -->
+    <string name="quick_settings_system_cloner_label">Switch space</string>
+    <string name="quick_settings_system_cloner_in_main">Main space</string>
+    <string name="quick_settings_system_cloner_in_clone">Clone space</string>
+    <string name="system_cloner_bridge_channel">Other space notifications</string>
+    <string name="system_cloner_bridge_title">New notification</string>
+    <string name="system_cloner_bridge_from_main">You have a new notification in your Main space</string>
+    <string name="system_cloner_bridge_from_clone">You have a new notification in your Clone space</string>
 </resources>

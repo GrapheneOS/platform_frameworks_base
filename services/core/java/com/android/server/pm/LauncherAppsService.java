@@ -260,8 +260,29 @@ public class LauncherAppsService extends SystemService {
         private final RemoteCallbackList<IDumpCallback> mDumpCallbacks =
                 new RemoteCallbackList<>();
 
+        /** Tells launchers a package was just hidden: they drop its icon, nothing else changes. */
+        private void notifyPackageHidden(String packageName, int userId) {
+            final UserHandle user = new UserHandle(userId);
+            final int n = mListeners.beginBroadcast();
+            try {
+                for (int i = 0; i < n; i++) {
+                    final BroadcastCookie cookie =
+                            (BroadcastCookie) mListeners.getBroadcastCookie(i);
+                    if (!isEnabledProfileOf(cookie, user, "onPackageHidden")) continue;
+                    try {
+                        mListeners.getBroadcastItem(i).onPackageRemoved(user, packageName);
+                    } catch (RemoteException re) {
+                        Slog.d(TAG, "onPackageHidden: Callback failed ", re);
+                    }
+                }
+            } finally {
+                mListeners.finishBroadcast();
+            }
+        }
+
         public LauncherAppsImpl(Context context) {
             mContext = context;
+            HiddenAppsPolicy.setLauncherHideNotifier(this::notifyPackageHidden);
             mIPM = AppGlobals.getPackageManager();
             mUm = (UserManager) mContext.getSystemService(Context.USER_SERVICE);
             mRoleManager = mContext.getSystemService(RoleManager.class);

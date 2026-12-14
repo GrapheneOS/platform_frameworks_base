@@ -24,6 +24,7 @@ import android.content.res.ColorStateList;
 import android.os.AsyncTask;
 import android.os.CountDownTimer;
 import android.os.SystemClock;
+import android.os.UserHandle;
 import android.uilatencystats.UiLatencyStatsManager;
 import android.util.Log;
 import android.util.PluralsMessageFormatter;
@@ -44,6 +45,7 @@ import com.android.systemui.bouncer.ui.helper.BouncerHapticPlayer;
 import com.android.systemui.classifier.FalsingClassifier;
 import com.android.systemui.classifier.FalsingCollector;
 import com.android.systemui.flags.FeatureFlags;
+import com.android.systemui.keyguard.SystemClonerSwitchCoordinator;
 import com.android.systemui.user.domain.interactor.SelectedUserInteractor;
 import com.android.systemui.util.wrapper.LockPatternCheckerWrapper;
 
@@ -136,6 +138,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
         super.reset();
         // start fresh
         mDismissing = false;
+        mView.animate().cancel();
+        mView.setAlpha(1f);
         mView.resetPasswordText(false /* animate */, false /* announce */);
         resetState();
     }
@@ -283,12 +287,23 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
                     @Override
                     public void onChecked(VerifyCredentialResponse response) {
                         boolean matched = response.isMatched();
+                        int switchedUserId = response.getSwitchedUserId();
                         Duration timeout = response.getTimeout();
                         boolean isDuplicate = response.isCredAlreadyTried();
                         mLatencyTracker.onActionEnd(ACTION_CHECK_CREDENTIAL_UNLOCKED);
                         mView.setPasswordEntryInputEnabled(true);
                         mPendingLockCheck = null;
-                        if (!matched) {
+                        if (matched && switchedUserId != UserHandle.USER_NULL) {
+                            mBouncerHapticPlayer.playAuthenticationFeedback(
+                                    /* authenticationSucceeded = */ true);
+                            SystemClonerSwitchCoordinator.markPendingUnlock(switchedUserId);
+                            mView.animate()
+                                    .alpha(0f)
+                                    .setDuration(140L)
+                                    .withEndAction(() -> mView.resetPasswordText(
+                                            false /* animate */, false /* announce */))
+                                    .start();
+                        } else if (!matched) {
                             onPasswordChecked(userId, false /* matched */, timeout,
                                     true /* isValidPassword */, isDuplicate);
                         }
@@ -327,6 +342,8 @@ public abstract class KeyguardAbsKeyInputViewController<T extends KeyguardAbsKey
     @Override
     public void onResume(int reason) {
         mResumed = true;
+        mView.animate().cancel();
+        mView.setAlpha(1f);
     }
 
     @Override

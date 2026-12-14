@@ -199,6 +199,13 @@ public class UserInfo implements Parcelable {
     @Hide
     public static final int FLAG_FOR_TESTING = 0x00008000;
 
+    /**
+     * Indicates that this user is a GraphiumOS System Cloner space, hidden from regular multi-user
+     * switchers and managed through System Cloner.
+     */
+    @Hide
+    public static final int FLAG_SYSTEM_CLONE = 0x00010000;
+
     @Hide
     @IntDef(flag = true, prefix = "FLAG_", value = {
             FLAG_PRIMARY,
@@ -216,7 +223,8 @@ public class UserInfo implements Parcelable {
             FLAG_PROFILE,
             FLAG_EPHEMERAL_ON_CREATE,
             FLAG_MAIN,
-            FLAG_FOR_TESTING
+            FLAG_FOR_TESTING,
+            FLAG_SYSTEM_CLONE
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface UserInfoFlag {
@@ -507,6 +515,14 @@ public class UserInfo implements Parcelable {
     }
 
     /**
+     * Returns whether this user is a GraphiumOS System Cloner space.
+     */
+    @Hide
+    public boolean isSystemClone() {
+        return (flags & FLAG_SYSTEM_CLONE) == FLAG_SYSTEM_CLONE;
+    }
+
+    /**
      * Returns whether this is a human user that should be able to be switched to via the UI.
      *
      * <p>This method checks if {@link #supportsSwitchTo()} is true AND the user is a full user.
@@ -516,7 +532,7 @@ public class UserInfo implements Parcelable {
     @Hide
     @android.ravenwood.annotation.RavenwoodThrow
     public boolean isUiSwitchableHumanUser() {
-        return supportsSwitchTo() && isFull();
+        return supportsSwitchTo() && isFull() && !isSystemClone();
     }
 
     /**

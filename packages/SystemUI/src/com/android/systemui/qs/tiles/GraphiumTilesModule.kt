@@ -48,6 +48,11 @@ interface GraphiumTilesModule {
     @StringKey(WakeLocksTile.TILE_SPEC)
     fun bindWakeLocksTile(tile: WakeLocksTile): QSTileImpl<*>
 
+    @Binds
+    @IntoMap
+    @StringKey(SystemClonerTile.TILE_SPEC)
+    fun bindSystemClonerTile(tile: SystemClonerTile): QSTileImpl<*>
+
     companion object {
         private fun config(
             spec: String,
@@ -96,6 +101,18 @@ interface GraphiumTilesModule {
                 R.drawable.ic_qs_wake_locks,
                 R.string.quick_settings_wake_locks_label,
                 TileCategory.UTILITIES,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(SystemClonerTile.TILE_SPEC)
+        fun provideSystemClonerTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                SystemClonerTile.TILE_SPEC,
+                R.drawable.ic_device_switch,
+                R.string.quick_settings_system_cloner_label,
+                TileCategory.PRIVACY,
                 uiEventLogger,
             )
     }

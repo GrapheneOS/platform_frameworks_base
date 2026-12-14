@@ -45,6 +45,7 @@ import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.keyguard.SystemClonerSwitchCoordinator
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
 import com.android.systemui.scene.domain.SceneFrameworkTableLog
@@ -404,6 +405,15 @@ constructor(
                 lockPatternUtils.checkCredential(credential, userIdForAuth) {
                     onEarlyMatched(userIdForAuth)
                 }
+            if (response.isMatched && response.switchedUserId != UserHandle.USER_NULL) {
+                SystemClonerSwitchCoordinator.markPendingUnlock(response.switchedUserId)
+                return@withContext AuthenticationResultModel(
+                    isSuccessful = true,
+                    lockoutDuration = Duration.ZERO,
+                    isDuplicate = false,
+                    userId = response.switchedUserId,
+                )
+            }
             return@withContext AuthenticationResultModel(
                 isSuccessful = response.isMatched,
                 lockoutDuration = response.timeout.toKotlinDuration(),
