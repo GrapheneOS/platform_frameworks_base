@@ -74,6 +74,7 @@ import static com.google.common.truth.Truth.assertWithMessage;
 
 import static org.junit.Assert.fail;
 import static org.junit.Assume.assumeTrue;
+import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -830,6 +831,65 @@ public class DevicePolicyManagerTest extends DpmTestBase {
                 SecurityException.class,
                 /* messageRegex= */ null,
                 () -> dpm.setActiveAdmin(admin1, false, CALLER_USER_HANDLE + 1));
+    }
+
+    @Test
+    public void testTrustedInstallerPackage() throws Exception {
+        final String store = "com.android.vending";
+        final byte[] storeCert = new byte[32];
+        storeCert[0] = 1;
+        final UserHandle profile = UserHandle.of(CALLER_USER_HANDLE);
+        final int profileAdminUid =
+                UserHandle.getUid(CALLER_USER_HANDLE, DpmMockContext.SYSTEM_UID);
+        mContext.binder.callingUid = profileAdminUid;
+        addManagedProfile(admin1, profileAdminUid, admin1);
+        // Callers with the system app id are granted every permission
+        mContext.binder.callingUid = DpmMockContext.CALLER_UID;
+
+        // Only the work profile manager is allowed to trust an installer
+        assertExpectException(SecurityException.class, /* messageRegex= */ null,
+                () -> dpm.addTrustedInstallerPackage(profile, store, storeCert));
+        mContext.callerPermissions.add(permission.MANAGE_PROFILE_AND_DEVICE_OWNERS);
+        assertExpectException(IllegalArgumentException.class, /* messageRegex= */ null,
+                () -> dpm.addTrustedInstallerPackage(profile, store, new byte[31]));
+        // Not a managed profile
+        assertExpectException(IllegalStateException.class, /* messageRegex= */ null,
+                () -> dpm.addTrustedInstallerPackage(UserHandle.SYSTEM, store, storeCert));
+
+        dpm.addTrustedInstallerPackage(profile, store, storeCert);
+
+        // Only installers are allowed to query it
+        assertExpectException(SecurityException.class, /* messageRegex= */ null,
+                () -> dpm.isTrustedInstallerPackage(store));
+        mContext.callerPermissions.add(permission.INSTALL_PACKAGES);
+
+        // Not installed in the calling user
+        assertThat(dpm.isTrustedInstallerPackage(store)).isFalse();
+
+        final ApplicationInfo storeInfo = new ApplicationInfo();
+        storeInfo.packageName = store;
+        doReturn(storeInfo).when(getServices().ipackageManager)
+                .getApplicationInfo(eq(store), anyLong(), eq(CALLER_USER_HANDLE));
+        // Installed, but signed with a different certificate
+        assertThat(dpm.isTrustedInstallerPackage(store)).isFalse();
+
+        doReturn(true).when(getServices().ipackageManager)
+                .hasSigningCertificate(eq(store), aryEq(storeCert),
+                        eq(PackageManager.CERT_INPUT_SHA256));
+        assertThat(dpm.isTrustedInstallerPackage(store)).isTrue();
+        assertThat(dpm.isTrustedInstallerPackage("com.example.other")).isFalse();
+
+        // Profile owner policy of one user doesn't apply to other users
+        doReturn(storeInfo).when(getServices().ipackageManager)
+                .getApplicationInfo(eq(store), anyLong(), eq(UserHandle.USER_SYSTEM));
+        mContext.binder.callingUid = DpmMockContext.CALLER_SYSTEM_USER_UID;
+        assertThat(dpm.isTrustedInstallerPackage(store)).isFalse();
+
+        // Can't be changed after the provisioning of the profile is finalized
+        dpm.setUserProvisioningState(DevicePolicyManager.STATE_USER_SETUP_FINALIZED,
+                CALLER_USER_HANDLE);
+        assertExpectException(IllegalStateException.class, /* messageRegex= */ null,
+                () -> dpm.addTrustedInstallerPackage(profile, "com.example.other", storeCert));
     }
 
     private void clearSetActiveAdminInteractions() {
