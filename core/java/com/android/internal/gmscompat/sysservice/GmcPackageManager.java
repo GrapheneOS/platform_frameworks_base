@@ -341,9 +341,8 @@ public class GmcPackageManager extends ApplicationPackageManager {
         int myUserId = UserHandle.myUserId();
 
         if (userId != myUserId) {
-            if (userId != 0) {
-                throw new IllegalArgumentException("uid from unexpected userId: " + uid);
-            }
+            // Uids from other users are passed by the OS, e.g. AccountManagerService passes the uid
+            // of the caller of addAccountAsUser(), which is in the parent user for profiles.
             // querying uids from other userIds requires a privileged permission
             uid = UserHandle.getUid(myUserId, UserHandle.getAppId(uid));
         }
