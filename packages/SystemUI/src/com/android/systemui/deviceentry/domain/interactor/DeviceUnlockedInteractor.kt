@@ -26,6 +26,7 @@ import com.android.systemui.authentication.domain.interactor.AuthenticationInter
 import com.android.systemui.authentication.shared.model.AuthenticationMethodModel
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
+import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.deviceentry.data.repository.DeviceEntryRepository
 import com.android.systemui.deviceentry.shared.model.DeviceEntryRestrictionReason
 import com.android.systemui.deviceentry.shared.model.DeviceUnlockSource
@@ -45,12 +46,14 @@ import com.android.systemui.lifecycle.ExclusiveActivatable
 import com.android.systemui.log.table.TableLogBuffer
 import com.android.systemui.log.table.logDiffsForTable
 import com.android.systemui.power.domain.interactor.PowerInteractor
+import com.android.systemui.power.shared.model.WakeSleepReason
 import com.android.systemui.scene.domain.SceneFrameworkTableLog
 import com.android.systemui.scene.shared.flag.SceneContainerFlag
 import com.android.systemui.securelockdevice.domain.interactor.SecureLockDeviceInteractor
 import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import com.android.systemui.user.data.repository.UserSwitcherRepository
 import com.android.systemui.user.domain.interactor.SelectedUserInteractor
+import com.android.systemui.util.wakelock.WakeLock
 import com.android.systemui.utils.coroutines.flow.flatMapLatestConflated
 import dagger.Lazy
 import javax.inject.Inject
@@ -98,7 +101,11 @@ constructor(
     private val userSwitcherRepository: UserSwitcherRepository,
     private val keyguardSoundInteractor: Lazy<KeyguardSoundInteractor>,
     private val biometricSecondFactorInteractor: BiometricSecondFactorInteractor,
+    @Background private val backgroundScope: CoroutineScope,
+    wakeLockBuilder: WakeLock.Builder,
 ) : ExclusiveActivatable() {
+    private val gcWakeLock = wakeLockBuilder.setTag("$TAG:gc").build()
+
     private val faceEnrolledAndEnabled = biometricSettingsInteractor.isFaceAuthEnrolledAndEnabled
     private val fingerprintEnrolledAndEnabled =
         biometricSettingsInteractor.isFingerprintAuthEnrolledAndEnabled
@@ -425,7 +432,15 @@ constructor(
                                                 wakefulnessModel.asleepFromPreviouslyEnteredDevice(),
                                             )
                                         if (lockAction.type == LockType.LOCK_IMMEDIATELY) {
-                                            flowOf(LockImmediately(lockAction.reason))
+                                            flowOf(
+                                                LockImmediately(
+                                                    lockAction.reason,
+                                                    needsGc =
+                                                        isLockDelayedByKeyguardViewMediator(
+                                                            wakefulnessModel.lastSleepReason
+                                                        ),
+                                                )
+                                            )
                                         } else if (lockAction.type == LockType.LOCK_AFTER_DELAY) {
                                             flowOf(ExpectLockWithDelay(lockAction.reason))
                                         } else {
@@ -438,7 +453,12 @@ constructor(
                             lockAfterDelayInteractor.lockAfterDelayState.flatMapLatestConflated {
                                 state ->
                                 if (state == LockAfterDelayTimerState.ELAPSED) {
-                                    flowOf(LockImmediately("lock screen timeout elapsed"))
+                                    flowOf(
+                                        LockImmediately(
+                                            "lock screen timeout elapsed",
+                                            needsGc = true,
+                                        )
+                                    )
                                 } else {
                                     emptyFlow<LockEvent>()
                                 }
@@ -471,10 +491,36 @@ constructor(
                 if (Flags.playKeyguardSoundsInFlexiglass() && wasUnlocked && !isInitialLockState) {
                     keyguardSoundInteractor.get().playLockSound()
                 }
+
+                if (event.needsGc && wasUnlocked) {
+                    runGc()
+                }
             }
 
             is ExpectLockWithDelay -> {
                 Log.i(TAG, "waiting for lock timeout due to \"$debugReason\"")
+            }
+        }
+    }
+
+    private fun isLockDelayedByKeyguardViewMediator(sleepReason: WakeSleepReason): Boolean {
+        return sleepReason != WakeSleepReason.TIMEOUT &&
+            !authenticationInteractor.getPowerButtonInstantlyLocks()
+    }
+
+    /**
+     * Runs the explicit GC that KeyguardViewMediator#handleShow performs after locking, for locks
+     * that don't reach it. The wake lock is needed since the device is usually asleep.
+     */
+    private fun runGc() {
+        gcWakeLock.acquire(TAG)
+        backgroundScope.launch {
+            try {
+                System.gc()
+                System.runFinalization()
+                System.gc()
+            } finally {
+                gcWakeLock.release(TAG)
             }
         }
     }
@@ -572,7 +618,11 @@ constructor(
         val debugReason: String
     }
 
-    private data class LockImmediately(override val debugReason: String) : LockEvent
+    private data class LockImmediately(
+        override val debugReason: String,
+        /** Whether KeyguardViewMediator#handleShow and its explicit GC don't follow this lock. */
+        val needsGc: Boolean = false,
+    ) : LockEvent
 
     private data class ExpectLockWithDelay(override val debugReason: String) : LockEvent
 
