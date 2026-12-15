@@ -998,6 +998,7 @@ public class SystemConfig {
                         readFeature(parser, permFile, allowFeatures, lowRam, name);
                         break;
                     case "unavailable-feature":
+                    case "unavailable-feature-conditional":
                         readUnavailableFeature(parser, permFile, allowFeatures, name);
                         break;
                     case "allow-in-power-save-except-idle":
@@ -1349,8 +1350,9 @@ public class SystemConfig {
             if (fname == null) {
                 Slog.w(TAG, "<" + name + "> without name in " + permFile
                         + " at " + parser.getPositionDescription());
-            }
-            else {
+            } else if (UnavailableFeatureCondition.matches(
+                    parser.getAttributeValue(null, "prop"),
+                    parser.getAttributeValue(null, "value"))) {
                 mUnavailableFeatures.add(fname);
             }
         } else {
