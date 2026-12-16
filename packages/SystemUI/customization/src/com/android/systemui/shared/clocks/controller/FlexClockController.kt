@@ -177,41 +177,36 @@ class FlexClockController(
             put(GSFAxes.SLANT, 0f)
         }
 
-        val BASE_PRESETS: List<ClockAxisStyle> =
+        /** Weight and width of the main width steps, from narrowest to widest. */
+        private val PRESET_ANCHORS =
             listOf(
+                800 to 30,
+                700 to 55,
+                600 to 80,
+                500 to 100,
+                400 to 108,
+                300 to 116,
+                200 to 120,
+            )
+
+        /** Slider steps between two neighbouring anchors. */
+        private const val PRESET_SUBSTEPS = 4
+
+        val BASE_PRESETS: List<ClockAxisStyle> =
+            (PRESET_ANCHORS.zipWithNext().flatMap { (from, to) ->
+                    (0 until PRESET_SUBSTEPS).map { step ->
+                        val weight = from.first + (to.first - from.first) * step / PRESET_SUBSTEPS
+                        val width = from.second + (to.second - from.second) * step / PRESET_SUBSTEPS
+                        weight to width
+                    }
+                } + PRESET_ANCHORS.last())
+                .map { (weight, width) ->
                     ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 800f)
-                        put(GSFAxes.WIDTH, 30f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 700f)
-                        put(GSFAxes.WIDTH, 55f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 600f)
-                        put(GSFAxes.WIDTH, 80f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 500f)
-                        put(GSFAxes.WIDTH, 100f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 400f)
-                        put(GSFAxes.WIDTH, 108f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 300f)
-                        put(GSFAxes.WIDTH, 116f)
-                    },
-                    ClockAxisStyle {
-                        put(GSFAxes.WEIGHT, 200f)
-                        put(GSFAxes.WIDTH, 120f)
-                    },
-                )
-                .map {
-                    it.put(GSFAxes.SLANT, 0f)
-                    it.put(GSFAxes.ROUND, 0f)
-                    it
+                        put(GSFAxes.WEIGHT, weight.toFloat())
+                        put(GSFAxes.WIDTH, width.toFloat())
+                        put(GSFAxes.SLANT, 0f)
+                        put(GSFAxes.ROUND, 0f)
+                    }
                 }
 
         fun buildPresetGroup(resources: Resources, isRound: Boolean): AxisPresetConfig.Group {

@@ -38,6 +38,9 @@ import com.android.systemui.plugins.keyguard.ui.clocks.ClockSettings
 import com.android.systemui.shared.clocks.controller.FlexClockController
 import com.android.systemui.shared.clocks.controller.FlexClockController.Companion.buildPresetGroup
 import com.android.systemui.shared.clocks.controller.FlexClockController.Companion.getDefaultAxes
+import com.android.systemui.shared.clocks.graphium.GraphiumClockController
+import com.android.systemui.shared.clocks.graphium.GraphiumClockStyle
+import com.android.systemui.shared.clocks.graphium.graphiumClockPickerConfig
 import java.util.concurrent.Executor
 
 private val TAG = DefaultClockProvider::class.simpleName
@@ -72,7 +75,7 @@ constructor(
         return listOf(
             ClockMetadata(DEFAULT_CLOCK_ID),
             ClockMetadata(FLEX_CLOCK_ID, isDeprecated = true, replacementTarget = DEFAULT_CLOCK_ID),
-        )
+        ) + GraphiumClockStyle.values().map { ClockMetadata(it.clockId) }
     }
 
     override fun createClock(
@@ -82,6 +85,19 @@ constructor(
     ): ClockController {
         if (getClocks().all { it.clockId != settings.clockId }) {
             throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
+        }
+
+        GraphiumClockStyle.fromId(settings.clockId)?.let { style ->
+            val typeface = chosenClockTypeface(ctx)
+            return GraphiumClockController(
+                ctx,
+                resources,
+                style,
+                settings.seedColor,
+                // These designs need heavy glyphs when the default font is chosen.
+                if (typeface == FLEX_TYPEFACE) Typeface.create(FLEX_TYPEFACE, 600, false)
+                else typeface,
+            )
         }
 
         val buffers = messageBuffers ?: ClockMessageBuffers(ClockLogger.DEFAULT_MESSAGE_BUFFER)
@@ -114,6 +130,10 @@ constructor(
     override fun getClockPickerConfig(settings: ClockSettings): ClockPickerConfig {
         if (getClocks().all { it.clockId != settings.clockId }) {
             throw IllegalArgumentException("${settings.clockId} is unsupported by $TAG")
+        }
+
+        GraphiumClockStyle.fromId(settings.clockId)?.let {
+            return graphiumClockPickerConfig(layoutInflater.context, resources, it)
         }
 
         val fontAxes = getDefaultAxes(settings).merge(settings.axes)
@@ -160,6 +180,11 @@ constructor(
                 5 -> "roboto-flex"
                 6 -> "casual"
                 7 -> "cursive"
+                8 -> "sans-serif-thin"
+                9 -> "sans-serif-black"
+                10 -> "sans-serif-condensed-light"
+                11 -> "sans-serif-smallcaps"
+                12 -> "serif-monospace"
                 else -> return FLEX_TYPEFACE
             }
         return Typeface.create(family, Typeface.NORMAL)

@@ -22,4 +22,11 @@
 
     <!-- default clock face description [CHAR LIMIT=NONE]-->
     <string name="clock_default_description">Digital default</string>
+    <!-- GraphiumOS lock screen clock designs -->
+    <string name="graphium_clock_digital">Digital</string>
+    <string name="graphium_clock_stacked">Stacked</string>
+    <string name="graphium_clock_overlap">Overlap</string>
+    <string name="graphium_clock_outline">Outline</string>
+    <string name="graphium_clock_words">Words</string>
+    <string name="graphium_clock_analog">Analog</string>
 </resources>
