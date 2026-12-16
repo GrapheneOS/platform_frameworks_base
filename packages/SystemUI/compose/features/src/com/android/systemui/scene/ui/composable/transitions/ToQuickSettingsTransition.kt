@@ -17,10 +17,9 @@
 package com.android.systemui.scene.ui.composable.transitions
 
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.geometry.Offset
 import com.android.compose.animation.scene.Edge
 import com.android.compose.animation.scene.TransitionBuilder
-import com.android.systemui.brightness.ui.compose.BrightnessSlider
-import com.android.systemui.brightness.ui.compose.BrightnessSliderDimensions
 import com.android.systemui.notifications.ui.composable.Notifications
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements
 import com.android.systemui.qs.ui.composable.QuickSettingsScene
@@ -31,33 +30,27 @@ import kotlin.time.Duration.Companion.milliseconds
 fun TransitionBuilder.toQuickSettingsSceneTransition(durationScale: Double = 1.0) {
     spec = tween(durationMillis = (DefaultDuration * durationScale).inWholeMilliseconds.toInt())
 
-    val translationY = ShadeHeader.Dimensions.CollapsedHeightForTransitions
-    translate(
-        ShadeHeader.Elements.ExpandedContent,
-        y = -(ShadeHeader.Dimensions.ExpandedHeight - translationY),
-    )
-    translate(ShadeHeader.Elements.AgentIcon, y = -translationY)
-    translate(ShadeHeader.Elements.Clock, y = -translationY)
-    translate(ShadeHeader.Elements.ShadeCarrierGroup, y = -translationY)
+    // The panel grows out of the top end corner and fades in as it is dragged down, and goes back
+    // into it when closed
+    val topEnd = Offset(1f, 0f)
+    scaleDraw(ShadeHeader.Elements.ExpandedContent, PanelStartScale, PanelStartScale, topEnd)
+    scaleDraw(Elements.QuickSettingsContent, PanelStartScale, PanelStartScale, topEnd)
+    scaleDraw(Elements.FooterActions, PanelStartScale, PanelStartScale, topEnd)
 
-    fractionRange(start = .58f) {
+    fractionRange(start = .1f, end = .7f) {
+        fade(Elements.QuickSettingsContent)
+        fade(Elements.FooterActions)
+    }
+    fractionRange(start = .3f, end = .8f) {
         fade(ShadeHeader.Elements.ExpandedContent)
         fade(ShadeHeader.Elements.AgentIcon)
         fade(ShadeHeader.Elements.Clock)
         fade(ShadeHeader.Elements.ShadeCarrierGroup)
-        fade(Elements.BrightnessSlider)
     }
 
     fade(Notifications.Elements.HeadsUpPlaceholder)
     fade(Shade.Elements.BackgroundScrim)
 
-    // Ideally, we would want to have the BrightnessSlider start right off-screen and translate
-    // down, and have the other elements of the content slide anchored to that. But
-    // anchoredTranslate does not support that yet.
-    translate(
-        Elements.QuickSettingsContent,
-        y = -ShadeHeader.Dimensions.ExpandedHeight - BrightnessSliderDimensions.Default.thumbHeight,
-    )
     translate(Notifications.Elements.NotificationScrim, Edge.Top, false)
     translate(QuickSettingsScene.Companion.InternalScenes.Edit.rootElementKey, Edge.Top, true)
 
@@ -67,3 +60,4 @@ fun TransitionBuilder.toQuickSettingsSceneTransition(durationScale: Double = 1.0
 }
 
 private val DefaultDuration = 500.milliseconds
+private const val PanelStartScale = .8f

@@ -43,14 +43,18 @@ import androidx.compose.foundation.overscroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -93,6 +97,9 @@ import com.android.systemui.notifications.ui.modifier.drawPunchHole
 import com.android.systemui.qs.composefragment.ui.GridAnchor
 import com.android.systemui.qs.footer.ui.compose.FooterActionsWithAnimatedVisibility
 import com.android.systemui.qs.panels.ui.compose.EditMode
+import com.android.systemui.qs.panels.ui.compose.LocalQsFooterHost
+import com.android.systemui.qs.panels.ui.compose.LocalQsGridHeight
+import com.android.systemui.qs.panels.ui.compose.QsFooterHost
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.ui.composable.QuickSettingsScene.Companion.InternalScenes.Edit
 import com.android.systemui.qs.ui.composable.QuickSettingsScene.Companion.InternalScenes.QS
@@ -432,6 +439,23 @@ private fun ContentScope.QuickSettingsContent(
             }
         animateContentFloatAsState(value = 1f, key = QuickSettings.SharedValues.TilesSquishiness)
 
+        // The grid's build number, page indicator and edit button go in the footer row
+        val footerHost = remember { QsFooterHost() }
+        var viewportHeight by remember { mutableIntStateOf(0) }
+        var headerHeight by remember { mutableIntStateOf(0) }
+        val showsMediaAboveTiles =
+            viewModel.qsContainerViewModel.showMedia &&
+                !viewModel.qsContainerViewModel.showMediaInRow
+        val gridHeight =
+            with(LocalDensity.current) {
+                if (viewportHeight == 0 || headerHeight == 0) {
+                    null
+                } else {
+                    val media = if (showsMediaAboveTiles) MediaHeightEstimate else 0.dp
+                    (viewportHeight - headerHeight).toDp() - HeaderSpacing - media
+                }
+            }
+
         // ############## SCROLLING ################
 
         val scrollState = rememberScrollState()
@@ -457,7 +481,10 @@ private fun ContentScope.QuickSettingsContent(
                     .overscroll(verticalOverscrollEffect)
                     .padding(bottom = paddingBottomPx),
         ) {
-            Box(modifier = Modifier.fillMaxSize().weight(1f)) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize().weight(1f).onSizeChanged { viewportHeight = it.height }
+            ) {
                 Column(
                     modifier =
                         Modifier.disableSwipesWhenScrolling()
@@ -468,28 +495,39 @@ private fun ContentScope.QuickSettingsContent(
                             .align(Alignment.TopCenter)
                             .sysuiResTag("expanded_qs_scroll_view")
                 ) {
-                    with(LocalWindowSizeClass.current) {
-                        when {
-                            isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) ->
-                                CollapsedShadeHeader(
-                                    viewModel = headerViewModel,
-                                    isSplitShade = false,
-                                )
-                            else ->
-                                ExpandedShadeHeader(
-                                    viewModel = headerViewModel,
-                                    modifier = Modifier.padding(horizontal = 16.dp),
-                                )
+                    Box(Modifier.onSizeChanged { headerHeight = it.height }) {
+                        with(LocalWindowSizeClass.current) {
+                            when {
+                                isWidthAtLeastBreakpoint(
+                                    WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND
+                                ) ->
+                                    CollapsedShadeHeader(
+                                        viewModel = headerViewModel,
+                                        isSplitShade = false,
+                                    )
+                                else ->
+                                    ExpandedShadeHeader(
+                                        viewModel = headerViewModel,
+                                        modifier = Modifier.padding(horizontal = 16.dp),
+                                    )
+                            }
                         }
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    QuickSettingsContent(
-                        viewModel = viewModel.qsContainerViewModel,
-                        mediaInRow = viewModel.qsContainerViewModel.showMediaInRow,
-                        isTransitioningFromQuickSettingsToShade =
-                            isTransitioningFromQuickSettingsToShade,
-                        modifier = Modifier.padding(horizontal = shadeHorizontalPadding),
-                    )
+                    Spacer(modifier = Modifier.height(HeaderSpacing))
+                    CompositionLocalProvider(
+                        LocalQsFooterHost provides footerHost,
+                        LocalQsGridHeight provides gridHeight,
+                    ) {
+                        QuickSettingsContent(
+                            viewModel = viewModel.qsContainerViewModel,
+                            mediaInRow = viewModel.qsContainerViewModel.showMediaInRow,
+                            isTransitioningFromQuickSettingsToShade =
+                                isTransitioningFromQuickSettingsToShade,
+                            modifier = Modifier.padding(horizontal = shadeHorizontalPadding),
+                            // The panel opens as a whole, without revealing the tiles row by row
+                            enableRevealEffect = false,
+                        )
+                    }
                 }
             }
 
@@ -497,6 +535,7 @@ private fun ContentScope.QuickSettingsContent(
                 viewModel = footerActionsViewModel,
                 isCustomizing = false,
                 customizingAnimationDuration = 0,
+                leading = footerHost.gridFooter,
                 modifier =
                     Modifier.align(Alignment.CenterHorizontally)
                         .sysuiResTag("qs_footer_actions")
@@ -505,6 +544,10 @@ private fun ContentScope.QuickSettingsContent(
         }
     }
 }
+
+private val HeaderSpacing = 16.dp
+/** About the height of the media player with its spacing. */
+private val MediaHeightEstimate = 200.dp
 
 private fun isTransitioningFromQuickSettingsToShade(
     transitionState: TransitionState,

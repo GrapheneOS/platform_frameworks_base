@@ -36,6 +36,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,6 +117,7 @@ fun ContentScope.FooterActionsWithAnimatedVisibility(
     isCustomizing: Boolean,
     customizingAnimationDuration: Int,
     modifier: Modifier = Modifier,
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
     AnimatedVisibility(
         visible = !isCustomizing,
@@ -135,15 +137,24 @@ fun ContentScope.FooterActionsWithAnimatedVisibility(
             // This view has its own horizontal padding
             // TODO(b/321716470) This should use a lifecycle tied to the scene.
             Element(QuickSettings.Elements.FooterActions, Modifier) {
-                FooterActions(viewModel = viewModel)
+                FooterActions(viewModel = viewModel, leading = leading)
             }
         }
     }
 }
 
-/** The Quick Settings footer actions row. */
+/**
+ * The Quick Settings footer actions row.
+ *
+ * @param leading shown at the start of the row, in front of the buttons. Messages, such as the
+ *   security one, then get their own line above the row.
+ */
 @Composable
-fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifier) {
+fun FooterActions(
+    viewModel: FooterActionsViewModel,
+    modifier: Modifier = Modifier,
+    leading: (@Composable RowScope.() -> Unit)? = null,
+) {
     val context = LocalContext.current
 
     // Collect alphas as soon as we are composed, even when not visible.
@@ -199,6 +210,24 @@ fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifi
         }
 
     val horizontalPadding = dimensionResource(R.dimen.qs_content_horizontal_padding)
+    // The viewModel to show, in order of priority:
+    // 1. Text feedback
+    // 2. Security
+    // 3. Foreground services
+    val textViewModel: FooterTextButtonViewModel? =
+        textFeedback as? TextFeedbackViewModel.LoadedTextFeedback
+            ?: (security ?: foregroundServices)
+
+    if (leading != null && textViewModel != null) {
+        CompositionLocalProvider(LocalContentColor provides contentColor) {
+            AnimatedFooterTextButton(
+                textViewModel,
+                true,
+                Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+            )
+        }
+    }
+
     Row(
         modifier
             .fillMaxWidth()
@@ -234,14 +263,15 @@ fun FooterActions(viewModel: FooterActionsViewModel, modifier: Modifier = Modifi
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             val useModifierBasedExpandable = true
 
-            // The viewModel to show, in order of priority:
-            // 1. Text feedback
-            // 2. Security
-            // 3. Foreground services
-            val textViewModel: FooterTextButtonViewModel? =
-                textFeedback as? TextFeedbackViewModel.LoadedTextFeedback
-                    ?: (security ?: foregroundServices)
-            AnimatedFooterTextButton(textViewModel, useModifierBasedExpandable, Modifier.weight(1f))
+            if (leading != null) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = leading,
+                )
+            } else {
+                AnimatedFooterTextButton(textViewModel, true, Modifier.weight(1f))
+            }
 
             // Only add the foreground services number if text shouldn't be displayed
             ForegroundServicesNumberButton(

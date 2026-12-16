@@ -77,6 +77,7 @@ import com.android.systemui.scene.ui.view.SceneJankMonitor
 import com.android.systemui.scene.ui.view.SceneTransitionLatencyMonitor
 import com.android.systemui.scene.ui.viewmodel.SceneContainerSwipeDetector
 import com.android.systemui.scene.ui.viewmodel.SceneContainerViewModel
+import com.android.systemui.scene.ui.viewmodel.TopEndSwipeDetector
 import com.android.systemui.statusbar.notification.stack.ui.viewbinder.SharedNotificationContainerBinderNotifier
 import kotlinx.coroutines.CoroutineScope
 
@@ -494,7 +495,7 @@ private fun rememberSwipeSourceDetector(
                 invocationGestureSplitRatio = resolvedSplitRatio,
             )
         } else {
-            dynamicSizeEdgeDetector
+            TopEndSwipeDetector(dynamicSizeEdgeDetector, layoutDirection)
         }
     }
 }

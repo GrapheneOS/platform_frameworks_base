@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.requiredHeight
@@ -30,6 +31,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -41,6 +43,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.integerResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
@@ -60,6 +63,7 @@ import com.android.systemui.qs.panels.shared.model.QSPagerLog
 import com.android.systemui.qs.panels.shared.model.QSPagerTableLog
 import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
 import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalIsFirstQsPage
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
@@ -94,7 +98,16 @@ constructor(
                 delegateGridLayout.viewModelFactory.create()
             }
 
-        val rows = integerResource(R.integer.quick_settings_paginated_grid_num_rows)
+        val minRows = integerResource(R.integer.quick_settings_paginated_grid_num_rows)
+        val gridHeight = LocalQsGridHeight.current
+        val rows =
+            if (gridHeight == null) {
+                minRows
+            } else {
+                // As many rows as fit
+                val spacing = dimensionResource(R.dimen.qs_tile_margin_vertical)
+                ((gridHeight + spacing) / (TileHeight + spacing)).toInt().coerceAtLeast(minRows)
+            }
         val pages =
             remember(tiles, rows, *delegateGridViewModel.pageKeys) {
                 delegateGridViewModel.splitIntoPages(tiles, rows)
@@ -206,19 +219,12 @@ private fun ContentScope.FooterBar(
             editButtonViewModelFactory.create()
         }
 
-    // Use requiredHeight so it won't be squished if the view doesn't quite fit. As this is
-    // expected to be inside a scrollable container, this should not be an issue.
-    // Also, we construct the layout this way to do the following:
-    // * PagerDots is centered in the row, taking as much space as it needs.
-    // * On the start side, we place the BuildNumber, taking as much space as it needs, but
-    //   constrained by the available space left over after PagerDots.
-    // * On the end side, we place the edit mode button, with the same constraints as for
-    //   BuildNumber (but it will usually fit, as it's just a square button).
-    Row(
-        modifier = Modifier.requiredHeight(FooterHeight).fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = spacedBy(8.dp),
-    ) {
+    val content: @Composable RowScope.() -> Unit = {
+        // * PagerDots is centered in the row, taking as much space as it needs.
+        // * On the start side, we place the BuildNumber, taking as much space as it needs, but
+        //   constrained by the available space left over after PagerDots.
+        // * On the end side, we place the edit mode button, with the same constraints as for
+        //   BuildNumber (but it will usually fit, as it's just a square button).
         Row(Modifier.weight(1f)) {
             BuildNumber(viewModelFactory = buildNumberViewModelFactory)
             Spacer(modifier = Modifier.weight(1f))
@@ -236,6 +242,29 @@ private fun ContentScope.FooterBar(
             EditModeButton(viewModel = editButtonViewModel, isVisible = isVisible())
         }
     }
+
+    val footerHost = LocalQsFooterHost.current
+    if (footerHost != null) {
+        // The panel shows this in its own footer row
+        DisposableEffect(footerHost, content) {
+            footerHost.gridFooter = content
+            onDispose {
+                if (footerHost.gridFooter === content) {
+                    footerHost.gridFooter = null
+                }
+            }
+        }
+        return
+    }
+
+    // Use requiredHeight so it won't be squished if the view doesn't quite fit. As this is
+    // expected to be inside a scrollable container, this should not be an issue.
+    Row(
+        modifier = Modifier.requiredHeight(FooterHeight).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = spacedBy(8.dp),
+        content = content,
+    )
 }
 
 @Composable

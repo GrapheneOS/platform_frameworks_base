@@ -50,6 +50,15 @@ fun singleShadeActions(
                         }
                 )
                 add(swipeDownFromTopEdge(pointerCount = 2) to quickSettingsSceneUserActionResult)
+                // Pulling down the end side opens quick settings in one go, past the shade
+                for (pointerCount in 1..2) {
+                    add(
+                        Swipe.Down(
+                            fromSource = SceneContainerArea.TopEdgeEndHalf,
+                            pointerCount = pointerCount,
+                        ) to quickSettingsSceneUserActionResult
+                    )
+                }
             }
         }
         .toTypedArray()
