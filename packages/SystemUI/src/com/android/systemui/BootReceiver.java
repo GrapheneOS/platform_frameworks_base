@@ -20,7 +20,7 @@ public class BootReceiver extends BroadcastReceiver {
             return;
         }
 
-        if (BatteryChargeLimit.isChargeLimitEnabled(context)) {
+        if (BatteryChargeLimit.isGoogleDevice() && BatteryChargeLimit.isChargeLimitEnabled(context)) {
             setChargingPolicy(IGoogleBattery.BatteryChargingPolicy.LONGLIFE);
         }
     }

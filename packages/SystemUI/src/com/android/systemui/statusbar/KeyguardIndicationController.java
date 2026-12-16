@@ -499,6 +499,9 @@ public class KeyguardIndicationController {
     }
 
     public String getPowerChargingString() {
+        if (BatteryChargeLimit.isMotorolaDevice()) {
+            return computePowerIndication();
+        }
         return computePowerChargingStringIndication();
     }
 
@@ -1249,7 +1252,8 @@ public class KeyguardIndicationController {
 
     protected String computePowerChargingStringIndication() {
         Context context = mContext;
-        if (BatteryChargeLimit.isChargeLimitEnabled(context)) {
+        boolean limitEnabled = BatteryChargeLimit.isChargeLimitEnabled(context);
+        if (limitEnabled && BatteryChargeLimit.isGoogleDevice()) {
             String percentage = NumberFormat.getPercentInstance().format(mBatteryLevel / 100f);
 
             if (mChargingTimeRemaining > 0 && mBatteryLevel < CHARGE_LEVEL) {
@@ -1280,7 +1284,9 @@ public class KeyguardIndicationController {
             return mContext.getResources().getString(R.string.keyguard_plugged_in, percentage);
         }
 
-        final boolean hasChargingTime = mChargingTimeRemaining > 0;
+        // The Motorola estimate is for a full charge, even with a lower limit.
+        final boolean hasChargingTime = mChargingTimeRemaining > 0
+                && !(limitEnabled && BatteryChargeLimit.isMotorolaDevice());
         int chargingId;
         if (mPowerPluggedInWired) {
             switch (mChargingSpeed) {
@@ -1744,7 +1750,7 @@ public class KeyguardIndicationController {
 
     /** Return true if the device is under the battery defender mode. */
     protected boolean isBatteryDefender(BatteryStatus status) {
-        if (BatteryChargeLimit.isChargeLimitEnabled(mContext)) {
+        if (BatteryChargeLimit.isGoogleDevice() && BatteryChargeLimit.isChargeLimitEnabled(mContext)) {
             return false;
         }
         return status.isBatteryDefender();
@@ -1754,6 +1760,9 @@ public class KeyguardIndicationController {
     protected boolean isPowerPluggedIn(BatteryStatus status, boolean isChargingOrFull) {
         if (!status.isPluggedIn()) {
             return false;
+        }
+        if (BatteryChargeLimit.isMotorolaDevice()) {
+            return isChargingOrFull || status.isBatteryDefender();
         }
         if (status.level >= BatteryChargeLimit.CHARGE_LEVEL && BatteryChargeLimit.isChargeLimitEnabled(mContext)) {
             return true;

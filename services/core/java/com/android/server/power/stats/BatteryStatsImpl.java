@@ -1592,6 +1592,8 @@ public class BatteryStatsImpl extends BatteryStats {
     private int mMinLearnedBatteryCapacityUah = -1;
     private int mMaxLearnedBatteryCapacityUah = -1;
 
+    // Unlike an unknown HAL estimate (-1), a charge limit also precludes extrapolation.
+    public static final long TIME_TO_FULL_CHARGE_LIMITED = -2;
     private long mBatteryTimeToFullSeconds = -1;
 
     private long[] mTmpCpuTimeInFreq;
@@ -13620,6 +13622,9 @@ public class BatteryStatsImpl extends BatteryStats {
     public long computeChargeTimeRemaining(long curTime) {
         if (mOnBattery) {
             // Not yet working.
+            return -1;
+        }
+        if (mBatteryTimeToFullSeconds == TIME_TO_FULL_CHARGE_LIMITED) {
             return -1;
         }
         if (mBatteryTimeToFullSeconds >= 0) {

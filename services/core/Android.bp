@@ -109,6 +109,7 @@ filegroup {
 filegroup {
     name: "services.core-aidl-sources",
     srcs: [
+        "java/motorola/hardware/health/IMotoHealth.aidl",
         ":dumpstate_aidl",
         ":framework_native_aidl",
         ":gsiservice_aidl",
