@@ -21,9 +21,13 @@ import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.qualifiers.Background
 import com.android.systemui.qs.panels.domain.interactor.QSPreferencesInteractor
 import com.android.systemui.qs.panels.domain.interactor.TextFeedbackInteractor
+import com.android.systemui.qs.panels.shared.model.SliderTiles
 import com.android.systemui.qs.pipeline.data.repository.TileSpecRepository
+import com.android.systemui.user.data.repository.UserRepository
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 
 class QSPanelsCoreStartable
@@ -32,6 +36,7 @@ constructor(
     private val tileSpecRepository: TileSpecRepository,
     private val preferenceInteractor: QSPreferencesInteractor,
     private val toggleTextFeedbackInteractor: TextFeedbackInteractor,
+    private val userRepository: UserRepository,
     @Background private val backgroundApplicationScope: CoroutineScope,
 ) : CoreStartable {
     override fun start() {
@@ -40,10 +45,29 @@ constructor(
                 preferenceInteractor.setInitialOrUpgradeLargeTilesSpecs(tiles, userId)
             }
         }
+        backgroundApplicationScope.launchTraced("QSPanelsCoreStartable.placeSliderTiles") {
+            userRepository.selectedUserInfo.collectLatest { placeSliderTiles(it.id) }
+        }
         backgroundApplicationScope.launchTraced(
             "QSPanelsCoreStartable.activateTextFeedbackInteractor"
         ) {
             toggleTextFeedbackInteractor.activate()
         }
+    }
+
+    /**
+     * Puts the brightness and volume tiles first, beside the folder, for users who had tiles before
+     * these existed. This happens once, so the user can move or remove them afterwards.
+     */
+    private suspend fun placeSliderTiles(userId: Int) {
+        if (preferenceInteractor.areSliderTilesPlaced(userId)) return
+
+        val tiles = tileSpecRepository.tilesSpecs(userId).first { it.isNotEmpty() }
+        preferenceInteractor.setSliderTilesPlaced(userId)
+        tileSpecRepository.setTiles(
+            userId,
+            listOf(SliderTiles.BRIGHTNESS, SliderTiles.VOLUME) +
+                tiles.filterNot { SliderTiles.isSlider(it) },
+        )
     }
 }

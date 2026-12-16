@@ -38,12 +38,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -68,6 +71,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -152,6 +157,8 @@ fun ContentScope.Tile(
     requestToggleTextFeedback: (TileSpec) -> Unit = {},
     detailsViewModel: DetailsViewModel?,
     enableRevealEffect: Boolean = false,
+    height: Dp? = null,
+    tall: Boolean = false,
 ) {
     trace(tile.traceName) {
         val currentBounceableInfo by rememberUpdatedState(bounceableInfo)
@@ -181,10 +188,13 @@ fun ContentScope.Tile(
 
         // TODO(b/361789146): Draw the shapes instead of clipping
         val tileShape by TileDefaults.animateTileShapeAsState(uiState)
-        val animatedColor by animateTileColorAsState(colors.background, label = "QSTileBackgroundColor")
+        val animatedColor by
+            animateTileColorAsState(colors.background, label = "QSTileBackgroundColor")
         // "Panel style" (Graphium > Extra features): 1 translucent tiles, 2 outlined tiles.
         val panelStyle =
-            rememberLiveSetting(Settings.Secure.QS_PANEL_STYLE) { ExtSettings.QS_PANEL_STYLE.get(it) }
+            rememberLiveSetting(Settings.Secure.QS_PANEL_STYLE) {
+                ExtSettings.QS_PANEL_STYLE.get(it)
+            }
         val isDualTarget = uiState.handlesToggleClick
         val interactionSource = remember { MutableInteractionSource() }
 
@@ -339,9 +349,27 @@ fun ContentScope.Tile(
                     iconOnly = iconOnly,
                     isDualTarget = isDualTarget,
                     enabled = isTileEnabled,
+                    height = height ?: TileHeight,
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
-                    if (iconOnly) {
+                    if (tall) {
+                        // A tall tile: the icon with the label under it
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = spacedBy(8.dp),
+                            modifier = contentRevealModifier.padding(horizontal = 4.dp),
+                        ) {
+                            SmallTileContent(iconProvider = iconProvider, color = colors.icon)
+                            Text(
+                                text = uiState.label,
+                                color = colors.icon,
+                                style = MaterialTheme.typography.labelMedium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else if (iconOnly) {
                         SmallTileContent(
                             iconProvider = iconProvider,
                             color = colors.icon,
@@ -386,7 +414,7 @@ fun ContentScope.Tile(
 }
 
 @Composable
-private fun TileExpandable(
+fun TileExpandable(
     expandable: Expandable,
     color: () -> Color,
     shape: Shape,
@@ -420,12 +448,13 @@ fun TileContainer(
     modifier: Modifier = Modifier,
     contentAlignment: Alignment = Alignment.Center,
     enabled: Boolean = true,
+    height: Dp = TileHeight,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier =
             modifier
-                .height(TileHeight)
+                .height(height)
                 .fillMaxWidth()
                 .tileCombinedClickable(
                     onClick = onClick ?: {},
@@ -496,7 +525,7 @@ fun LargeStaticTile(
     }
 }
 
-private fun Context.getTileIcon(icon: IconProvider): Icon {
+internal fun Context.getTileIcon(icon: IconProvider): Icon {
     return icon.icon?.let {
         if (it is QSTileImpl.ResourceIcon) {
             Icon.Resource(it.resId, null)
@@ -582,7 +611,7 @@ object TileMotionTestKeys {
     val Squishness = MotionTestValueKey<Float>("tile_squishiness")
 }
 
-private object TileDefaults {
+internal object TileDefaults {
     /** An active tile uses the active color as background */
     @Composable
     @ReadOnlyComposable
@@ -673,9 +702,8 @@ private object TileDefaults {
      */
     @Composable
     private fun shapeScale(): Float {
-        val shape = rememberLiveSetting(Settings.Secure.QS_TILE_SHAPE) {
-            ExtSettings.QS_TILE_SHAPE.get(it)
-        }
+        val shape =
+            rememberLiveSetting(Settings.Secure.QS_TILE_SHAPE) { ExtSettings.QS_TILE_SHAPE.get(it) }
         return when (shape) {
             1 -> 0.3f
             2 -> 1.6f

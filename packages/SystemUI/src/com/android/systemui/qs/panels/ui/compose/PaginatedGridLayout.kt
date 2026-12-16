@@ -29,6 +29,7 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
@@ -59,6 +60,7 @@ import com.android.systemui.qs.panels.shared.model.QSPagerLog
 import com.android.systemui.qs.panels.shared.model.QSPagerTableLog
 import com.android.systemui.qs.panels.ui.compose.Dimensions.FooterHeight
 import com.android.systemui.qs.panels.ui.compose.Dimensions.InterPageSpacing
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.LocalIsFirstQsPage
 import com.android.systemui.qs.panels.ui.compose.toolbar.EditModeButton
 import com.android.systemui.qs.panels.ui.viewmodel.PaginatedGridViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
@@ -159,18 +161,20 @@ constructor(
             ) { pageIndex ->
                 val page = pages[pageIndex]
 
-                with(delegateGridLayout) {
-                    TileGrid(
-                        tiles = page,
-                        modifier = Modifier,
-                        listening = listening,
-                        enableRevealEffect =
-                            if (TileRevealFlag.isEnabledInSingleShade && pageIndex == 0) {
-                                enableRevealEffect
-                            } else {
-                                false
-                            },
-                    )
+                CompositionLocalProvider(LocalIsFirstQsPage provides (pageIndex == 0)) {
+                    with(delegateGridLayout) {
+                        TileGrid(
+                            tiles = page,
+                            modifier = Modifier,
+                            listening = listening,
+                            enableRevealEffect =
+                                if (TileRevealFlag.isEnabledInSingleShade && pageIndex == 0) {
+                                    enableRevealEffect
+                                } else {
+                                    false
+                                },
+                        )
+                    }
                 }
             }
             FooterBar(

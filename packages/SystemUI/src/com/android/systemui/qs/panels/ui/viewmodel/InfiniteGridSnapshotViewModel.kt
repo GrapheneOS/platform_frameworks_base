@@ -20,6 +20,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.toMutableStateList
 import com.android.systemui.qs.panels.domain.interactor.IconTilesInteractor
+import com.android.systemui.qs.panels.domain.interactor.QsFolderInteractor
+import com.android.systemui.qs.panels.domain.interactor.TileShapesInteractor
+import com.android.systemui.qs.panels.shared.model.QsFolderModel
+import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.panels.ui.viewmodel.InfiniteGridSnapshotViewModel.InfiniteGridSnapshot
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
 import com.android.systemui.qs.pipeline.shared.TileSpec
@@ -38,6 +42,8 @@ class InfiniteGridSnapshotViewModel
 constructor(
     private val currentTilesInteractor: CurrentTilesInteractor,
     private val iconTilesInteractor: IconTilesInteractor,
+    private val folderInteractor: QsFolderInteractor,
+    private val shapesInteractor: TileShapesInteractor,
 ) {
     private val snapshots: MutableList<InfiniteGridSnapshot> =
         emptyList<InfiniteGridSnapshot>().toMutableStateList()
@@ -49,12 +55,20 @@ constructor(
         snapshots.removeLastOrNull()?.let {
             currentTilesInteractor.setTiles(it.tiles)
             iconTilesInteractor.setLargeTiles(it.largeTiles)
+            folderInteractor.setFolder(it.folder)
+            shapesInteractor.setShapes(it.shapes)
         }
     }
 
     /** Create a snapshot of the current tiles and large tiles and save it. */
     fun takeSnapshot(tiles: List<TileSpec>, largeTiles: Set<TileSpec>) {
-        val snapshot = InfiniteGridSnapshot(tiles, largeTiles)
+        val snapshot =
+            InfiniteGridSnapshot(
+                tiles,
+                largeTiles,
+                folderInteractor.currentFolder(),
+                shapesInteractor.currentShapes(),
+            )
         if (snapshot != snapshots.lastOrNull()) {
             snapshots.add(snapshot)
         }
@@ -73,7 +87,12 @@ constructor(
         fun create(): InfiniteGridSnapshotViewModel
     }
 
-    data class InfiniteGridSnapshot(val tiles: List<TileSpec>, val largeTiles: Set<TileSpec>)
+    data class InfiniteGridSnapshot(
+        val tiles: List<TileSpec>,
+        val largeTiles: Set<TileSpec>,
+        val folder: QsFolderModel,
+        val shapes: TileShapes,
+    )
 
     private companion object {
         const val SNAPSHOTS_MAX_SIZE = 10

@@ -25,6 +25,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.geometry.Offset
 import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.panels.ui.compose.selection.PlacementEvent
 import com.android.systemui.qs.panels.ui.model.GridCell
 import com.android.systemui.qs.panels.ui.model.TileGridCell
@@ -43,6 +44,8 @@ class EditTileListState(
     val columns: Int,
     val largeTilesSpan: Int,
     private val hapticsViewModel: EditModeHapticsViewModel?,
+    val folderSpan: Int = 0,
+    initialShapes: TileShapes = TileShapes(),
 ) : DragAndDropState {
     override var draggedCell by mutableStateOf<SizedTile<EditTileViewModel>?>(null)
         private set
@@ -62,18 +65,26 @@ class EditTileListState(
         get() = draggedCell != null
 
     private val _tiles: SnapshotStateList<GridCell> =
-        initialTiles.toGridCells(initialLargeTiles).toMutableStateList()
+        initialTiles.toCells(initialLargeTiles, initialShapes).toMutableStateList()
     val tiles: List<GridCell> = _tiles
 
     var largeTilesSpecs: Set<TileSpec> = initialLargeTiles
         private set
 
+    var shapes: TileShapes = initialShapes
+        private set
+
     val tilesCount: Int by derivedStateOf { tiles.count { it is TileGridCell } }
 
     /** Update the grid with this new list of tiles and new set of large tileSpecs. */
-    fun updateTiles(tiles: List<EditTileViewModel>, largeTiles: Set<TileSpec>) {
+    fun updateTiles(
+        tiles: List<EditTileViewModel>,
+        largeTiles: Set<TileSpec>,
+        newShapes: TileShapes = shapes,
+    ) {
         largeTilesSpecs = largeTiles
-        tiles.toGridCells(largeTiles).let {
+        shapes = newShapes
+        tiles.toCells(largeTiles, newShapes).let {
             _tiles.apply {
                 clear()
                 addAll(it)
@@ -124,8 +135,9 @@ class EditTileListState(
             if (cell.isIcon == toIcon) return
 
             hapticsViewModel?.onResize()
-            _tiles[fromIndex] = cell.copy(width = if (toIcon) 1 else largeTilesSpan)
-            regenerateGrid(fromIndex)
+            // Growing in width ends growing in height
+            _tiles[fromIndex] = cell.copy(width = if (toIcon) 1 else largeTilesSpan, height = 1)
+            regenerateGrid()
         }
     }
 
@@ -156,7 +168,10 @@ class EditTileListState(
         } else {
             // Add the tile with a temporary row/col which will get reassigned when
             // regenerating spacers
-            _tiles.add(insertionIndex.coerceIn(0, _tiles.size), TileGridCell(draggedTile, 0, 0))
+            _tiles.add(
+                insertionIndex.coerceIn(0, _tiles.size),
+                TileGridCell(sized(draggedTile.tile, largeTilesSpecs, shapes), 0, 0),
+            )
         }
 
         if (oldTiles != tileSpecs()) {
@@ -221,38 +236,38 @@ class EditTileListState(
                     } else {
                         val targetIndex = currentTileSpecs.indexOf(targetTile.tile.tileSpec)
                         val fromIndex = currentTileSpecs.indexOf(event.movingSpec)
-                        if (fromIndex < targetIndex) targetIndex - 1 else targetIndex
+                        // A tile coming from the folder is not in the grid yet (-1)
+                        if (fromIndex != INVALID_INDEX && fromIndex < targetIndex) {
+                            targetIndex - 1
+                        } else {
+                            targetIndex
+                        }
                     }
                 }
             }
         }
     }
 
-    private fun List<EditTileViewModel>.toGridCells(largeTiles: Set<TileSpec>): List<GridCell> {
-        return map {
-                SizedTileImpl(it, if (largeTiles.contains(it.tileSpec)) largeTilesSpan else 1)
-            }
-            .toGridCells(columns)
+    private fun sized(
+        tile: EditTileViewModel,
+        largeTiles: Set<TileSpec>,
+        tileShapes: TileShapes,
+    ): SizedTile<EditTileViewModel> {
+        val size = tileShapes.sizeOf(tile.tileSpec, tile.tileSpec in largeTiles, largeTilesSpan)
+        return SizedTileImpl(tile, minOf(size.width, columns), size.height)
+    }
+
+    private fun List<EditTileViewModel>.toCells(
+        largeTiles: Set<TileSpec>,
+        tileShapes: TileShapes,
+    ): List<GridCell> {
+        return map { sized(it, largeTiles, tileShapes) }.toGridCells(columns, folderSpan)
     }
 
     /** Regenerate the list of [GridCell] with their new potential rows */
     private fun regenerateGrid() {
-        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns).let {
+        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns, folderSpan).let {
             _tiles.clear()
-            _tiles.addAll(it)
-        }
-    }
-
-    /**
-     * Regenerate the list of [GridCell] with their new potential rows from [fromIndex], leaving
-     * cells before that untouched.
-     */
-    private fun regenerateGrid(fromIndex: Int) {
-        val fromRow = _tiles[fromIndex].row
-        val (pre, post) = _tiles.partition { it.row < fromRow }
-        post.filterIsInstance<TileGridCell>().toGridCells(columns, startingRow = fromRow).let {
-            _tiles.clear()
-            _tiles.addAll(pre)
             _tiles.addAll(it)
         }
     }

@@ -124,7 +124,7 @@ public class AutoBrightnessTile extends QSTileImpl<BooleanState> {
     protected void handleUpdateState(BooleanState state, Object arg) {
         state.value = isAutomatic();
         state.label = getTileLabel();
-        state.icon = maybeLoadResourceIcon(R.drawable.ic_brightness);
+        state.icon = maybeLoadResourceIcon(R.drawable.ic_brightness_full);
         state.expandedAccessibilityClassName = Switch.class.getName();
         state.contentDescription = state.label;
         state.state = state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;

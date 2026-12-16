@@ -107,4 +107,22 @@
     <string name="dynamic_island_update_ready">Restart</string>
     <string name="dynamic_island_firewall_short">Blocked</string>
     <string name="dynamic_island_recorder_paused">Paused</string>
+
+    <!-- Quick Settings folder -->
+    <string name="qs_folder_add">Add folder</string>
+    <string name="qs_folder_remove">Remove folder</string>
+    <string name="qs_folder_hint">Drag tiles into the folder</string>
+    <string name="qs_folder_full_hint">Folder is full</string>
+    <string name="qs_folder_empty_slot">Empty folder slot %1$d</string>
+    <string name="qs_folder_slot_position">Folder place %1$d, position %2$d</string>
+    <string name="qs_folder_move_out">Move out of folder</string>
+
+    <!-- Slider tiles and tile height -->
+    <string name="quick_settings_brightness_slider_label">Brightness</string>
+    <string name="quick_settings_volume_slider_label">Volume</string>
+    <string name="qs_slider_auto_brightness">Adaptive brightness</string>
+    <string name="qs_slider_auto_letter" translatable="false">A</string>
+    <string name="qs_slider_manual_letter" translatable="false">M</string>
+    <string name="qs_tile_change_height">Change height</string>
+    <string name="qs_tile_change_width">Change width</string>
 </resources>

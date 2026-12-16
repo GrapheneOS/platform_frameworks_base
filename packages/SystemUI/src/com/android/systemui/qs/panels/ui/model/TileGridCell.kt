@@ -19,13 +19,16 @@ package com.android.systemui.qs.panels.ui.model
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.Immutable
 import com.android.systemui.qs.panels.shared.model.SizedTile
-import com.android.systemui.qs.panels.shared.model.splitInRowsSequence
+import com.android.systemui.qs.panels.shared.model.TilePacker
+import com.android.systemui.qs.panels.shared.model.TileSize
+import com.android.systemui.qs.panels.shared.model.folderSlot
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.shared.model.CategoryAndName
 
 /** Represents an item from a grid associated with a row and a span */
 sealed interface GridCell {
     val row: Int
+    val column: Int
     val span: GridItemSpan
 }
 
@@ -39,7 +42,8 @@ data class TileGridCell(
     override val row: Int,
     override val width: Int,
     override val span: GridItemSpan = GridItemSpan(width),
-    val column: Int,
+    override val column: Int,
+    override val height: Int = 1,
 ) : GridCell, SizedTile<EditTileViewModel>, CategoryAndName by tile {
     val key: String = "${tile.tileSpec.spec}-$row"
 
@@ -47,7 +51,13 @@ data class TileGridCell(
         sizedTile: SizedTile<EditTileViewModel>,
         row: Int,
         column: Int,
-    ) : this(tile = sizedTile.tile, row = row, column = column, width = sizedTile.width)
+    ) : this(
+        tile = sizedTile.tile,
+        row = row,
+        column = column,
+        width = sizedTile.width,
+        height = sizedTile.height,
+    )
 }
 
 /** Represents an empty space used to fill incomplete rows. Will always display as a 1x1 tile */
@@ -55,36 +65,42 @@ data class TileGridCell(
 data class SpacerGridCell(
     override val row: Int,
     override val span: GridItemSpan = GridItemSpan(1),
+    override val column: Int = 0,
 ) : GridCell
 
 /**
- * Generates a list of [GridCell] from a list of [SizedTile]
+ * Generates a list of [GridCell] from a list of [SizedTile], in reading order
  *
- * Builds rows based on the tiles' widths, and fill each hole with a [SpacerGridCell]
+ * Packs the tiles with their width and height, and fills each free cell with a [SpacerGridCell]
  *
- * @param startingRow The row index the grid is built from, used in cases where only end rows need
- *   to be regenerated
+ * @param folderSpan The columns the folder takes at the start of the first rows, 0 without folder
  */
 fun List<SizedTile<EditTileViewModel>>.toGridCells(
     columns: Int,
-    startingRow: Int = 0,
+    folderSpan: Int = 0,
 ): List<GridCell> {
-    return splitInRowsSequence(this, columns)
-        .flatMapIndexed { rowIndex, sizedTiles ->
-            val correctedRowIndex = rowIndex + startingRow
-            var column = 0
-            val row: List<GridCell> =
-                sizedTiles.map {
-                    TileGridCell(it, correctedRowIndex, column).also { cell ->
-                        column += cell.width
-                    }
+    val reserved = if (folderSpan > 0) folderSlot(columns) else null
+    val packer = TilePacker(columns, reserved)
+    val tileCells = map {
+        val slot = packer.place(TileSize(it.width, it.height))
+        TileGridCell(
+            tile = it.tile,
+            row = slot.row,
+            width = slot.width,
+            column = slot.column,
+            height = slot.height,
+        )
+    }
+    // The rows of the folder are there even with no tile beside it
+    val rows = maxOf(tileCells.maxOfOrNull { it.row + it.height } ?: 0, reserved?.height ?: 0)
+    val spacers = buildList {
+        for (row in 0 until rows) {
+            for (column in 0 until columns) {
+                if (packer.isFree(row, column)) {
+                    add(SpacerGridCell(row = row, column = column))
                 }
-
-            // Fill the incomplete rows with spacers
-            val numSpacers = columns - sizedTiles.sumOf { it.width }
-            row.toMutableList().apply {
-                repeat(numSpacers) { add(SpacerGridCell(correctedRowIndex)) }
             }
         }
-        .toList()
+    }
+    return (tileCells + spacers).sortedWith(compareBy({ it.row }, { it.column }))
 }

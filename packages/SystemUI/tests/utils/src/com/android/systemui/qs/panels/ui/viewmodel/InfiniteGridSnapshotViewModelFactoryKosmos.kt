@@ -18,13 +18,20 @@ package com.android.systemui.qs.panels.ui.viewmodel
 
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.qs.panels.domain.interactor.iconTilesInteractor
+import com.android.systemui.qs.panels.domain.interactor.qsFolderInteractor
+import com.android.systemui.qs.panels.domain.interactor.tileShapesInteractor
 import com.android.systemui.qs.pipeline.domain.interactor.currentTilesInteractor
 
 val Kosmos.infiniteGridSnapshotViewModelFactory by
     Kosmos.Fixture {
         object : InfiniteGridSnapshotViewModel.Factory {
             override fun create(): InfiniteGridSnapshotViewModel {
-                return InfiniteGridSnapshotViewModel(currentTilesInteractor, iconTilesInteractor)
+                return InfiniteGridSnapshotViewModel(
+                    currentTilesInteractor,
+                    iconTilesInteractor,
+                    qsFolderInteractor,
+                    tileShapesInteractor,
+                )
             }
         }
     }

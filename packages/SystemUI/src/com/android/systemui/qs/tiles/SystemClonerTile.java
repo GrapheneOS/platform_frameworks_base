@@ -155,7 +155,9 @@ public class SystemClonerTile extends QSTileImpl<BooleanState> {
                 && getCurrentTileUser() == cloneUserId;
         state.value = inClone;
         state.label = getTileLabel();
-        state.icon = maybeLoadResourceIcon(R.drawable.ic_device_switch);
+        // Vectors, as the tile grid can't draw the animated ic_device_switch
+        state.icon = maybeLoadResourceIcon(
+                inClone ? R.drawable.ic_device_switch_on : R.drawable.ic_device_switch_off);
         state.expandedAccessibilityClassName = Button.class.getName();
         state.contentDescription = state.label;
         if (cloneUserId <= UserHandle.USER_SYSTEM) {

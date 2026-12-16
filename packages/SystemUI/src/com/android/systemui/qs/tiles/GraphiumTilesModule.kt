@@ -78,6 +78,16 @@ interface GraphiumTilesModule {
     @StringKey(SystemClonerTile.TILE_SPEC)
     fun bindSystemClonerTile(tile: SystemClonerTile): QSTileImpl<*>
 
+    @Binds
+    @IntoMap
+    @StringKey(BrightnessSliderTile.TILE_SPEC)
+    fun bindBrightnessSliderTile(tile: BrightnessSliderTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(VolumeSliderTile.TILE_SPEC)
+    fun bindVolumeSliderTile(tile: VolumeSliderTile): QSTileImpl<*>
+
     companion object {
         private fun config(
             spec: String,
@@ -195,9 +205,33 @@ interface GraphiumTilesModule {
         fun provideSystemClonerTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
             config(
                 SystemClonerTile.TILE_SPEC,
-                R.drawable.ic_device_switch,
+                R.drawable.ic_device_switch_off,
                 R.string.quick_settings_system_cloner_label,
                 TileCategory.PRIVACY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(BrightnessSliderTile.TILE_SPEC)
+        fun provideBrightnessSliderTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                BrightnessSliderTile.TILE_SPEC,
+                R.drawable.ic_brightness_full,
+                R.string.quick_settings_brightness_slider_label,
+                TileCategory.DISPLAY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(VolumeSliderTile.TILE_SPEC)
+        fun provideVolumeSliderTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                VolumeSliderTile.TILE_SPEC,
+                R.drawable.ic_volume_media,
+                R.string.quick_settings_volume_slider_label,
+                TileCategory.UTILITIES,
                 uiEventLogger,
             )
     }

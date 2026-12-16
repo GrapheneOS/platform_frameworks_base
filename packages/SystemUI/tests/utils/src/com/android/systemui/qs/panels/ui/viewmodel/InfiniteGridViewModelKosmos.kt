@@ -16,28 +16,36 @@
 
 package com.android.systemui.qs.panels.ui.viewmodel
 
+import com.android.systemui.brightness.ui.viewmodel.brightnessSliderViewModelFactory
 import com.android.systemui.kosmos.Kosmos
 import com.android.systemui.kosmos.Kosmos.Fixture
+import com.android.systemui.qs.panels.domain.interactor.qsFolderInteractor
 import com.android.systemui.qs.panels.domain.interactor.qsShadeComponentsInteractor
+import com.android.systemui.qs.panels.domain.interactor.tileShapesInteractor
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.editModeLayoutTab
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.editModeTabs
 import com.android.systemui.qs.panels.ui.dialog.qsResetDialogDelegateFactoryKosmos
 
-val Kosmos.infiniteGridViewModelFactory by Kosmos.Fixture {
-    object : InfiniteGridViewModel.Factory {
-        override fun create(): InfiniteGridViewModel {
-            return InfiniteGridViewModel(
-                dynamicIconTilesViewModelFactory = dynamicIconTilesViewModelFactory,
-                columnsWithMediaViewModelFactory = qsColumnsViewModelFactory,
-                squishinessViewModel = tileSquishinessViewModel,
-                snapshotViewModelFactory = infiniteGridSnapshotViewModelFactory,
-                resetDialogDelegateFactory = qsResetDialogDelegateFactoryKosmos,
-                editTopBarActionsViewModelFactory = editTopBarActionsViewModelFactory,
-                editModeLayoutTabViewModelFactory = editModeLayoutTabViewModelFactory,
-                editModeLayoutTabComposer = editModeLayoutTab,
-                editModeTabsComposer = editModeTabs,
-                qsShadeComponentsInteractor = qsShadeComponentsInteractor,
-            )
+val Kosmos.infiniteGridViewModelFactory by
+    Kosmos.Fixture {
+        object : InfiniteGridViewModel.Factory {
+            override fun create(): InfiniteGridViewModel {
+                return InfiniteGridViewModel(
+                    dynamicIconTilesViewModelFactory = dynamicIconTilesViewModelFactory,
+                    columnsWithMediaViewModelFactory = qsColumnsViewModelFactory,
+                    squishinessViewModel = tileSquishinessViewModel,
+                    snapshotViewModelFactory = infiniteGridSnapshotViewModelFactory,
+                    resetDialogDelegateFactory = qsResetDialogDelegateFactoryKosmos,
+                    editTopBarActionsViewModelFactory = editTopBarActionsViewModelFactory,
+                    editModeLayoutTabViewModelFactory = editModeLayoutTabViewModelFactory,
+                    editModeLayoutTabComposer = editModeLayoutTab,
+                    editModeTabsComposer = editModeTabs,
+                    qsShadeComponentsInteractor = qsShadeComponentsInteractor,
+                    folderInteractor = qsFolderInteractor,
+                    shapesInteractor = tileShapesInteractor,
+                    brightnessSliderViewModelFactory = brightnessSliderViewModelFactory,
+                    volumeSliderViewModelFactory = volumeSliderViewModelFactory,
+                )
+            }
         }
     }
-}

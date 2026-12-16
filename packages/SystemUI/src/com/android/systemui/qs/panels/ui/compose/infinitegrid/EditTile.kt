@@ -28,6 +28,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
@@ -44,11 +45,13 @@ import androidx.compose.foundation.clipScrollableContainer
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -64,6 +67,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
 import androidx.compose.foundation.layout.size
@@ -72,13 +76,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridItemScope
-import androidx.compose.foundation.lazy.grid.LazyGridScope
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -131,11 +128,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -162,6 +161,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -181,7 +182,9 @@ import com.android.systemui.common.ui.icons.Undo
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.shared.flags.QsImmediateMouseDrag
 import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
+import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.shared.model.SliderTiles
 import com.android.systemui.qs.panels.ui.compose.DragAndDropState
 import com.android.systemui.qs.panels.ui.compose.DragType
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
@@ -205,6 +208,7 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTileDefaul
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTileDefaults.TilePlacementSpec
 import com.android.systemui.qs.panels.ui.compose.selection.InteractiveTileContainer
 import com.android.systemui.qs.panels.ui.compose.selection.MutableSelectionState
+import com.android.systemui.qs.panels.ui.compose.selection.PlacementEvent
 import com.android.systemui.qs.panels.ui.compose.selection.QSDragAnchorsData
 import com.android.systemui.qs.panels.ui.compose.selection.ResizingState
 import com.android.systemui.qs.panels.ui.compose.selection.ResizingState.ResizeOperation
@@ -233,14 +237,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-
-object TileType
 
 sealed interface EditAction {
     data class AddTile(val tileSpec: TileSpec) : EditAction
@@ -254,6 +254,19 @@ sealed interface EditAction {
     data class ResizeTile(val tileSpec: TileSpec, val toIcon: Boolean) : EditAction
 
     data object ResetGrid : EditAction
+
+    /** Moves or adds the tile to the slot [index] of the folder. */
+    data class MoveToFolder(val tileSpec: TileSpec, val index: Int) : EditAction
+
+    data class SetFolderEnabled(val enabled: Boolean) : EditAction
+
+    /** Changes how a tile grows: [isWide] in width, or [isTall] in height. */
+    data class SetShape(
+        val tileSpec: TileSpec,
+        val isWide: Boolean,
+        val isTall: Boolean,
+        val isLong: Boolean,
+    ) : EditAction
 }
 
 @Composable
@@ -273,6 +286,9 @@ fun DefaultEditTileGrid(
     editModeTabsComposer: EditModeTabs,
     scrollbarModifierFactory: (@Composable (ScrollState) -> Modifier)? = null,
     topBarModifier: Modifier = Modifier,
+    folderEnabled: Boolean = false,
+    folderTiles: List<EditTileViewModel> = emptyList(),
+    showFolderToggle: Boolean = false,
     onEditAction: (EditAction) -> Unit = {},
 ) {
     // tabsViewModel is null only if the QSLayoutMode flag is off or disabled
@@ -284,10 +300,21 @@ fun DefaultEditTileGrid(
         }
     val selectionState = rememberSelectionState()
 
-    AutoSelectTiles(listState, selectionState)
+    val folderSpecs = folderTiles.map { it.tileSpec }
+    val currentFolderSpecs by rememberUpdatedState(folderSpecs)
+
+    AutoSelectTiles(listState, folderSpecs, selectionState)
 
     LaunchedEffect(selectionState.placementEvent) {
         selectionState.placementEvent?.let { event ->
+            // Placing a tile on one in the folder moves it into the folder
+            if (event is PlacementEvent.PlaceToTileSpec) {
+                val slot = currentFolderSpecs.indexOf(event.targetSpec)
+                if (slot != -1) {
+                    onEditAction(EditAction.MoveToFolder(event.movingSpec, slot))
+                    return@let
+                }
+            }
             listState
                 .targetIndexForPlacement(event)
                 .takeIf { it != INVALID_INDEX }
@@ -395,6 +422,9 @@ fun DefaultEditTileGrid(
                                 innerPadding = innerPadding,
                                 scrollState = scrollState,
                                 useSingleLineTopBar = useSingleLineTopBar,
+                                folderEnabled = folderEnabled,
+                                folderTiles = folderTiles,
+                                showFolderToggle = showFolderToggle,
                             )
                         }
 
@@ -537,6 +567,9 @@ private fun EditTab(
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
     useSingleLineTopBar: Boolean,
+    folderEnabled: Boolean,
+    folderTiles: List<EditTileViewModel>,
+    showFolderToggle: Boolean,
 ) {
     AutoScrollGrid(listState, scrollState, innerPadding)
 
@@ -551,10 +584,16 @@ private fun EditTab(
         Spacer(Modifier.height(16.dp).sysuiResTag("EditTabSpacer"))
     }
 
+    if (showFolderToggle) {
+        FolderToggleButton(folderEnabled, folderTiles.size, onEditAction)
+    }
+
     CurrentTilesGrid(
         listState = listState,
         selectionState = selectionState,
         onEditAction = onEditAction,
+        folderEnabled = folderEnabled,
+        folderTiles = folderTiles,
     )
 
     // Only show available tiles when a drag or placement isn't in progress, OR the drag is within
@@ -569,6 +608,53 @@ private fun EditTab(
             !(listState.dragInProgress || selectionState.placementEnabled) ||
                 listState.dragType == DragType.Move,
     )
+}
+
+/** Adds or removes the Quick Settings folder. */
+@Composable
+private fun FolderToggleButton(
+    folderEnabled: Boolean,
+    folderSize: Int,
+    onEditAction: (EditAction) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(Modifier.weight(1f)) {
+            if (folderEnabled) {
+                Text(
+                    text =
+                        stringResource(
+                            if (folderSize >= QsFolderModel.CAPACITY) {
+                                R.string.qs_folder_full_hint
+                            } else {
+                                R.string.qs_folder_hint
+                            }
+                        ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        TextButton(
+            onClick = { onEditAction(EditAction.SetFolderEnabled(!folderEnabled)) },
+            colors =
+                ButtonDefaults.textButtonColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        if (folderEnabled) R.string.qs_folder_remove else R.string.qs_folder_add
+                    ),
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
 }
 
 @Composable
@@ -652,8 +738,12 @@ private fun NavBarInsetScrollZone(modifier: Modifier = Modifier, content: @Compo
  * selection was removed from the grid.
  */
 @Composable
-private fun AutoSelectTiles(listState: EditTileListState, selectionState: MutableSelectionState) {
-    val specs = listState.tileSpecs()
+private fun AutoSelectTiles(
+    listState: EditTileListState,
+    folderSpecs: List<TileSpec>,
+    selectionState: MutableSelectionState,
+) {
+    val specs = listState.tileSpecs() + folderSpecs
     val selection = selectionState.selection
 
     LaunchedEffect(listState.dragInProgress, selection, specs) {
@@ -839,28 +929,88 @@ private fun RemoveButton(
     }
 }
 
+/** Where the cells of the current tiles grid are, to find the one under a dragged tile. */
+private class GridGeometry {
+    var cells: List<GridCell> = emptyList()
+    var padding = 0
+    var spacing = 0
+    var cellWidth = 0
+    var cellHeight = 0
+    var width = 0
+    var isRtl = false
+
+    fun offsetOf(cell: GridCell): IntOffset =
+        IntOffset(
+            padding + cell.column * (cellWidth + spacing),
+            padding + cell.row * (cellHeight + spacing),
+        )
+
+    fun sizeOf(cell: GridCell): IntSize {
+        val columns = (cell as? TileGridCell)?.width ?: 1
+        val rows = (cell as? TileGridCell)?.height ?: 1
+        return IntSize(
+            cellWidth * columns + spacing * (columns - 1),
+            cellHeight * rows + spacing * (rows - 1),
+        )
+    }
+
+    /** The index of the cell at [position], and whether a tile dropped there goes after it. */
+    fun cellAt(position: Offset): Pair<Int, Boolean>? {
+        if (cells.isEmpty()) return 0 to false
+        // Cells are laid out from the start, so mirror the position in RTL
+        val x = if (isRtl) width - position.x else position.x
+        cells.forEachIndexed { index, cell ->
+            val start = offsetOf(cell)
+            val size = sizeOf(cell)
+            if (
+                x >= start.x &&
+                    x < start.x + size.width &&
+                    position.y >= start.y &&
+                    position.y < start.y + size.height
+            ) {
+                val isAfter =
+                    cell is TileGridCell &&
+                        ((cell.width > 1 && x > start.x + size.width / 2) ||
+                            (cell.height > 1 && position.y > start.y + size.height / 2))
+                return index to isAfter
+            }
+        }
+        return null
+    }
+}
+
 @Composable
 private fun CurrentTilesGrid(
     listState: EditTileListState,
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
+    folderEnabled: Boolean,
+    folderTiles: List<EditTileViewModel>,
 ) {
     val currentListState by rememberUpdatedState(listState)
-    val totalRows = listState.tiles.lastOrNull()?.row ?: 0
+    val currentOnEditAction by rememberUpdatedState(onEditAction)
+    val folderRows = if (listState.folderSpan > 0) QsFolderRows else 1
+    val rows =
+        maxOf(
+            listState.tiles.maxOfOrNull { it.row + ((it as? TileGridCell)?.height ?: 1) } ?: 0,
+            folderRows,
+        )
     val totalHeight by
         animateDpAsState(
-            gridHeight(totalRows + 1, TileHeight, TileArrangementPadding, CurrentTilesGridPadding),
+            gridHeight(rows, TileHeight, TileArrangementPadding, CurrentTilesGridPadding),
             label = "QSEditCurrentTilesGridHeight",
         )
-    val gridState = rememberLazyGridState()
     var gridContentOffset by remember { mutableStateOf(Offset(0f, 0f)) }
     val coroutineScope = rememberCoroutineScope()
+    val geometry = remember { GridGeometry() }
+    val folderState = remember { FolderEditorState() }
+    folderState.onTileDropped = { spec, index ->
+        currentOnEditAction(EditAction.MoveToFolder(spec, index))
+        selectionState.select(spec)
+    }
 
     val primaryColor = MaterialTheme.colorScheme.primary
-    TileLazyGrid(
-        state = gridState,
-        columns = GridCells.Fixed(listState.columns),
-        contentPadding = PaddingValues(CurrentTilesGridPadding),
+    BoxWithConstraints(
         modifier =
             Modifier.fillMaxWidth()
                 .height { totalHeight.roundToPx() }
@@ -869,8 +1019,13 @@ private fun CurrentTilesGrid(
                     color = primaryColor,
                     shape = RoundedCornerShape(GridBackgroundCornerRadius),
                 )
-                .dragAndDropTileList(gridState, { gridContentOffset }, listState) { spec ->
-                    onEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
+                .dragAndDropTileList(
+                    cellAt = geometry::cellAt,
+                    contentOffset = { gridContentOffset },
+                    dragAndDropState = listState,
+                    folder = folderState.takeIf { folderEnabled },
+                ) { spec ->
+                    currentOnEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
                     selectionState.select(spec)
                 }
                 .onGloballyPositioned { coordinates ->
@@ -889,52 +1044,184 @@ private fun CurrentTilesGrid(
                     // grid
                     collectionInfo =
                         CollectionInfo(rowCount = 1, columnCount = listState.tilesCount)
-                },
-    ) {
-        EditTiles(
-            listState = listState,
-            selectionState = selectionState,
-            gridState = gridState,
-            coroutineScope = coroutineScope,
-            onRemoveTile = { onEditAction(EditAction.RemoveTile(it)) },
-        ) { resizingOperation ->
-            when (resizingOperation) {
-                is TemporaryResizeOperation -> {
-                    currentListState.resizeTile(resizingOperation.spec, resizingOperation.toIcon)
                 }
-                is FinalResizeOperation -> {
-                    with(resizingOperation) {
-                        // Commit the new size of the tile IF the size changed. Do this check before
-                        // a snapshot is taken to avoid saving an unnecessary snapshot
-                        val isIcon = spec !in listState.largeTilesSpecs
-                        if (isIcon != toIcon) {
-                            onEditAction(EditAction.ResizeTile(spec, toIcon))
+    ) {
+        val density = LocalDensity.current
+        val columns = listState.columns
+        geometry.cells = listState.tiles
+        geometry.width = constraints.maxWidth
+        geometry.isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        with(density) {
+            geometry.padding = CurrentTilesGridPadding.roundToPx()
+            geometry.spacing = TileArrangementPadding.roundToPx()
+            geometry.cellHeight = TileHeight.roundToPx()
+        }
+        geometry.cellWidth =
+            (constraints.maxWidth - 2 * geometry.padding - geometry.spacing * (columns - 1)) /
+                columns
+
+        listState.tiles.forEachIndexed { index, cell ->
+            val cellKey =
+                if (cell is TileGridCell) cell.tile.tileSpec.spec
+                else "spacer-${cell.row}-${cell.column}"
+            key(cellKey) {
+                val target = geometry.offsetOf(cell)
+                val offset by
+                    animateIntOffsetAsState(
+                        target,
+                        TilePlacementSpec,
+                        label = "QSEditTilePlacement",
+                    )
+                val size = geometry.sizeOf(cell)
+                val isSelected =
+                    cell is TileGridCell && selectionState.selection == cell.tile.tileSpec
+                Box(
+                    Modifier.zIndex(if (isSelected) 2f else 1f)
+                        .offset { offset }
+                        .size(
+                            with(density) { size.width.toDp() },
+                            with(density) { size.height.toDp() },
+                        )
+                ) {
+                    when (cell) {
+                        is TileGridCell ->
+                            if (listState.isMoving(cell.tile.tileSpec)) {
+                                // If the tile is being moved, replace it with a visible spacer
+                                SpacerGridCell(
+                                    Modifier.background(
+                                        color =
+                                            MaterialTheme.colorScheme.secondary.copy(
+                                                alpha = EditModeTileDefaults.PLACEHOLDER_ALPHA
+                                            ),
+                                        shape = RoundedCornerShape(InactiveTileCornerRadius),
+                                    )
+                                )
+                            } else {
+                                TileGridCell(
+                                    cell = cell,
+                                    index = index,
+                                    widthPx = size.width,
+                                    dragAndDropState = listState,
+                                    selectionState = selectionState,
+                                    onResize = { operation ->
+                                        onResizeOperation(
+                                            operation,
+                                            currentListState,
+                                            currentOnEditAction,
+                                        )
+                                    },
+                                    onRemoveTile = {
+                                        currentOnEditAction(EditAction.RemoveTile(it))
+                                    },
+                                    onSetShape = currentOnEditAction,
+                                    coroutineScope = coroutineScope,
+                                    largeTilesSpan = listState.largeTilesSpan,
+                                    isLong = listState.shapes.isLong(cell.tile.tileSpec),
+                                )
+                            }
+                        is SpacerGridCell -> {
+                            val placeTileLabel =
+                                stringResource(R.string.accessibility_qs_edit_place_tile_action)
+                            SpacerGridCell(
+                                Modifier.thenIf(selectionState.placementEnabled) {
+                                    Modifier.clickable(
+                                            interactionSource = null,
+                                            indication = null,
+                                            onClickLabel = placeTileLabel,
+                                        ) {
+                                            selectionState.onTap(index)
+                                        }
+                                        .semantics { contentDescription = placeTileLabel }
+                                }
+                            )
                         }
                     }
                 }
             }
         }
+
+        if (folderEnabled && listState.folderSpan > 0) {
+            val span = listState.folderSpan
+            val width = geometry.cellWidth * span + geometry.spacing * (span - 1)
+            val height = geometry.cellHeight * QsFolderRows + geometry.spacing
+            QsFolderEditor(
+                state = folderState,
+                tiles = folderTiles,
+                listState = listState,
+                selectionState = selectionState,
+                onEditAction = onEditAction,
+                modifier =
+                    Modifier.offset { IntOffset(geometry.padding, geometry.padding) }
+                        .size(with(density) { width.toDp() }, with(density) { height.toDp() }),
+            )
+        }
     }
 }
 
-@Composable
-private fun TileLazyGrid(
-    columns: GridCells,
-    modifier: Modifier = Modifier,
-    state: LazyGridState = rememberLazyGridState(),
-    contentPadding: PaddingValues = PaddingValues(0.dp),
-    content: LazyGridScope.() -> Unit,
+private fun onResizeOperation(
+    operation: ResizeOperation,
+    listState: EditTileListState,
+    onEditAction: (EditAction) -> Unit,
 ) {
-    LazyVerticalGrid(
-        state = state,
-        columns = columns,
-        verticalArrangement = spacedBy(TileArrangementPadding),
-        horizontalArrangement = spacedBy(TileArrangementPadding),
-        contentPadding = contentPadding,
-        userScrollEnabled = false,
-        modifier = modifier,
-        content = content,
-    )
+    // Sliders have their own handles
+    if (SliderTiles.isSlider(operation.spec)) return
+
+    when (operation) {
+        is TemporaryResizeOperation -> listState.resizeTile(operation.spec, operation.toIcon)
+        is FinalResizeOperation -> {
+            // Commit the new size of the tile IF the size changed. Do this check before a snapshot
+            // is taken to avoid saving an unnecessary snapshot
+            val isIcon = operation.spec !in listState.largeTilesSpecs
+            if (isIcon != operation.toIcon) {
+                onEditAction(EditAction.ResizeTile(operation.spec, operation.toIcon))
+            }
+        }
+    }
+}
+
+/**
+ * A handle on an edge of the selected tile. Dragging it away from the tile grows the tile, towards
+ * it shrinks it.
+ */
+@Composable
+private fun ResizeHandle(
+    isBottom: Boolean,
+    label: String,
+    onResize: (grow: Boolean) -> Unit,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val currentOnResize by rememberUpdatedState(onResize)
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(32.dp)
+                .pointerInput(isBottom, isRtl) {
+                    var total = 0f
+                    detectDragGestures(
+                        onDragStart = { total = 0f },
+                        onDragEnd = {
+                            val threshold = 20.dp.toPx()
+                            if (total > threshold) currentOnResize(true)
+                            else if (total < -threshold) currentOnResize(false)
+                        },
+                    ) { change, amount ->
+                        change.consume()
+                        total += if (isBottom) amount.y else if (isRtl) -amount.x else amount.x
+                    }
+                }
+                .clickable(onClickLabel = label, onClick = onClick),
+    ) {
+        Box(
+            Modifier.size(
+                    width = if (isBottom) 24.dp else 8.dp,
+                    height = if (isBottom) 8.dp else 24.dp,
+                )
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+        )
+    }
 }
 
 @Composable
@@ -1074,80 +1361,6 @@ private fun gridHeight(rows: Int, tileHeight: Dp, tilePadding: Dp, gridPadding: 
     return ((tileHeight + tilePadding) * rows) + gridPadding * 2
 }
 
-private fun GridCell.key(index: Int): Any {
-    return if (this is TileGridCell) key else index
-}
-
-/**
- * Adds a list of [GridCell] to the lazy grid
- *
- * @param listState the [EditTileListState] for this grid
- * @param selectionState the [MutableSelectionState] for this grid
- * @param gridState the [LazyGridState] for this grid
- * @param coroutineScope the [CoroutineScope] to be used for the tiles
- * @param onRemoveTile the callback when a tile is removed from this grid
- * @param onResize the callback when a tile has a new [ResizeOperation]
- */
-fun LazyGridScope.EditTiles(
-    listState: EditTileListState,
-    selectionState: MutableSelectionState,
-    gridState: LazyGridState,
-    coroutineScope: CoroutineScope,
-    onRemoveTile: (TileSpec) -> Unit,
-    onResize: (operation: ResizeOperation) -> Unit,
-) {
-    itemsIndexed(
-        items = listState.tiles,
-        key = { index, item -> item.key(index) },
-        span = { _, item -> item.span },
-        contentType = { _, _ -> TileType },
-    ) { index, cell ->
-        when (cell) {
-            is TileGridCell ->
-                if (listState.isMoving(cell.tile.tileSpec)) {
-                    // If the tile is being moved, replace it with a visible spacer
-                    SpacerGridCell(
-                        Modifier.background(
-                            color =
-                                MaterialTheme.colorScheme.secondary.copy(
-                                    alpha = EditModeTileDefaults.PLACEHOLDER_ALPHA
-                                ),
-                            shape = RoundedCornerShape(InactiveTileCornerRadius),
-                        )
-                    )
-                } else {
-                    TileGridCell(
-                        cell = cell,
-                        index = index,
-                        dragAndDropState = listState,
-                        selectionState = selectionState,
-                        gridState = gridState,
-                        onResize = onResize,
-                        onRemoveTile = onRemoveTile,
-                        coroutineScope = coroutineScope,
-                        largeTilesSpan = listState.largeTilesSpan,
-                    )
-                }
-            is SpacerGridCell -> {
-                val placeTileLabel =
-                    stringResource(R.string.accessibility_qs_edit_place_tile_action)
-                SpacerGridCell(
-                    Modifier.thenIf(selectionState.placementEnabled) {
-                        Modifier.clickable(
-                                interactionSource = null,
-                                indication = null,
-                                onClickLabel = placeTileLabel,
-                            ) {
-                                selectionState.onTap(index)
-                            }
-                            .semantics { contentDescription = placeTileLabel }
-                    }
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun rememberTileState(
     tile: EditTileViewModel,
@@ -1164,16 +1377,18 @@ private fun rememberTileState(
 }
 
 @Composable
-private fun LazyGridItemScope.TileGridCell(
+private fun TileGridCell(
     cell: TileGridCell,
     index: Int,
+    widthPx: Int,
     dragAndDropState: DragAndDropState,
     selectionState: MutableSelectionState,
-    gridState: LazyGridState,
     onResize: (operation: ResizeOperation) -> Unit,
     onRemoveTile: (TileSpec) -> Unit,
+    onSetShape: (EditAction) -> Unit,
     coroutineScope: CoroutineScope,
     largeTilesSpan: Int,
+    isLong: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val tileState by rememberTileState(cell.tile, selectionState)
@@ -1210,17 +1425,41 @@ private fun LazyGridItemScope.TileGridCell(
         }
     }
 
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.layoutInfo }
-            .map { layoutInfo ->
-                layoutInfo.visibleItemsInfo
-                    .find { it.key == cell.key }
-                    ?.let { QSDragAnchorsData(it.span == 1, it.size.width) }
-            }
-            .filterNotNull()
-            .distinctUntilChanged()
-            .collect { anchorsData = it }
+    // Sliders are resized with their own handles, so they have no anchors
+    val isSlider = SliderTiles.isSlider(cell.tile.tileSpec)
+    LaunchedEffect(cell.width, widthPx, isSlider) {
+        if (!isSlider) {
+            anchorsData = QSDragAnchorsData(cell.width == 1, widthPx)
+        }
     }
+
+    val spec = cell.tile.tileSpec
+    val isTall = cell.height > 1
+    val isWide = !isTall && cell.width > 1
+    fun setShape(wide: Boolean, tall: Boolean, long: Boolean) {
+        onSetShape(EditAction.SetShape(spec, isWide = wide, isTall = tall, isLong = long))
+    }
+    // The handle on the bottom grows the height, the one on a slider's side its width
+    val resizeHeight: (Boolean) -> Unit = { grow ->
+        when {
+            grow && !isTall -> setShape(wide = false, tall = true, long = false)
+            grow && isSlider -> setShape(wide = false, tall = true, long = true)
+            !grow && isTall && isLong -> setShape(wide = false, tall = true, long = false)
+            !grow && isTall -> setShape(wide = false, tall = false, long = false)
+        }
+    }
+    val toggleHeight = {
+        when {
+            !isTall -> setShape(wide = false, tall = true, long = false)
+            isSlider && !isLong -> setShape(wide = false, tall = true, long = true)
+            else -> setShape(wide = false, tall = false, long = false)
+        }
+    }
+    val resizeWidth: (Boolean) -> Unit = { grow ->
+        setShape(wide = true, tall = false, long = grow && !isTall)
+    }
+    val changeHeightLabel = stringResource(R.string.qs_tile_change_height)
+    val changeWidthLabel = stringResource(R.string.qs_tile_change_width)
 
     val tileName = cell.tile.label.text
     val colors = EditModeTileDefaults.editTileColors()
@@ -1243,11 +1482,6 @@ private fun LazyGridItemScope.TileGridCell(
             TileState.GreyedOut -> null
         }
 
-    // TODO(b/412357793) Remove this workaround when animateItem is fixed for RTL grids
-    // Don't apply the placementSpec to the selected tile as it interferes with the resizing
-    // animation. The selection can't change positions without selecting a different tile, so this
-    // isn't needed regardless.
-    val placementSpec = TilePlacementSpec.takeIf { resizingState.isIdle }
     val removeTile = {
         selectionState.unSelect()
         onRemoveTile(cell.tile.tileSpec)
@@ -1255,17 +1489,16 @@ private fun LazyGridItemScope.TileGridCell(
     InteractiveTileContainer(
         tileState = tileState,
         resizingState = resizingState,
-        modifier =
-            modifier
-                .height(TileHeight)
-                .fillMaxWidth()
-                .animateItem(placementSpec = placementSpec)
-                .tileTestTag(cell.isIcon),
+        modifier = modifier.fillMaxSize().tileTestTag(cell.isIcon),
         onClick = {
             if (tileState == TileState.Removable) {
                 removeTile()
             } else if (tileState == TileState.Selected) {
-                coroutineScope.launch { resizingState.toggleCurrentValue() }
+                if (isSlider) {
+                    resizeWidth(!isLong)
+                } else {
+                    coroutineScope.launch { resizingState.toggleCurrentValue() }
+                }
             }
         },
         contentDescription = decorationClickLabel,
@@ -1340,6 +1573,12 @@ private fun LazyGridItemScope.TileGridCell(
                         }
 
                         val actions = mutableListOf<CustomAccessibilityAction>()
+                        actions.add(
+                            CustomAccessibilityAction(changeHeightLabel) {
+                                toggleHeight()
+                                true
+                            }
+                        )
 
                         if (selectionState.placementEnabled) {
                             // Add both the disabling and placing actions
@@ -1409,6 +1648,25 @@ private fun LazyGridItemScope.TileGridCell(
                 .thenIf(isSelectable) { selectableModifier }
         ) {
             EditTile(tile = cell.tile, state = resizingState, progress = resizingState::progress)
+        }
+
+        if (tileState == TileState.Selected) {
+            ResizeHandle(
+                isBottom = true,
+                label = changeHeightLabel,
+                onResize = resizeHeight,
+                onClick = toggleHeight,
+                modifier = Modifier.align(Alignment.BottomCenter).offset(y = 12.dp).zIndex(3f),
+            )
+            if (isSlider) {
+                ResizeHandle(
+                    isBottom = false,
+                    label = changeWidthLabel,
+                    onResize = resizeWidth,
+                    onClick = { resizeWidth(!isLong) },
+                    modifier = Modifier.align(Alignment.CenterEnd).offset(x = 12.dp).zIndex(3f),
+                )
+            }
         }
     }
 }
@@ -1786,6 +2044,7 @@ private object EditModeTileDefaults {
         )
 }
 
+private const val QsFolderRows = 2
 private const val EDIT_MODE_ROOT_TEST_TAG = "EditModeRoot"
 private const val CURRENT_TILES_GRID_TEST_TAG = "CurrentTilesGrid"
 private const val AVAILABLE_TILES_GRID_TEST_TAG = "AvailableTilesGrid"

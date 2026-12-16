@@ -19,6 +19,8 @@ package com.android.systemui.qs.panels.domain.interactor
 import com.android.internal.logging.UiEventLogger
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.qs.QSEditEvent
+import com.android.systemui.qs.panels.shared.model.QsFolderModel
+import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.pipeline.domain.interactor.CurrentTilesInteractor
 import javax.inject.Inject
 
@@ -33,10 +35,14 @@ constructor(
     private val currentTilesInteractor: CurrentTilesInteractor,
     private val iconTilesInteractor: IconTilesInteractor,
     private val uiEventLogger: UiEventLogger,
+    private val folderInteractor: QsFolderInteractor,
+    private val shapesInteractor: TileShapesInteractor,
 ) : EditTilesResetInteractor {
     override fun reset() {
         uiEventLogger.log(QSEditEvent.QS_EDIT_RESET)
         currentTilesInteractor.resetTiles()
         iconTilesInteractor.resetToDefault()
+        folderInteractor.setFolder(QsFolderModel())
+        shapesInteractor.setShapes(TileShapes())
     }
 }

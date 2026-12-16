@@ -30,8 +30,10 @@ import com.android.systemui.log.LogBuffer
 import com.android.systemui.log.core.Logger
 import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
 import com.android.systemui.qs.panels.shared.model.PanelsLog
+import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.QsShadeComponent
 import com.android.systemui.qs.panels.shared.model.QsShadeComponentOrdering
+import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.pipeline.shared.InternetTileMigration.logMigration
 import com.android.systemui.qs.pipeline.shared.InternetTileMigration.migrateInternetTile
 import com.android.systemui.qs.pipeline.shared.TileSpec
@@ -108,6 +110,91 @@ constructor(
                 }
             }
             .flowOn(backgroundDispatcher)
+
+    /** The Quick Settings folder of the current user. */
+    val folder: Flow<QsFolderModel> =
+        combine(backupRestorationEvents, userRepository.selectedUserInfo, ::Pair)
+            .flatMapLatest { (_, userInfo) ->
+                val prefs = getSharedPrefs(userInfo.id)
+                prefs.observe().emitOnStart().map { prefs.getFolder() }
+            }
+            .flowOn(backgroundDispatcher)
+
+    /** The heights of the tiles of the current user. */
+    val tileShapes: Flow<TileShapes> =
+        combine(backupRestorationEvents, userRepository.selectedUserInfo, ::Pair)
+            .flatMapLatest { (_, userInfo) ->
+                val prefs = getSharedPrefs(userInfo.id)
+                prefs.observe().emitOnStart().map { prefs.getTileShapes() }
+            }
+            .flowOn(backgroundDispatcher)
+
+    fun getTileShapes(): TileShapes =
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).getTileShapes()
+
+    fun writeTileShapes(shapes: TileShapes) {
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
+            putStringSet(TALL_TILES_KEY, shapes.tall.map { it.spec }.toSet())
+            putStringSet(LONG_TILES_KEY, shapes.long.map { it.spec }.toSet())
+        }
+    }
+
+    private fun SharedPreferences.getTileShapes(): TileShapes {
+        fun read(key: String) = getStringSet(key, null)?.map { TileSpec.create(it) }?.toSet()
+        return TileShapes(
+            tall = read(TALL_TILES_KEY) ?: TileShapes.DEFAULT_TALL,
+            long = read(LONG_TILES_KEY) ?: emptySet(),
+        )
+    }
+
+    /** Whether the slider tiles were already added to the tiles of [userId]. */
+    fun areSliderTilesPlaced(userId: Int): Boolean =
+        getSharedPrefs(userId).getBoolean(SLIDER_TILES_PLACED_KEY, false)
+
+    /**
+     * Stands the slider tiles of [userId] upright, out of the folder, and records they're added.
+     */
+    fun setSliderTilesPlaced(userId: Int) {
+        with(getSharedPrefs(userId)) {
+            val shapes = getTileShapes()
+            val folder = getFolder()
+            edit {
+                putStringSet(
+                    TALL_TILES_KEY,
+                    (shapes.tall + TileShapes.DEFAULT_TALL).map { it.spec }.toSet(),
+                )
+                putString(
+                    FOLDER_TILES_KEY,
+                    folder.remove(TileShapes.DEFAULT_TALL).tiles.joinToString(SEPARATOR) { it.spec },
+                )
+                putBoolean(SLIDER_TILES_PLACED_KEY, true)
+            }
+        }
+    }
+
+    fun getFolder(): QsFolderModel =
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).getFolder()
+
+    fun writeFolder(folder: QsFolderModel) {
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
+            putBoolean(FOLDER_ENABLED_KEY, folder.enabled)
+            putString(FOLDER_TILES_KEY, folder.tiles.joinToString(SEPARATOR) { it.spec })
+        }
+    }
+
+    private fun SharedPreferences.getFolder(): QsFolderModel {
+        val tiles =
+            getString(FOLDER_TILES_KEY, null)
+                ?.split(SEPARATOR)
+                ?.map { TileSpec.create(it) }
+                ?.filter { it != TileSpec.Invalid }
+                ?.distinct()
+                ?.take(QsFolderModel.CAPACITY)
+        return QsFolderModel(
+            enabled = getBoolean(FOLDER_ENABLED_KEY, false),
+            tiles = tiles ?: emptyList(),
+        )
+    }
 
     /** Order of [QsShadeComponent] to display in the QS single shade for the current user. */
     val qsSingleShadeComponents: Flow<QsShadeComponentOrdering> =
@@ -334,6 +421,11 @@ constructor(
         private const val SINGLE_SHADE_COMPONENTS_KEY = "single_shade_components"
         private const val DUAL_SHADE_COMPONENTS_KEY = "dual_shade_components"
         private const val EDIT_TOOLTIP_SHOWN_KEY = "edit_tooltip_shown"
+        private const val FOLDER_ENABLED_KEY = "folder_enabled"
+        private const val FOLDER_TILES_KEY = "folder_tiles_specs"
+        private const val TALL_TILES_KEY = "tall_tiles_specs"
+        private const val LONG_TILES_KEY = "long_tiles_specs"
+        private const val SLIDER_TILES_PLACED_KEY = "slider_tiles_placed"
         private const val SEPARATOR = ","
         const val FILE_NAME = "quick_settings_prefs"
     }

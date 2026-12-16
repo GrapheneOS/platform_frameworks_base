@@ -20,6 +20,9 @@ package com.android.systemui.qs.panels.shared.model
 interface SizedTile<T> {
     val tile: T
     val width: Int
+    val height: Int
+        get() = 1
+
     val isIcon: Boolean
         get() = width == 1
 }
@@ -27,6 +30,7 @@ interface SizedTile<T> {
 data class SizedTileImpl<T>(
     override val tile: T,
     override val width: Int,
+    override val height: Int = 1,
 ) : SizedTile<T>
 
 /** Represents a row of [SizedTile] with a maximum width of [columns] */
@@ -65,22 +69,20 @@ class TileRow<T>(private val columns: Int) {
 /**
  * Converts a list of [SizedTile] to a sequence of rows based on the number of columns of the grid
  */
-fun <T> splitInRowsSequence(
-    tiles: List<SizedTile<T>>,
-    columns: Int,
-): Sequence<List<SizedTile<T>>> = sequence {
-    val row = TileRow<T>(columns)
-    for (tile in tiles) {
-        check(tile.width <= columns)
-        if (!row.maybeAddTile(tile)) {
-            // Couldn't add tile to previous row, create a row with the current tiles
-            // and start a new one
+fun <T> splitInRowsSequence(tiles: List<SizedTile<T>>, columns: Int): Sequence<List<SizedTile<T>>> =
+    sequence {
+        val row = TileRow<T>(columns)
+        for (tile in tiles) {
+            check(tile.width <= columns)
+            if (!row.maybeAddTile(tile)) {
+                // Couldn't add tile to previous row, create a row with the current tiles
+                // and start a new one
+                yield(row.tiles)
+                row.clear()
+                row.maybeAddTile(tile)
+            }
+        }
+        if (row.tiles.isNotEmpty()) {
             yield(row.tiles)
-            row.clear()
-            row.maybeAddTile(tile)
         }
     }
-    if (row.tiles.isNotEmpty()) {
-        yield(row.tiles)
-    }
-}

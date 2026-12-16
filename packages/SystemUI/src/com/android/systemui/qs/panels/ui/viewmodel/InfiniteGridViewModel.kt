@@ -16,15 +16,21 @@
 
 package com.android.systemui.qs.panels.ui.viewmodel
 
+import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.lifecycle.ExclusiveActivatable
 import com.android.systemui.lifecycle.Hydrator
 import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager.Companion.LOCATION_QS
+import com.android.systemui.qs.panels.domain.interactor.QsFolderInteractor
 import com.android.systemui.qs.panels.domain.interactor.QsShadeComponentsInteractor
-import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.domain.interactor.TileShapesInteractor
+import com.android.systemui.qs.panels.shared.model.QsFolderModel
+import com.android.systemui.qs.panels.shared.model.TileShapes
+import com.android.systemui.qs.panels.shared.model.TileSize
+import com.android.systemui.qs.panels.shared.model.folderSlot
+import com.android.systemui.qs.panels.shared.model.packIntoPages
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeLayoutTab
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTabs
 import com.android.systemui.qs.panels.ui.dialog.QSResetDialogDelegate
-import com.android.systemui.qs.panels.ui.viewmodel.PaginatableViewModel.Companion.splitInRows
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.qs.ui.viewmodel.QuickSettingsContainerViewModel
 import dagger.assisted.AssistedFactory
@@ -46,6 +52,10 @@ constructor(
     val editModeLayoutTabComposer: EditModeLayoutTab,
     val editModeTabsComposer: EditModeTabs,
     qsShadeComponentsInteractor: QsShadeComponentsInteractor,
+    val folderInteractor: QsFolderInteractor,
+    val shapesInteractor: TileShapesInteractor,
+    val brightnessSliderViewModelFactory: BrightnessSliderViewModel.Factory,
+    val volumeSliderViewModelFactory: VolumeSliderViewModel.Factory,
 ) : ExclusiveActivatable(), PaginatableViewModel {
     private val hydrator = Hydrator("InfiniteGridViewModel.hydrator")
 
@@ -54,6 +64,10 @@ constructor(
             initialValue = false,
             source = qsShadeComponentsInteractor.isLayoutModeEnabled,
         )
+
+    val folder: QsFolderModel by hydrator.hydratedStateOf(source = folderInteractor.folder)
+
+    val shapes: TileShapes by hydrator.hydratedStateOf(source = shapesInteractor.shapes)
 
     val iconTilesViewModel = dynamicIconTilesViewModelFactory.create()
     val columnsWithMediaViewModel =
@@ -68,22 +82,36 @@ constructor(
                 columnsWithMediaViewModel.columns,
                 columnsWithMediaViewModel.largeSpan,
                 iconTilesViewModel.largeTilesState.value,
+                folder,
+                shapes,
             )
 
     override fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>> {
-        return splitInRows(
-                tiles.map { SizedTileImpl(it, widthOf(it.spec)) },
-                columnsWithMediaViewModel.columns,
+        val columns = columnsWithMediaViewModel.columns
+        val folderSpecs = if (folder.enabled) folder.tiles.toSet() else emptySet()
+        val (folderTiles, gridTiles) = tiles.partition { it.spec in folderSpecs }
+        val pages =
+            packIntoPages(
+                gridTiles,
+                sizeOf = { sizeOf(it.spec) },
+                columns = columns,
+                rows = rows,
+                reserved = if (folder.enabled) folderSlot(columns) else null,
             )
-            .chunked(rows)
-            .map { it.flatten().map { it.tile } }
+        // The first page also holds the tiles of the folder
+        return if (folderTiles.isEmpty()) {
+            pages
+        } else {
+            listOf(folderTiles + pages.firstOrNull().orEmpty()) + pages.drop(1)
+        }
     }
 
-    private fun widthOf(spec: TileSpec): Int {
-        return if (iconTilesViewModel.largeTilesState.value.contains(spec))
-            columnsWithMediaViewModel.largeSpan
-        else 1
-    }
+    fun sizeOf(spec: TileSpec): TileSize =
+        shapes.sizeOf(
+            spec,
+            isLarge = iconTilesViewModel.largeTilesState.value.contains(spec),
+            largeSpan = columnsWithMediaViewModel.largeSpan,
+        )
 
     override suspend fun onActivated(): Nothing {
         coroutineScope {

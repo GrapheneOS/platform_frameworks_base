@@ -22,8 +22,6 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -35,8 +33,6 @@ import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.toRect
 import com.android.systemui.common.ui.compose.gestures.detectDragGesturesByPointerType
 import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
@@ -61,6 +57,16 @@ interface DragAndDropState {
     fun movedOutOfBounds()
 
     fun onDrop()
+}
+
+/** The folder drawn over the tile grid, which gets the drags that are over it. */
+interface FolderDropTarget {
+    /** Whether [position], relative to the root, is on the folder. */
+    fun contains(position: Offset): Boolean
+
+    fun onHover(isHovered: Boolean)
+
+    fun onDrop(tileSpec: TileSpec, position: Offset)
 }
 
 enum class DragType {
@@ -108,50 +114,78 @@ fun Modifier.dragAndDropRemoveZone(
  * Registers a tile list as a [DragAndDropTarget] to receive drop events. Use this on the lazy tile
  * grid to receive drag and drops events.
  *
- * @param gridState The [LazyGridState] of the tile list
+ * @param cellAt The index of the cell at a position relative to the list, and whether a tile
+ *   dropped there goes after it
  * @param contentOffset The [Offset] of the tile list
  * @param dragAndDropState The [DragAndDropState] using the tiles list
  * @param onDrop Callback when a tile is dropped
+ * @param folder The folder drawn over the grid, if there is one
  */
 @Composable
 fun Modifier.dragAndDropTileList(
-    gridState: LazyGridState,
+    cellAt: (Offset) -> Pair<Int, Boolean>?,
     contentOffset: () -> Offset,
     dragAndDropState: DragAndDropState,
+    folder: FolderDropTarget? = null,
     onDrop: (TileSpec) -> Unit,
 ): Modifier {
     val target =
-        remember(dragAndDropState) {
+        remember(dragAndDropState, folder) {
             object : DragAndDropTarget {
+                private var isOverFolder = false
+
+                private fun setOverFolder(value: Boolean) {
+                    if (isOverFolder != value) {
+                        isOverFolder = value
+                        folder?.onHover(value)
+                    }
+                }
+
                 override fun onEnded(event: DragAndDropEvent) {
                     // Drop the tile if the drag ended with a cell still marked as dragged. This can
                     // happen if no other drag listeners consumed the drop event.
                     onDropInternal()
+                    setOverFolder(false)
                 }
 
                 override fun onExited(event: DragAndDropEvent) {
+                    setOverFolder(false)
                     if (!dragAndDropState.isDraggedCellRemovable) return
                     dragAndDropState.movedOutOfBounds()
                 }
 
                 override fun onMoved(event: DragAndDropEvent) {
                     val offset = event.toOffset()
+
+                    if (folder?.contains(offset) == true) {
+                        if (!isOverFolder) {
+                            // Take the placeholder out of the grid
+                            dragAndDropState.movedOutOfBounds()
+                            setOverFolder(true)
+                        }
+                        dragAndDropState.onMoved(offset)
+                        return
+                    }
+                    setOverFolder(false)
                     dragAndDropState.onMoved(offset)
 
                     // Drag offset relative to the list's top left corner
                     val relativeDragOffset = offset - contentOffset()
-                    val targetItem =
-                        gridState.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                            // Check if the drag is on this item
-                            IntRect(item.offset, item.size).toRect().contains(relativeDragOffset)
-                        }
-
-                    targetItem?.let {
-                        dragAndDropState.onTargeting(it.index, insertAfter(it, relativeDragOffset))
+                    cellAt(relativeDragOffset)?.let { (index, insertAfter) ->
+                        dragAndDropState.onTargeting(index, insertAfter)
                     }
                 }
 
                 override fun onDrop(event: DragAndDropEvent): Boolean {
+                    val offset = event.toOffset()
+                    val spec = dragAndDropState.draggedCell?.tile?.tileSpec
+                    if (spec != null && folder?.contains(offset) == true) {
+                        dragAndDropState.movedOutOfBounds()
+                        folder.onDrop(spec, offset)
+                        dragAndDropState.onDrop()
+                        setOverFolder(false)
+                        return true
+                    }
                     return onDropInternal()
                 }
 
@@ -174,13 +208,6 @@ fun Modifier.dragAndDropTileList(
 
 private fun DragAndDropEvent.toOffset(): Offset {
     return toAndroidDragEvent().run { Offset(x, y) }
-}
-
-private fun insertAfter(item: LazyGridItemInfo, offset: Offset): Boolean {
-    // We want to insert the tile after the target if we're aiming at the end of a large tile
-    // TODO(ostonge): Verify this behavior in RTL
-    val itemCenter = item.offset.x + item.size.width * .5
-    return item.span != 1 && offset.x > itemCenter
 }
 
 @OptIn(ExperimentalFoundationApi::class)
