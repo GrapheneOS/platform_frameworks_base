@@ -2,24 +2,36 @@ package com.android.internal.app;
 
 import android.Manifest;
 import android.annotation.AnyThread;
+import android.annotation.Nullable;
 import android.app.AppOpsManager;
+import android.content.ContentProvider;
 import android.content.Context;
+import android.content.IContentProvider;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.GosPackageState;
 import android.content.pm.GosPackageStateFlag;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.ContentObserver;
 import android.ext.DerivedPackageFlag;
+import android.ext.KnownSystemPackages;
 import android.ext.cscopes.ContactScopesApi;
 import android.net.Uri;
+import android.os.UserHandle;
 import android.provider.ContactsContract;
 import android.provider.SimPhonebookContract;
+import android.util.Log;
 
 import com.android.internal.app.ContentProviderRedirector.ContentObserverList;
 
 public class ContactScopes {
+    private static final String TAG = "ContactScopes";
+
     private static volatile boolean isEnabled;
     private static int gosPsDerivedFlags;
 
     private static ContentObserverList contentObserverList;
+    private static Context appContext;
 
     public static boolean isEnabled() {
         return isEnabled;
@@ -42,10 +54,84 @@ public class ContactScopes {
                     col.registerNotificationReceiver(ctx, intentAction, permission);
                     contentObserverList = col;
                 }
+                // ActivityThread supplies the app's base context before Application.attach().
+                appContext = ctx;
                 ContentProviderRedirector.enable();
                 isEnabled = true;
             }
         }
+    }
+
+    public static void notifyContentObservers() {
+        if (isEnabled) {
+            contentObserverList.notifyObservers(ContactsContract.AUTHORITY);
+        }
+    }
+
+    @Nullable
+    private static IContentProvider clientProvider;
+
+    /**
+     * Queries are handled by this provider in the process of the app, against a copy of the
+     * contacts data that the app is allowed to access, which is made by the scoped contacts
+     * provider.
+     */
+    @Nullable
+    public static IContentProvider maybeGetClientProvider(Context ctx, String auth) {
+        if (!isEnabled) {
+            return null;
+        }
+
+        if (!ContactsContract.AUTHORITY.equals(ContentProvider.getAuthorityWithoutUserId(auth))) {
+            return null;
+        }
+
+        // the provider handles queries of the user of this process
+        int userId = UserHandle.myUserId();
+        if (ctx.getUserId() != userId
+                || ContentProvider.getUserIdFromAuthority(auth, userId) != userId) {
+            Log.w(TAG, "maybeGetClientProvider: userId mismatch");
+            return null;
+        }
+
+        IContentProvider provider;
+        synchronized (ContactScopes.class) {
+            provider = clientProvider;
+            if (provider == null) {
+                try {
+                    provider = loadClientProvider();
+                } catch (PackageManager.NameNotFoundException | ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+                clientProvider = provider;
+            }
+        }
+        return provider;
+    }
+
+    private static IContentProvider loadClientProvider()
+            throws PackageManager.NameNotFoundException, ReflectiveOperationException {
+        Context context = appContext;
+        ApplicationInfo appInfo = context.getPackageManager()
+                    .getApplicationInfo(KnownSystemPackages.get(context).contactsProvider,
+                            PackageManager.MATCH_SYSTEM_ONLY);
+
+        ClassLoader classLoader = context.createApplicationContext(appInfo,
+                    Context.CONTEXT_INCLUDE_CODE | Context.CONTEXT_IGNORE_SECURITY).getClassLoader();
+
+        String clientProviderName = "com.android.providers.contacts.ClientScopedContactsProvider";
+
+        Class clientProviderCls = Class.forName(clientProviderName, true, classLoader);
+        var clientProvider = (ContentProvider) clientProviderCls.getConstructor().newInstance();
+
+        var providerInfo = new ProviderInfo();
+        providerInfo.authority = ContactsContract.AUTHORITY;
+        providerInfo.name = clientProviderName;
+        providerInfo.packageName = appInfo.packageName;
+        providerInfo.applicationInfo = appInfo;
+        clientProvider.attachInfo(context, providerInfo);
+
+        return clientProvider.getIContentProvider();
     }
 
     // call only if isEnabled is true

@@ -4,6 +4,7 @@ import android.annotation.Nullable;
 import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
+import android.content.IContentProvider;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.database.ContentObserver;
@@ -23,6 +24,19 @@ public class ContentProviderRedirector {
 
     public static void enable() {
         isEnabled = true;
+    }
+
+    /**
+     * Returns a provider in this process that handles the given authority instead of the provider
+     * of the authority, or null.
+     */
+    @Nullable
+    public static IContentProvider getLocalContentProvider(Context context, String auth) {
+        if (!isEnabled) {
+            return null;
+        }
+
+        return ContactScopes.maybeGetClientProvider(context, auth);
     }
 
     public static String translateContentProviderAuthority(String auth) {
@@ -153,14 +167,32 @@ public class ContentProviderRedirector {
         }
 
         public void notifyAllObservers() {
-            final Pair<ContentObserver, ArrayList<Uri>>[] arr;
+            notifyObservers(null);
+        }
+
+        public void notifyObservers(@Nullable String authority) {
+            var pending = new ArrayList<Pair<ContentObserver, ArrayList<Uri>>>();
             synchronized (list) {
-                arr = list.toArray(new Pair[0]);
+                for (var pair : list) {
+                    // One observer can be registered for multiple authorities.
+                    var matches = new ArrayList<Uri>();
+                    for (Uri uri : pair.second) {
+                        if (authority == null || authority.equals(uri.getAuthority())) {
+                            matches.add(uri);
+                        }
+                    }
+                    if (!matches.isEmpty()) {
+                        pending.add(Pair.create(pair.first, matches));
+                    }
+                }
             }
 
+            if (pending.isEmpty()) {
+                return;
+            }
             new Handler(Looper.getMainLooper()).post(() -> {
                 int myUserId = UserHandle.myUserId();
-                for (var pair : arr) {
+                for (var pair : pending) {
                     var uris = Collections.unmodifiableList(pair.second);
                     pair.first.dispatchChange(false, uris, 0, myUserId);
                 }
