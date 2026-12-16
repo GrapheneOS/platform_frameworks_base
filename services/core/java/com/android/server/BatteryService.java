@@ -40,7 +40,9 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManagerInternal;
 import android.content.pm.ResolveInfo;
 import android.database.ContentObserver;
+import android.ext.power.BatteryChargeLimit;
 import android.hardware.health.BatteryChargingPolicy;
+import android.hardware.health.BatteryChargingState;
 import android.hardware.health.HealthInfo;
 import android.hardware.health.V2_1.BatteryCapacityLevel;
 import android.hardware.usb.UsbManager;
@@ -64,6 +66,7 @@ import android.os.HandlerExecutor;
 import android.os.IBatteryPropertiesRegistrar;
 import android.os.IBatteryStateListener;
 import android.os.IBinder;
+import android.os.IServiceCallback;
 import android.os.Looper;
 import android.os.OsProtoEnums;
 import android.os.PowerManager;
@@ -91,12 +94,16 @@ import com.android.internal.annotations.GuardedBy;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.app.IBatteryStats;
 import com.android.internal.logging.MetricsLogger;
+import com.android.internal.os.BackgroundThread;
 import com.android.internal.os.SomeArgs;
 import com.android.internal.util.DumpUtils;
 import com.android.server.am.BatteryStatsService;
 import com.android.server.health.HealthServiceWrapper;
 import com.android.server.lights.LightsManager;
 import com.android.server.lights.LogicalLight;
+import com.android.server.power.stats.BatteryStatsImpl;
+
+import motorola.hardware.health.IMotoHealth;
 
 import java.io.File;
 import java.io.FileDescriptor;
@@ -285,6 +292,9 @@ public final class BatteryService extends SystemService {
      * included in the ACTION_BATTERY_CHANGED intent extras.
      */
     private @BatteryManager.BatteryChargingPolicy int mLastChargingPolicy;
+
+    // Non-null only while the Motorola HAL has the user-selected limit enabled.
+    private volatile IMotoHealth mMotorolaChargeLimit;
 
     private int mSequence = 1;
 
@@ -558,6 +568,9 @@ public final class BatteryService extends SystemService {
 
     @Override
     public void onBootPhase(int phase) {
+        if (phase == PHASE_BOOT_COMPLETED && BatteryChargeLimit.isMotorolaDevice()) {
+            initMotorolaChargeLimit();
+        }
         if (phase == PHASE_ACTIVITY_MANAGER_READY) {
             // check our power situation now that it is safe to display the shutdown dialog.
             synchronized (mLock) {
@@ -576,6 +589,92 @@ public final class BatteryService extends SystemService {
                 updateBatteryWarningLevelLocked();
             }
         }
+    }
+
+    private void initMotorolaChargeLimit() {
+        // Serialize changes and restores off the main thread, without holding mLock across IPC.
+        Handler handler = BackgroundThread.getHandler();
+        var uri = Settings.Global.getUriFor(Settings.Global.BATTERY_CHARGE_LIMIT);
+        ContentObserver observer = new ContentObserver(handler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                applyMotorolaChargeLimit(false, 0);
+            }
+        };
+        ContentResolver resolver = mContext.getContentResolver();
+        resolver.registerContentObserver(uri, false, observer);
+        // A successful retry can change the applied policy without another preference write.
+        // Refresh the UI without feeding the notification back into the HAL.
+        mChargingPolicyChangeListeners.add(policy ->
+                resolver.notifyChange(uri, observer, 0, UserHandle.USER_ALL));
+        registerMotorolaHealthCallback(handler);
+    }
+
+    private void registerMotorolaHealthCallback(Handler handler) {
+        try {
+            // Also called for the already registered HAL at boot and after a HAL restart.
+            ServiceManager.registerForNotifications(IMotoHealth.DESCRIPTOR + "/default",
+                    new IServiceCallback.Stub() {
+                        @Override
+                        public void onRegistration(String name, IBinder binder) {
+                            handler.post(() -> applyMotorolaChargeLimit(true, 0));
+                        }
+                    });
+        } catch (RemoteException e) {
+            Slog.e(TAG, "Unable to monitor Motorola health service", e);
+            handler.post(() -> applyMotorolaChargeLimit(true, 0));
+            handler.postDelayed(() -> registerMotorolaHealthCallback(handler), 5000);
+        }
+    }
+
+    private void applyMotorolaChargeLimit(boolean restoring, int attempt) {
+        Handler handler = BackgroundThread.getHandler();
+        // Each new setting or HAL registration supersedes retries of the previous request.
+        handler.removeCallbacksAndMessages(this);
+        // Vendor init grants the HAL access to the controls on sys.boot_completed=1,
+        // which is set after all boot phase callbacks return.
+        if (!SystemProperties.getBoolean("sys.boot_completed", false)) {
+            handler.postDelayed(() -> applyMotorolaChargeLimit(restoring, 0), this, 1000);
+            return;
+        }
+        var setting = BatteryChargeLimit.getSetting();
+        boolean enabled = setting.get(mContext);
+        if (setMotorolaChargeLimit(enabled)) {
+            return;
+        }
+
+        // Preserve a saved preference across transient failures during restoration.
+        if (restoring || attempt < 3) {
+            handler.postDelayed(() -> applyMotorolaChargeLimit(restoring, Math.min(attempt + 1, 6)),
+                    this, 1000L << attempt);
+        } else {
+            boolean previous = mMotorolaChargeLimit != null;
+            if (enabled != previous && setting.get(mContext) == enabled) {
+                setting.put(mContext, previous);
+            }
+        }
+    }
+
+    private boolean setMotorolaChargeLimit(boolean enabled) {
+        IBinder binder = ServiceManager.checkService(IMotoHealth.DESCRIPTOR + "/default");
+        if (binder == null) {
+            return false;
+        }
+        IMotoHealth health = IMotoHealth.Stub.asInterface(binder);
+        try {
+            int result = health.setChgLimits(IMotoHealth.NO_LIMIT,
+                    enabled ? BatteryChargeLimit.CHARGE_LEVEL : IMotoHealth.NO_LIMIT);
+            if (result == IMotoHealth.SUCCESS) {
+                mMotorolaChargeLimit = enabled ? health : null;
+                updateHealthInfo();
+                return true;
+            }
+            Slog.e(TAG, "Motorola health service rejected charge limit: " + result);
+        } catch (RemoteException | RuntimeException e) {
+            Slog.e(TAG, "Unable to set Motorola charge limit", e);
+        }
+
+        return false;
     }
 
     private void registerHealthCallback() {
@@ -769,6 +868,24 @@ public final class BatteryService extends SystemService {
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "PlugType", plugType(info));
         Trace.traceCounter(Trace.TRACE_TAG_POWER, "BatteryStatus", info.batteryStatus);
 
+        IMotoHealth chargeLimit = mMotorolaChargeLimit;
+        if (chargeLimit != null) {
+            info.chargingPolicy = BatteryChargingPolicy.LONG_LIFE;
+            // Charging can remain paused below the upper limit. Query the driver's
+            // blocking state instead of inferring it from the current percentage.
+            if (plugType(info) != BATTERY_PLUGGED_NONE
+                    && (info.chargingState == BatteryChargingState.NORMAL
+                        || info.chargingState == BatteryChargingState.INVALID)) {
+                try {
+                    if (chargeLimit.getChgDisabled() > 0) {
+                        info.chargingState = BatteryChargingState.LONG_LIFE;
+                    }
+                } catch (RemoteException | RuntimeException e) {
+                    Slog.w(TAG, "Unable to read Motorola charging state", e);
+                }
+            }
+        }
+
         synchronized (mLock) {
             if (!mUpdatesStopped) {
                 mHealthInfo = info;
@@ -846,7 +963,8 @@ public final class BatteryService extends SystemService {
                     mHealthInfo.batteryVoltageMillivolts,
                     mHealthInfo.batteryChargeCounterUah,
                     mHealthInfo.batteryFullChargeUah,
-                    mHealthInfo.batteryChargeTimeToFullNowSeconds);
+                    mMotorolaChargeLimit != null ? BatteryStatsImpl.TIME_TO_FULL_CHARGE_LIMITED
+                            : mHealthInfo.batteryChargeTimeToFullNowSeconds);
         } catch (RemoteException e) {
             // Should never happen.
         }
