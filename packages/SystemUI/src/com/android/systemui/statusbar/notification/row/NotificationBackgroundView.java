@@ -99,6 +99,26 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     private android.graphics.Paint mOutlinePaint;
     private final Path mOutlinePath = new Path();
+    private android.graphics.Paint mAccentTintPaint;
+
+    /** "Accent tint" (Graphium > Themes & appearance): washes the card with the accent color. */
+    private void drawAccentTint(Canvas canvas, Rect bounds) {
+        final int percent = Math.max(0, Math.min(60,
+                android.ext.settings.ExtSettings.NOTIFICATION_TINT.get(getContext())));
+        if (percent == 0 || bounds == null || bounds.isEmpty() || mExpandAnimationRunning) {
+            return;
+        }
+        if (mAccentTintPaint == null) {
+            mAccentTintPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        }
+        mAccentTintPaint.setColor(com.android.settingslib.Utils.getColorAttrDefaultColor(
+                getContext(), android.R.attr.colorAccent));
+        mAccentTintPaint.setAlpha(255 * percent / 100);
+        mOutlinePath.reset();
+        mOutlinePath.addRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom,
+                mCornerRadii, Path.Direction.CW);
+        canvas.drawPath(mOutlinePath, mAccentTintPaint);
+    }
 
     /**
      * "Notification style" (Graphium > Extra features): 1 draws an accent-colored border around
@@ -114,14 +134,20 @@ public class NotificationBackgroundView extends View implements Dumpable,
             mOutlinePaint.setStyle(android.graphics.Paint.Style.STROKE);
         }
         final float density = getResources().getDisplayMetrics().density;
-        final float width = (style == 1 ? 2f : 1f) * density;
+        // 0 keeps the style's own width and opacity.
+        final int chosenWidth = Math.max(0, Math.min(6,
+                android.ext.settings.ExtSettings.NOTIFICATION_BORDER_WIDTH.get(getContext())));
+        final float width = (chosenWidth > 0 ? chosenWidth : (style == 1 ? 2f : 1f)) * density;
         mOutlinePaint.setStrokeWidth(width);
         mOutlinePaint.setColor(style == 1
                 ? com.android.settingslib.Utils.getColorAttrDefaultColor(getContext(),
                         android.R.attr.colorAccent)
                 : com.android.settingslib.Utils.getColorAttrDefaultColor(getContext(),
                         android.R.attr.textColorSecondary));
-        mOutlinePaint.setAlpha(style == 1 ? 255 : 110);
+        final int chosenAlpha = Math.max(0, Math.min(100,
+                android.ext.settings.ExtSettings.NOTIFICATION_BORDER_ALPHA.get(getContext())));
+        mOutlinePaint.setAlpha(chosenAlpha > 0 ? 255 * chosenAlpha / 100
+                : (style == 1 ? 255 : 110));
         final float inset = width / 2f;
         mOutlinePath.reset();
         mOutlinePath.addRoundRect(bounds.left + inset, bounds.top + inset,
@@ -226,6 +252,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                     mBackground.setBounds(bounds);
                     applyRowAlpha(mBackground);
                     mBackground.draw(canvas);
+                    drawAccentTint(canvas, bounds);
                     drawOutline(canvas, bounds);
                 }
                 canvas.restore();
@@ -250,6 +277,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 mBackground.setBounds(backgroundBounds);
                 applyRowAlpha(mBackground);
                 mBackground.draw(canvas);
+                drawAccentTint(canvas, backgroundBounds);
                 drawOutline(canvas, backgroundBounds);
             }
 

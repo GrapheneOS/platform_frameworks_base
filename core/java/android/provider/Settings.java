@@ -8148,6 +8148,21 @@ public final class Settings {
         @Hide
         public static final String NOTIFICATION_STYLE = "notification_style";
 
+        /** @hide Notification look (Graphium > Themes &amp; appearance). 0 is the default. */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NOTIFICATION_BORDER_WIDTH = "notification_border_width";
+
+        /** @hide Notification look (Graphium > Themes &amp; appearance). 0 is the default. */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NOTIFICATION_BORDER_ALPHA = "notification_border_alpha";
+
+        /** @hide Notification look (Graphium > Themes &amp; appearance). 0 is the default. */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String NOTIFICATION_TINT = "notification_tint";
+
         /**
          * The shape of the power menu buttons: 0 circles, 1 rounded squares, 2 squares. Default: 0.
          * @hide

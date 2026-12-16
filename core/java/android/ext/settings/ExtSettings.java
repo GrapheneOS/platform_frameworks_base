@@ -192,6 +192,15 @@ public class ExtSettings {
     public static final IntSetting NOTIFICATION_STYLE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.NOTIFICATION_STYLE, 0);
 
+    public static final IntSetting NOTIFICATION_BORDER_WIDTH = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.NOTIFICATION_BORDER_WIDTH, 0);
+
+    public static final IntSetting NOTIFICATION_BORDER_ALPHA = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.NOTIFICATION_BORDER_ALPHA, 0);
+
+    public static final IntSetting NOTIFICATION_TINT = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.NOTIFICATION_TINT, 0);
+
     public static final IntSetting POWER_MENU_STYLE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.POWER_MENU_STYLE, 0);
 
