@@ -45,6 +45,20 @@ class QSPreferencesInteractor @Inject constructor(private val repo: QSPreference
         repo.setSliderTilesPlaced(userId)
     }
 
+    fun prepareAddedSliderTiles(userId: Int, sliders: Collection<TileSpec>) {
+        repo.prepareAddedSliderTiles(userId, sliders)
+    }
+
+    val defaultShapes: TileShapes
+        get() = repo.defaultShapes
+
+    val defaultFolder: QsFolderModel
+        get() = repo.defaultFolder
+
+    fun resetFolderAndShapes() {
+        repo.resetFolderAndShapes()
+    }
+
     fun getTileShapes(): TileShapes = repo.getTileShapes()
 
     fun setTileShapes(shapes: TileShapes) {

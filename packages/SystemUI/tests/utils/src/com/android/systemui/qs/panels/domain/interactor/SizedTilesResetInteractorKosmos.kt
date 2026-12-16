@@ -26,7 +26,6 @@ val Kosmos.sizedTilesResetInteractor by
             currentTilesInteractor,
             iconTilesInteractor,
             uiEventLogger,
-            qsFolderInteractor,
-            tileShapesInteractor,
+            qsPreferencesInteractor,
         )
     }

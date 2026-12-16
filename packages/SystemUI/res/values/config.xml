@@ -92,13 +92,44 @@
 
     <!-- The default tiles to display in QuickSettings-->
     <string name="quick_settings_tiles_default" translatable="false">
-        brightness_slider,volume_slider,internet,bt,dnd,cast,flashlight,airplane,rotation,wallet,alarm,controls,screenrecord,battery
+        brightness_slider,volume_slider,internet,bt,airplane,hotspot,location,rotation,flashlight,dnd,cast,wallet,alarm,controls,screenrecord,battery
     </string>
 
     <!-- The default tiles to display in QuickSettings after the internet tile split-->
     <string name="quick_settings_tiles_default_split" translatable="false">
-        brightness_slider,volume_slider,wifi,bt,cell,airplane,dnd,flashlight,rotation,alarm,screenrecord,battery,mictoggle,cameratoggle,location
+        brightness_slider,volume_slider,wifi,bt,cell,airplane,hotspot,location,rotation,dnd,flashlight,alarm,screenrecord,battery,mictoggle,cameratoggle
     </string>
+
+    <!-- The default tiles that are two rows tall. A tile grows either wider or taller, so don't
+         also list them in the large tiles. -->
+    <string-array name="quick_settings_tall_tiles_default" translatable="false">
+        <item>brightness_slider</item>
+        <item>volume_slider</item>
+    </string-array>
+
+    <!-- Whether users start with the Quick Settings folder -->
+    <bool name="quick_settings_folder_enabled_default">true</bool>
+
+    <!-- The default tiles of the folder, at most 16, which must also be default tiles. The first
+         four get a place each, then the places are split from the 4th to the 1st. -->
+    <string-array name="quick_settings_folder_tiles_default" translatable="false">
+        <item>internet</item>
+        <item>bt</item>
+        <item>airplane</item>
+        <item>hotspot</item>
+        <item>location</item>
+        <item>rotation</item>
+        <item>flashlight</item>
+    </string-array>
+    <string-array name="quick_settings_folder_tiles_default_split" translatable="false">
+        <item>wifi</item>
+        <item>bt</item>
+        <item>cell</item>
+        <item>airplane</item>
+        <item>hotspot</item>
+        <item>location</item>
+        <item>rotation</item>
+    </string-array>
 
     <!-- The default large tiles in Quick Settings after the internet tile split -->
     <string-array name="quick_settings_large_tiles_default_split" translatable="false">

@@ -36,10 +36,7 @@ object SliderTiles {
  * @param tall tiles that grow in height
  * @param long sliders that are four cells long instead of two
  */
-data class TileShapes(
-    val tall: Set<TileSpec> = DEFAULT_TALL,
-    val long: Set<TileSpec> = emptySet(),
-) {
+data class TileShapes(val tall: Set<TileSpec> = emptySet(), val long: Set<TileSpec> = emptySet()) {
     fun isTall(spec: TileSpec): Boolean = spec in tall
 
     fun isLong(spec: TileSpec): Boolean = spec in long
@@ -59,9 +56,4 @@ data class TileShapes(
         } else {
             TileSize(if (isLarge) largeSpan else 1)
         }
-
-    companion object {
-        /** The sliders stand upright beside the folder. */
-        val DEFAULT_TALL: Set<TileSpec> = setOf(SliderTiles.BRIGHTNESS, SliderTiles.VOLUME)
-    }
 }

@@ -34,7 +34,11 @@ constructor(
     @Background scope: CoroutineScope,
 ) {
     val folder: StateFlow<QsFolderModel> =
-        preferencesInteractor.folder.stateIn(scope, SharingStarted.Eagerly, QsFolderModel())
+        preferencesInteractor.folder.stateIn(
+            scope,
+            SharingStarted.Eagerly,
+            preferencesInteractor.defaultFolder,
+        )
 
     /** The stored folder. Use this to make changes, as [folder] updates asynchronously. */
     fun currentFolder(): QsFolderModel = preferencesInteractor.getFolder()

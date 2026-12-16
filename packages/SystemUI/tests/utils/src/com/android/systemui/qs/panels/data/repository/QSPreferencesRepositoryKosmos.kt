@@ -24,15 +24,17 @@ import com.android.systemui.log.core.FakeLogBuffer
 import com.android.systemui.settings.userFileManager
 import com.android.systemui.user.data.repository.userRepository
 
-val Kosmos.qsPreferencesRepository by Kosmos.Fixture {
-    QSPreferencesRepository(
-        userFileManager,
-        userRepository,
-        defaultLargeTilesRepository,
-        defaultQsShadeComponentsRepository,
-        desktopInteractor,
-        testDispatcher,
-        FakeLogBuffer.Factory.create(),
-        broadcastDispatcher,
-    )
-}
+val Kosmos.qsPreferencesRepository by
+    Kosmos.Fixture {
+        QSPreferencesRepository(
+            userFileManager,
+            userRepository,
+            defaultLargeTilesRepository,
+            defaultTileLayoutRepository,
+            defaultQsShadeComponentsRepository,
+            desktopInteractor,
+            testDispatcher,
+            FakeLogBuffer.Factory.create(),
+            broadcastDispatcher,
+        )
+    }

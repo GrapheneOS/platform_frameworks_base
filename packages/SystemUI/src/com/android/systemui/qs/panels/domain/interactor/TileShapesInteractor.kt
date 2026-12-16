@@ -34,7 +34,11 @@ constructor(
     @Background scope: CoroutineScope,
 ) {
     val shapes: StateFlow<TileShapes> =
-        preferencesInteractor.tileShapes.stateIn(scope, SharingStarted.Eagerly, TileShapes())
+        preferencesInteractor.tileShapes.stateIn(
+            scope,
+            SharingStarted.Eagerly,
+            preferencesInteractor.defaultShapes,
+        )
 
     /** The stored shapes. Use this to make changes, as [shapes] updates asynchronously. */
     fun currentShapes(): TileShapes = preferencesInteractor.getTileShapes()

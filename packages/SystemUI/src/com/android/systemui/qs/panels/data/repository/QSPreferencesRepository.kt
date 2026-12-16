@@ -64,6 +64,7 @@ constructor(
     private val userFileManager: UserFileManager,
     private val userRepository: UserRepository,
     private val defaultLargeTilesRepository: DefaultLargeTilesRepository,
+    private val defaultTileLayoutRepository: DefaultTileLayoutRepository,
     private val defaultQsShadeComponentsRepository: DefaultQsShadeComponentsRepository,
     private val desktopInteractor: DesktopInteractor,
     @Background private val backgroundDispatcher: CoroutineDispatcher,
@@ -142,7 +143,7 @@ constructor(
     private fun SharedPreferences.getTileShapes(): TileShapes {
         fun read(key: String) = getStringSet(key, null)?.map { TileSpec.create(it) }?.toSet()
         return TileShapes(
-            tall = read(TALL_TILES_KEY) ?: TileShapes.DEFAULT_TALL,
+            tall = read(TALL_TILES_KEY) ?: defaultShapes.tall,
             long = read(LONG_TILES_KEY) ?: emptySet(),
         )
     }
@@ -151,24 +152,44 @@ constructor(
     fun areSliderTilesPlaced(userId: Int): Boolean =
         getSharedPrefs(userId).getBoolean(SLIDER_TILES_PLACED_KEY, false)
 
-    /**
-     * Stands the slider tiles of [userId] upright, out of the folder, and records they're added.
-     */
+    /** Records that the slider tiles of [userId] were dealt with. */
     fun setSliderTilesPlaced(userId: Int) {
+        getSharedPrefs(userId).edit { putBoolean(SLIDER_TILES_PLACED_KEY, true) }
+    }
+
+    /** Gives [sliders], just added to the tiles of [userId], their default shape. */
+    fun prepareAddedSliderTiles(userId: Int, sliders: Collection<TileSpec>) {
         with(getSharedPrefs(userId)) {
             val shapes = getTileShapes()
             val folder = getFolder()
             edit {
                 putStringSet(
                     TALL_TILES_KEY,
-                    (shapes.tall + TileShapes.DEFAULT_TALL).map { it.spec }.toSet(),
+                    (shapes.tall + sliders.filter { it in defaultShapes.tall })
+                        .map { it.spec }
+                        .toSet(),
                 )
                 putString(
                     FOLDER_TILES_KEY,
-                    folder.remove(TileShapes.DEFAULT_TALL).tiles.joinToString(SEPARATOR) { it.spec },
+                    folder.remove(sliders).tiles.joinToString(SEPARATOR) { it.spec },
                 )
-                putBoolean(SLIDER_TILES_PLACED_KEY, true)
             }
+        }
+    }
+
+    val defaultShapes: TileShapes
+        get() = defaultTileLayoutRepository.defaultShapes
+
+    val defaultFolder: QsFolderModel
+        get() = defaultTileLayoutRepository.defaultFolder
+
+    /** Goes back to the default folder and tile heights for the current user. */
+    fun resetFolderAndShapes() {
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
+            remove(FOLDER_ENABLED_KEY)
+            remove(FOLDER_TILES_KEY)
+            remove(TALL_TILES_KEY)
+            remove(LONG_TILES_KEY)
         }
     }
 
@@ -191,8 +212,8 @@ constructor(
                 ?.distinct()
                 ?.take(QsFolderModel.CAPACITY)
         return QsFolderModel(
-            enabled = getBoolean(FOLDER_ENABLED_KEY, false),
-            tiles = tiles ?: emptyList(),
+            enabled = getBoolean(FOLDER_ENABLED_KEY, defaultFolder.enabled),
+            tiles = tiles ?: defaultFolder.tiles,
         )
     }
 
