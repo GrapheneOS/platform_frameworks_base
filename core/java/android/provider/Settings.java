@@ -7650,6 +7650,10 @@ public final class Settings {
 
         @Hide
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String DYNAMIC_ISLAND_LOCKDOWN = "dynamic_island_lockdown";
+
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String DYNAMIC_ISLAND_RECORDER = "dynamic_island_recorder";
 
         @Hide

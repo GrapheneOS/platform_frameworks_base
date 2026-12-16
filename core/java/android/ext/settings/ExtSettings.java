@@ -403,6 +403,9 @@ public class ExtSettings {
     public static final BoolSetting DYNAMIC_ISLAND_NFC = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_NFC, true);
 
+    public static final BoolSetting DYNAMIC_ISLAND_LOCKDOWN = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_LOCKDOWN, true);
+
     public static final BoolSetting DYNAMIC_ISLAND_RECORDER = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.DYNAMIC_ISLAND_RECORDER, true);
 

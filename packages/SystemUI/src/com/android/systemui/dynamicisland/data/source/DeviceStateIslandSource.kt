@@ -599,6 +599,13 @@ constructor(
         val active = currentLockdown()
         if (active == lockdownWasActive) return
         lockdownWasActive = active
+        if (!ExtSettings.DYNAMIC_ISLAND_LOCKDOWN.get(context)) {
+            // Switched off in Dynamic Island settings; drop anything still on screen.
+            lockdownJob?.cancel()
+            lockdown.value = null
+            publish()
+            return
+        }
         lockdown.value =
             IslandContent(
                 key = "lockdown-${++lockdownSeq}",
