@@ -87,6 +87,7 @@ import android.app.KeyguardManager;
 import android.app.admin.SecurityLog;
 import android.app.usage.UsageEvents;
 import android.appwidget.AppWidgetManagerInternal;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.IIntentReceiver;
 import android.content.Intent;
@@ -672,6 +673,10 @@ class UserController implements Handler.Callback {
         if (exemptedUserId != UserHandle.USER_NULL) {
             exemptedUsers.add(exemptedUserId);
         }
+        final int keptCloneUserId = getSystemCloneUserIdToKeepRunning();
+        if (keptCloneUserId != UserHandle.USER_NULL) {
+            exemptedUsers.add(keptCloneUserId);
+        }
 
         final List<UserInfo> users = mInjector.getUserManager().getUsers(true);
         final ArraySet<Integer> visibleActivityUsers = mInjector.getVisibleActivityUsers();
@@ -1047,6 +1052,14 @@ class UserController implements Handler.Callback {
 
         // Remember that we logged in
         mInjector.getUserManager().onUserLoggedIn(userId);
+
+        // Start the System Cloner space ahead of time, so the first switch to it has no wait.
+        if (userId == UserHandle.USER_SYSTEM) {
+            final int cloneUserId = getSystemCloneUserIdToKeepRunning();
+            if (cloneUserId != UserHandle.USER_NULL) {
+                mHandler.post(() -> startUser(cloneUserId, USER_START_MODE_BACKGROUND));
+            }
+        }
 
         Runnable initializeUser = () -> mInjector.getUserManager().makeInitialized(userInfo.id);
         if (!userInfo.isInitialized()) {
@@ -3270,6 +3283,19 @@ class UserController implements Handler.Callback {
         } else {
             runnable.run();
         }
+    }
+
+    /** The clone user, unless there is none or the user chose to stop it on exit. */
+    private int getSystemCloneUserIdToKeepRunning() {
+        final ContentResolver resolver = mInjector.getContext().getContentResolver();
+        final int cloneUserId = Settings.Global.getInt(resolver,
+                Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
+        if (cloneUserId <= UserHandle.USER_SYSTEM
+                || Settings.Global.getInt(resolver,
+                        Settings.Global.SYSTEM_CLONE_STOP_ON_EXIT, 0) != 0) {
+            return UserHandle.USER_NULL;
+        }
+        return cloneUserId;
     }
 
     private boolean isSystemCloneSwitch(int fromUserId, int toUserId) {

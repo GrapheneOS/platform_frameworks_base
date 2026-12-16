@@ -690,6 +690,8 @@ public class KeyguardViewMediator implements CoreStartable,
     void handleBeforeUserSwitching(int userId, Runnable resultCallback) {
         Log.d(TAG, String.format("onBeforeUserSwitching %d", userId));
         synchronized (KeyguardViewMediator.this) {
+            // Still the old user at this point.
+            mUserIdBeforeSwitch = mUserTracker.getUserId();
             mHandler.removeCallbacksAndMessages(mDismissToken);
             mHandler.removeMessages(START_KEYGUARD_EXIT_ANIM);
             mHandler.removeMessages(DISMISS);
@@ -722,11 +724,15 @@ public class KeyguardViewMediator implements CoreStartable,
         }
     }
 
+    private int mUserIdBeforeSwitch = UserHandle.USER_NULL;
+
+    /** Whether this switch goes into the System Cloner space, or from it back to the owner. */
     private boolean isSystemCloneUserSwitchTarget(int targetUserId) {
         final int cloneUserId = Settings.Global.getInt(mContext.getContentResolver(),
                 Settings.Global.SYSTEM_CLONE_USER_ID, UserHandle.USER_NULL);
         return cloneUserId > UserHandle.USER_SYSTEM
-                && (targetUserId == cloneUserId || targetUserId == UserHandle.USER_SYSTEM);
+                && (targetUserId == cloneUserId || (targetUserId == UserHandle.USER_SYSTEM
+                        && mUserIdBeforeSwitch == cloneUserId));
     }
 
     /** Handle {@link #USER_SWITCHING} */

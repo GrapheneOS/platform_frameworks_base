@@ -2645,13 +2645,28 @@ public class LockSettingsService extends ILockSettings.Stub {
     public VerifyCredentialResponse checkCredential(LockscreenCredential credential, int userId,
             ICheckCredentialProgressCallback progressCallback) {
         checkReadPermission();
+        // Only the lock screen may switch spaces; password prompts in apps must not.
+        final boolean fromSystemUi = isCallingFromSystemUi();
         final long identity = Binder.clearCallingIdentity();
         try {
             return doVerifyCredential(credential, userId, progressCallback, 0 /* flags */,
-                    progressCallback != null /* allowSystemCloneSwitch */);
+                    progressCallback != null && fromSystemUi /* allowSystemCloneSwitch */);
         } finally {
             Binder.restoreCallingIdentity(identity);
             LockscreenCredential.zeroizeIfFromParcel(credential);
+        }
+    }
+
+    private boolean isCallingFromSystemUi() {
+        final int callingUid = Binder.getCallingUid();
+        final long identity = Binder.clearCallingIdentity();
+        try {
+            final int systemUiUid = LocalServices.getService(PackageManagerInternal.class)
+                    .getPackageUid(mContext.getString(com.android.internal.R.string.config_systemUi),
+                            PackageManager.MATCH_SYSTEM_ONLY, UserHandle.USER_SYSTEM);
+            return systemUiUid >= 0 && UserHandle.isSameApp(callingUid, systemUiUid);
+        } finally {
+            Binder.restoreCallingIdentity(identity);
         }
     }
 
@@ -2768,7 +2783,12 @@ public class LockSettingsService extends ILockSettings.Stub {
         } else if (currentUserId == cloneUserId) {
             otherUserId = UserHandle.USER_SYSTEM;
         } else {
-            return null;
+            // The lock screen of any other full user also opens the clone. Profiles don't.
+            final android.content.pm.UserInfo current = mUserManager.getUserInfo(currentUserId);
+            if (current == null || !current.isFull()) {
+                return null;
+            }
+            otherUserId = cloneUserId;
         }
         if (mUserManager.getUserInfo(otherUserId) == null) {
             return null;
