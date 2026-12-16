@@ -25,7 +25,6 @@ import android.database.ContentObserver
 import android.ext.settings.UsbPortSecurity
 import android.os.Handler
 import android.os.SystemClock
-import android.os.SystemProperties
 import android.os.UserHandle
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -67,7 +66,7 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
     private var usbSeq = 0
     private var clearUsbRunnable: Runnable? = null
 
-    private val usbTimerObserver =
+    private val usbObserver =
         object : ContentObserver(mainHandler) {
             override fun onChange(selfChange: Boolean) {
                 updateUsb(initial = false)
@@ -85,14 +84,17 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
         )
         updateAlarm()
         if (usbSupported) {
-            // Observe both USB-C port mode (sysprop) and auto-revert timer (Settings.Global).
-            SystemProperties.addChangeCallback { mainHandler.post { updateUsb(initial = false) } }
-            context.contentResolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.USBC_PORT_AUTO_REVERT),
-                false,
-                usbTimerObserver,
-                UserHandle.USER_ALL,
-            )
+            // Apps aren't told about system property changes, so watch the copy of the port
+            // mode that the system keeps in settings, and the auto-off time.
+            listOf(Settings.Global.USBC_PORT_MODE_MIRROR, Settings.Global.USBC_PORT_AUTO_REVERT)
+                .forEach {
+                    context.contentResolver.registerContentObserver(
+                        Settings.Global.getUriFor(it),
+                        false,
+                        usbObserver,
+                        UserHandle.USER_ALL,
+                    )
+                }
             updateUsb(initial = true)
         }
     }

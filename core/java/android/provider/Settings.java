@@ -15491,7 +15491,7 @@ public final class Settings {
          * it was in before, or 0 for never.
          */
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String USBC_PORT_AUTO_REVERT = "usbc_port_auto_revert_timeout";
 
         /**
@@ -15499,7 +15499,7 @@ public final class Settings {
          * the system so that Settings can observe changes, also those of the auto-revert timer.
          */
         @Hide
-        @Protected(readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         public static final String USBC_PORT_MODE_MIRROR = "usbc_port_mode_mirror";
 
         /**
