@@ -825,6 +825,18 @@ public class GestureLauncherService extends SystemService {
     }
 
     /**
+     * Whether a double press of the power button runs an action. PhoneWindowManager then holds a
+     * single press back until a second one can no longer follow, so a double press doesn't turn
+     * the screen off.
+     */
+    public synchronized boolean isDoubleTapPowerGestureEnabled() {
+        return mCameraDoubleTapPowerEnabled || mWalletDoubleTapPowerEnabled
+                || mFlashlightDoubleTapPowerEnabled || mLockdownDoubleTapPowerEnabled
+                || mUserSwitcherDoubleTapPowerEnabled || mAudioRecordDoubleTapPowerEnabled
+                || mShutdownDoubleTapPowerEnabled;
+    }
+
+    /**
      * Attempts to intercept power key down event by detecting certain gesture patterns
      *
      * @param interactive true if the event's policy contains {@code FLAG_INTERACTIVE}

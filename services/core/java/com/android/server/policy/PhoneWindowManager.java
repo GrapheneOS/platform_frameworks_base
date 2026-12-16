@@ -1468,10 +1468,21 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         if (mTriplePressOnPowerBehavior != MULTI_PRESS_POWER_NOTHING) {
             return 3;
         }
-        if (mDoublePressOnPowerBehavior != MULTI_PRESS_POWER_NOTHING) {
+        if (mDoublePressOnPowerBehavior != MULTI_PRESS_POWER_NOTHING
+                || hasPowerDoubleTapGesture()) {
             return 2;
         }
         return 1;
+    }
+
+    private boolean hasPowerDoubleTapGesture() {
+        return mGestureLauncherService != null
+                && mGestureLauncherService.isDoubleTapPowerGestureEnabled();
+    }
+
+    /** An early short press would turn the screen off before a second press could arrive. */
+    private boolean shouldPressPowerEarly() {
+        return mShouldEarlyShortPressOnPower && !hasPowerDoubleTapGesture();
     }
 
     private void powerLongPress(long eventTime) {
@@ -2563,7 +2574,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
         }
 
         private void onPress(long downTime, int displayId) {
-            if (mShouldEarlyShortPressOnPower) {
+            if (shouldPressPowerEarly()) {
                 return;
             }
             powerPress(downTime, 1 /*count*/, displayId);
@@ -2609,7 +2620,7 @@ public class PhoneWindowManager implements WindowManagerPolicy {
 
         @Override
         public void onKeyUp(int count, KeyEvent event) {
-            if (mShouldEarlyShortPressOnPower && count == 1) {
+            if (shouldPressPowerEarly() && count == 1) {
                 powerPress(event.getDownTime(), 1 /*pressCount*/, event.getDisplayId());
             }
         }
