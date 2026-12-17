@@ -322,6 +322,7 @@ private fun CompactTile(
                 contentAlignment = Alignment.Center,
                 modifier =
                     Modifier.fillMaxSize()
+                        .sunlight(tile.spec, uiState, colors)
                         .tileCombinedClickable(
                             onClick = onClick@{
                                     if (!isClickable) return@onClick

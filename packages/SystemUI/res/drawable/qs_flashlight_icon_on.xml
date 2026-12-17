@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    Copyright (C) 2025 The Android Open Source Project
+    Copyright (C) 2026 GraphiumOS
 
     Licensed under the Apache License, Version 2.0 (the "License");
     you may not use this file except in compliance with the License.
@@ -16,7 +16,45 @@
 -->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
-    android:drawable="@drawable/vd_flashlight">
+    android:drawable="@drawable/vd_flashlight_lit">
+    <target android:name="root_group">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="500"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleX"
+                    android:startOffset="0"
+                    android:valueFrom="0.7"
+                    android:valueTo="0.505"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="500"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="scaleY"
+                    android:startOffset="0"
+                    android:valueFrom="0.7"
+                    android:valueTo="0.505"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="500"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="translateX"
+                    android:startOffset="0"
+                    android:valueFrom="-10.4"
+                    android:valueTo="-4.16"
+                    android:valueType="floatType" />
+                <objectAnimator
+                    android:duration="500"
+                    android:interpolator="@anim/overshoot"
+                    android:propertyName="translateY"
+                    android:startOffset="0"
+                    android:valueFrom="-10.4"
+                    android:valueTo="-1.07"
+                    android:valueType="floatType" />
+            </set>
+        </aapt:attr>
+    </target>
     <target android:name="body">
         <aapt:attr name="android:animation">
             <set>
@@ -25,9 +63,23 @@
                     android:interpolator="@anim/overshoot"
                     android:propertyName="pathData"
                     android:startOffset="0"
-                    android:valueTo="@string/path_flashlight_on"
                     android:valueFrom="@string/path_flashlight_off"
+                    android:valueTo="@string/path_flashlight_on"
                     android:valueType="pathType" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="rays">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator
+                    android:duration="250"
+                    android:interpolator="@android:interpolator/fast_out_slow_in"
+                    android:propertyName="trimPathEnd"
+                    android:startOffset="250"
+                    android:valueFrom="0"
+                    android:valueTo="1"
+                    android:valueType="floatType" />
             </set>
         </aapt:attr>
     </target>

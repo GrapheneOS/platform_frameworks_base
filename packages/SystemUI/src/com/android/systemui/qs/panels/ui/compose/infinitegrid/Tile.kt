@@ -26,6 +26,7 @@ import android.provider.Settings
 import android.service.quicksettings.Tile.STATE_ACTIVE
 import android.service.quicksettings.Tile.STATE_INACTIVE
 import androidx.annotation.VisibleForTesting
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +60,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
@@ -353,6 +356,7 @@ fun ContentScope.Tile(
                     isDualTarget = isDualTarget,
                     enabled = isTileEnabled,
                     height = height ?: TileHeight,
+                    modifier = Modifier.sunlight(tile.spec, uiState, colors),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
                     if (tall) {
@@ -779,9 +783,10 @@ private fun resources(): Resources {
 
 /** Night Light warms the screen, so its icon is always sunny, and so is its fill when on. */
 internal fun TileColors.sunnyFor(spec: TileSpec, uiState: TileUiState): TileColors {
-    if (spec.spec != NightLightSpec) return this
+    if (spec.spec != NightLightSpec && spec.spec != FlashlightSpec) return this
     return when {
-        uiState.visualState == STATE_INACTIVE -> copy(icon = SunnyColor)
+        uiState.visualState == STATE_INACTIVE ->
+            if (spec.spec == NightLightSpec) copy(icon = SunnyColor) else this
         uiState.visualState != STATE_ACTIVE -> this
         // A large tile with two targets shows that it is on only behind its icon
         background != iconBackground -> copy(iconBackground = SunnyColor, icon = OnSunnyColor)
@@ -796,4 +801,24 @@ internal fun TileColors.sunnyFor(spec: TileSpec, uiState: TileUiState): TileColo
     }
 }
 
+/**
+ * A lit torch fills its tile with sunlight, from amber at the bottom to pale yellow at the top. Drawn
+ * over the sunny fill of [sunnyFor], unless only the icon of the tile shows that it is on.
+ */
+@Composable
+internal fun Modifier.sunlight(spec: TileSpec, uiState: TileUiState, colors: TileColors): Modifier {
+    if (spec.spec != FlashlightSpec) return this
+    val isLit = uiState.visualState == STATE_ACTIVE && colors.background == colors.iconBackground
+    val alpha by animateFloatAsState(if (isLit) 1f else 0f, label = "QSTileSunlight")
+    return drawBehind { if (alpha > 0f) drawRect(SunlightBrush, alpha = alpha) }
+}
+
+private val SunlightBrush =
+    Brush.verticalGradient(
+        0f to Color(0xFFFFF4C2),
+        .5f to Color(0xFFFFC845),
+        1f to Color(0xFFF08400),
+    )
+
 private const val NightLightSpec = "night"
+private const val FlashlightSpec = "flashlight"
