@@ -123,7 +123,8 @@ constructor(
                 val folderSpecs = folderTiles.map { it.spec }.toSet()
                 tiles.filter { it.spec !in folderSpecs }
             }
-        val reserved = if (showFolder) folderSlot(columns) else null
+        val reserved =
+            if (showFolder) folderSlot(columns, folder.row, folder.column) else null
         val slots =
             remember(gridTiles, reserved, columns, largeTiles, largeTilesSpan, shapes) {
                 packTiles(
@@ -303,19 +304,21 @@ constructor(
         // The grid holds the current tiles that aren't in the folder
         val gridTiles by rememberUpdatedState(currentTiles.filter { it.tileSpec !in folderSpecs })
         val shapes = viewModel.shapes
-        val folderSpan = if (folder.enabled) folderSlot(columns).width else 0
+        val editFolderSlot =
+            if (folder.enabled) folderSlot(columns, folder.row, folder.column) else null
         val listState =
-            remember(columns, largeTilesSpan, isLayoutModeEnabled, folderSpan) {
+            remember(columns, largeTilesSpan, isLayoutModeEnabled, folder.enabled) {
                 EditTileListState(
                     gridTiles,
                     largeTiles,
                     columns = columns,
                     largeTilesSpan = largeTilesSpan,
                     hapticsViewModel = editModeHapticsViewModel.takeIf { isLayoutModeEnabled },
-                    folderSpan = folderSpan,
+                    initialFolderSlot = editFolderSlot,
                     initialShapes = shapes,
                 )
             }
+        LaunchedEffect(listState, editFolderSlot) { listState.moveFolder(editFolderSlot) }
         LaunchedEffect(listState, gridTiles, largeTiles, shapes) {
             listState.updateTiles(gridTiles, largeTiles, shapes)
         }
@@ -382,6 +385,11 @@ constructor(
                         listState.updateTiles(gridTiles, largeTiles)
                     }
                     commit(newFolder, specs)
+                }
+                is EditAction.MoveFolder -> {
+                    viewModel.folderInteractor.setFolder(
+                        storedFolder.copy(row = action.row, column = action.column)
+                    )
                 }
                 is EditAction.SetFolderEnabled -> {
                     // A removed folder leaves its tiles at the end of the grid

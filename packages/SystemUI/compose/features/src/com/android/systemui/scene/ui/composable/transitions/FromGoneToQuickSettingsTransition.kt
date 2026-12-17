@@ -6,7 +6,7 @@ import com.android.compose.animation.scene.UserActionDistance
 import com.android.systemui.notifications.ui.composable.Notifications
 
 fun TransitionBuilder.goneToQuickSettingsTransition(durationScale: Double = 1.0) {
-    toQuickSettingsSceneTransition(durationScale = durationScale)
+    toQuickSettingsSceneTransition(durationScale = durationScale, fromGone = true)
     // The panel is fully open after a short pull, so it doesn't linger half way
     distance = UserActionDistance { fromContent, _, _ ->
         checkNotNull(fromContent.targetSize()).height * OpenPullFraction

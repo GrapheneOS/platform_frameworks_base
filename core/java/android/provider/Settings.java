@@ -8277,6 +8277,22 @@ public final class Settings {
         public static final String QS_PANEL_STYLE = "qs_panel_style";
 
         /**
+         * How see-through the quick settings background is, in percent. Default: 80.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_GLASS_TRANSPARENCY = "qs_glass_transparency";
+
+        /**
+         * The blur behind quick settings, in percent of the strongest one. Default: 10.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_GLASS_BLUR = "qs_glass_blur";
+
+        /**
          * Which part of the status bar opens quick settings directly when pulled down: 0 none
          * (the notifications everywhere), 1 the right half, 2 the left half, 3 the whole bar.
          * Default: 0.

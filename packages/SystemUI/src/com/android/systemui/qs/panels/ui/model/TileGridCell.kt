@@ -21,7 +21,7 @@ import androidx.compose.runtime.Immutable
 import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.shared.model.TilePacker
 import com.android.systemui.qs.panels.shared.model.TileSize
-import com.android.systemui.qs.panels.shared.model.folderSlot
+import com.android.systemui.qs.panels.shared.model.TileSlot
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.shared.model.CategoryAndName
 
@@ -73,14 +73,13 @@ data class SpacerGridCell(
  *
  * Packs the tiles with their width and height, and fills each free cell with a [SpacerGridCell]
  *
- * @param folderSpan The columns the folder takes at the start of the first rows, 0 without folder
+ * @param folder The cells the folder takes, or null without folder
  */
 fun List<SizedTile<EditTileViewModel>>.toGridCells(
     columns: Int,
-    folderSpan: Int = 0,
+    folder: TileSlot? = null,
 ): List<GridCell> {
-    val reserved = if (folderSpan > 0) folderSlot(columns) else null
-    val packer = TilePacker(columns, reserved)
+    val packer = TilePacker(columns, folder)
     val tileCells = map {
         val slot = packer.place(TileSize(it.width, it.height))
         TileGridCell(
@@ -92,7 +91,7 @@ fun List<SizedTile<EditTileViewModel>>.toGridCells(
         )
     }
     // The rows of the folder are there even with no tile beside it
-    val rows = maxOf(tileCells.maxOfOrNull { it.row + it.height } ?: 0, reserved?.height ?: 0)
+    val rows = maxOf(tileCells.maxOfOrNull { it.row + it.height } ?: 0, folder?.let { it.row + it.height } ?: 0)
     val spacers = buildList {
         for (row in 0 until rows) {
             for (column in 0 until columns) {

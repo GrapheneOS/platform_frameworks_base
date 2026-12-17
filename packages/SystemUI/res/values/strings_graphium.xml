@@ -115,6 +115,7 @@
     <string name="qs_folder_full_hint">Folder is full</string>
     <string name="qs_folder_empty_slot">Empty folder slot %1$d</string>
     <string name="qs_folder_slot_position">Folder place %1$d, position %2$d</string>
+    <string name="qs_folder_move">Move folder</string>
     <string name="qs_folder_move_out">Move out of folder</string>
 
     <!-- Slider tiles and tile height -->

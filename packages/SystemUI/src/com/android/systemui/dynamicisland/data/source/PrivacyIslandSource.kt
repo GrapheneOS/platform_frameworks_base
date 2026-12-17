@@ -36,6 +36,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
 /**
@@ -51,6 +53,7 @@ constructor(
     private val context: Context,
     private val privacyItemController: PrivacyItemController,
     screenRecordRepository: ScreenRecordRepository,
+    notificationIslandSource: NotificationIslandSource,
     private val activityStarter: ActivityStarter,
 ) : IslandSource {
 
@@ -68,15 +71,42 @@ constructor(
     // When the current recording was first seen, for its timer
     private var recordingSince: Long? = null
 
+    // Whether the recorder's own card, which has the buttons, stands for its current recording
+    private var isRecorderCovered = false
+
+    private val hasRecorderCard: Flow<Boolean> =
+        notificationIslandSource.content
+            .map { contents ->
+                contents.any {
+                    it.source == IslandSourceType.PRIVACY_RECORDING && RECORDER_KEY in it.key
+                }
+            }
+            .distinctUntilChanged()
+
     override val content: Flow<List<IslandContent>> =
         combine(
             privacyItems.onStart { emit(emptyList()) },
             screenRecordRepository.screenRecordState.onStart { emit(ScreenRecordModel.DoingNothing) },
-        ) { items, recording ->
+            hasRecorderCard,
+        ) { items, recording, hasCard ->
+            // The recorder's microphone and screen use would hide its card, and lingers for some
+            // seconds after it stops. Without a card, such as with its notifications off, the use
+            // shows as for any app
+            val isRecorderUse = { item: PrivacyItem ->
+                item.application.packageName == RECORDER_PACKAGE &&
+                    (item.privacyType == PrivacyType.TYPE_MICROPHONE ||
+                        item.privacyType == PrivacyType.TYPE_MEDIA_PROJECTION)
+            }
+            if (hasCard) {
+                isRecorderCovered = true
+            } else if (items.none(isRecorderUse)) {
+                isRecorderCovered = false
+            }
             val contents = mutableListOf<IslandContent>()
             // One entry per kind of use, with its icon, and the apps that use it
             items
                 .filterNot { it.paused }
+                .filterNot { isRecorderCovered && isRecorderUse(it) }
                 // Sensors use is not shown in the island
                 .filterNot { it.privacyType == PrivacyType.TYPE_SENSORS }
                 .groupBy { it.privacyType }
@@ -167,6 +197,9 @@ constructor(
     }
 
     private companion object {
+        const val RECORDER_PACKAGE = "com.graphium.recorder"
+        // The package as it appears in a notification key
+        const val RECORDER_KEY = "|$RECORDER_PACKAGE|"
         const val COLOR_PRIVACY_GREEN = 0xFF3DDC84.toInt()
         const val COLOR_RECORDING_RED = 0xFFFF3B30.toInt()
     }

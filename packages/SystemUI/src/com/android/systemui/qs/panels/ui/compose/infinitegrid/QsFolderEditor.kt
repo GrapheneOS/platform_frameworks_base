@@ -18,18 +18,25 @@
 
 package com.android.systemui.qs.panels.ui.compose.infinitegrid
 
+import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +44,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -46,14 +57,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.android.compose.modifiers.thenIf
 import com.android.compose.theme.LocalAndroidColorScheme
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.shared.flags.QsImmediateMouseDrag
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.shared.model.TileSlot
+import com.android.systemui.qs.panels.shared.model.folderSlot
 import com.android.systemui.qs.panels.ui.compose.DragType
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
 import com.android.systemui.qs.panels.ui.compose.FolderDropTarget
@@ -63,6 +80,7 @@ import com.android.systemui.qs.panels.ui.compose.selection.selectableTile
 import com.android.systemui.qs.panels.ui.viewmodel.EditTileViewModel
 import com.android.systemui.qs.pipeline.shared.TileSpec
 import com.android.systemui.res.R
+import kotlin.math.roundToInt
 
 private val EditFolderCornerRadius = 28.dp
 
@@ -97,7 +115,9 @@ class FolderEditorState : FolderDropTarget {
 /**
  * The folder in edit mode, at its size in quick settings. Tiles can be dragged within it and to and
  * from the grid, selected to be removed, or placed by tapping while in placement mode. A tile
- * dragged over it is previewed in the spot it would take.
+ * dragged over it is previewed in the spot it would take. Dragging the handle on its top edge, or a
+ * long press on the folder between its tiles, moves the whole folder over the grid, whose sizes are
+ * given in pixels; its size stays the same. [onPreview] gets the place it would snap to while held.
  */
 @Composable
 fun QsFolderEditor(
@@ -106,6 +126,13 @@ fun QsFolderEditor(
     listState: EditTileListState,
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
+    slot: TileSlot,
+    columns: Int,
+    cellWidth: Int,
+    cellHeight: Int,
+    spacing: Int,
+    padding: Int,
+    onPreview: (TileSlot) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     state.tileCount = tiles.size
@@ -117,44 +144,163 @@ fun QsFolderEditor(
         }
     val places = QsFolderModel.places(if (incoming != null) tiles + incoming else tiles)
 
-    FolderFrame(
-        placeSizes = places.map { it.size },
-        background = LocalAndroidColorScheme.current.surfaceEffect1,
-        modifier =
+    val columnStep = cellWidth + spacing
+    val rowStep = cellHeight + spacing
+    val target = IntOffset(padding + slot.column * columnStep, padding + slot.row * rowStep)
+    val placement by animateIntOffsetAsState(target, label = "QSEditFolderPlacement")
+    // While held, the folder follows the finger from the slot it was picked up at
+    var origin by remember { mutableStateOf<TileSlot?>(null) }
+    var drag by remember { mutableStateOf(Offset.Zero) }
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentSlot by rememberUpdatedState(slot)
+    val currentOnEditAction by rememberUpdatedState(onEditAction)
+    val currentOnPreview by rememberUpdatedState(onPreview)
+    val haptics = LocalHapticFeedback.current
+    val moveLabel = stringResource(R.string.qs_folder_move)
+
+    fun startDrag() {
+        drag = Offset.Zero
+        origin = currentSlot
+    }
+
+    fun dragBy(amount: Offset) {
+        val start = origin ?: return
+        drag += amount
+        val x = if (isRtl) -drag.x else drag.x
+        val snapped =
+            folderSlot(
+                columns,
+                start.row + (drag.y / rowStep).roundToInt(),
+                start.column + (x / columnStep).roundToInt(),
+            )
+        if (snapped != currentSlot) {
+            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            currentOnPreview(snapped)
+        }
+    }
+
+    fun endDrag(isCancelled: Boolean) {
+        val start = origin ?: return
+        origin = null
+        if (isCancelled) {
+            currentOnPreview(start)
+        } else if (currentSlot != start) {
+            currentOnEditAction(EditAction.MoveFolder(currentSlot.row, currentSlot.column))
+        }
+    }
+
+    // Where the folder will land
+    if (origin != null) {
+        Box(
             modifier
-                .onGloballyPositioned { state.bounds = it.boundsInRoot() }
-                .border(
-                    2.dp,
-                    MaterialTheme.colorScheme.primary,
+                .zIndex(2f)
+                .offset { placement }
+                .background(
+                    MaterialTheme.colorScheme.primary.copy(alpha = .3f),
                     RoundedCornerShape(EditFolderCornerRadius),
                 )
-                .sysuiResTag(FOLDER_EDITOR_TEST_TAG),
-    ) { place, position, isSplit ->
-        val index = QsFolderModel.indexAt(place, position)
-        val tile = places[place].getOrNull(position)
-        val iconSize = if (isSplit) CompactIconSize else CommonTileDefaults.SmallTileIconSize
-        when {
-            tile == null -> EmptySlot(index, selectionState, onEditAction, Modifier.fillMaxSize())
-            tile === incoming -> IncomingSlot(tile, iconSize, Modifier.fillMaxSize())
-            else ->
-                key(tile.tileSpec) {
-                    FilledSlot(
-                        tile = tile,
-                        iconSize = iconSize,
-                        placeNumber = place + 1,
-                        positionNumber = position + 1,
-                        listState = listState,
-                        selectionState = selectionState,
-                        onEditAction = onEditAction,
-                        modifier =
-                            Modifier.fillMaxSize().onGloballyPositioned {
-                                state.setSlotBounds(index, it.boundsInRoot())
-                            },
+        )
+    }
+
+    Box(
+        modifier
+            .zIndex(3f)
+            .offset {
+                val start = origin
+                if (start == null) {
+                    placement
+                } else {
+                    // Offsets are mirrored in RTL, a drag is not
+                    val x = if (isRtl) -drag.x else drag.x
+                    IntOffset(
+                        padding + start.column * columnStep + x.roundToInt(),
+                        padding + start.row * rowStep + drag.y.roundToInt(),
                     )
                 }
+            }
+            // The tiles in the folder take their own long press first, to be dragged alone
+            .pointerInput(columns, columnStep, rowStep, isRtl) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        startDrag()
+                    },
+                    onDragCancel = { endDrag(isCancelled = true) },
+                    onDragEnd = { endDrag(isCancelled = false) },
+                ) { change, amount ->
+                    change.consume()
+                    dragBy(amount)
+                }
+            }
+    ) {
+        FolderFrame(
+            placeSizes = places.map { it.size },
+            background = LocalAndroidColorScheme.current.surfaceEffect1,
+            modifier =
+                Modifier.fillMaxSize()
+                    .onGloballyPositioned { state.bounds = it.boundsInRoot() }
+                    .border(
+                        2.dp,
+                        MaterialTheme.colorScheme.primary,
+                        RoundedCornerShape(EditFolderCornerRadius),
+                    )
+                    .sysuiResTag(FOLDER_EDITOR_TEST_TAG),
+        ) { place, position, isSplit ->
+            val index = QsFolderModel.indexAt(place, position)
+            val tile = places[place].getOrNull(position)
+            val iconSize = if (isSplit) CompactIconSize else CommonTileDefaults.SmallTileIconSize
+            when {
+                tile == null -> EmptySlot(index, selectionState, onEditAction, Modifier.fillMaxSize())
+                tile === incoming -> IncomingSlot(tile, iconSize, Modifier.fillMaxSize())
+                else ->
+                    key(tile.tileSpec) {
+                        FilledSlot(
+                            tile = tile,
+                            iconSize = iconSize,
+                            placeNumber = place + 1,
+                            positionNumber = position + 1,
+                            listState = listState,
+                            selectionState = selectionState,
+                            onEditAction = onEditAction,
+                            modifier =
+                                Modifier.fillMaxSize().onGloballyPositioned {
+                                    state.setSlotBounds(index, it.boundsInRoot())
+                                },
+                        )
+                    }
+            }
+        }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+                Modifier.align(Alignment.TopCenter)
+                    .size(HandleWidth, HandleHeight)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(MaterialTheme.colorScheme.primary)
+                    .semantics { contentDescription = moveLabel }
+                    .pointerInput(columns, columnStep, rowStep, isRtl) {
+                        detectDragGestures(
+                            onDragStart = { startDrag() },
+                            onDragCancel = { endDrag(isCancelled = true) },
+                            onDragEnd = { endDrag(isCancelled = false) },
+                        ) { change, amount ->
+                            change.consume()
+                            dragBy(amount)
+                        }
+                    },
+        ) {
+            Box(
+                Modifier.size(HandleBarWidth, HandleBarHeight)
+                    .background(MaterialTheme.colorScheme.onPrimary, RoundedCornerShape(percent = 50))
+            )
         }
     }
 }
+
+private val HandleWidth = 56.dp
+private val HandleHeight = 20.dp
+private val HandleBarWidth = 24.dp
+private val HandleBarHeight = 4.dp
 
 /** Where a tile dragged over the folder would go. */
 @Composable

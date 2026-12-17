@@ -1,5 +1,6 @@
 package com.android.systemui.scene
 
+import android.content.applicationContext
 import com.android.compose.animation.scene.ObservableTransitionState
 import com.android.compose.animation.scene.OverlayKey
 import com.android.compose.animation.scene.SceneKey
@@ -157,6 +158,7 @@ val Kosmos.fakeBlurChoreographer by Fixture { FakeBlurChoreographer() }
 
 val Kosmos.sceneTransitionBlurViewModel by Fixture {
     SceneTransitionBlurViewModel(
+        applicationContext = applicationContext,
         wallpaperInteractor = wallpaperInteractorFaked,
         communalSettingsInteractor = communalSettingsInteractor,
         windowRootViewBlurInteractor = windowRootViewBlurInteractor,

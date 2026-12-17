@@ -16,6 +16,8 @@
 
 package com.android.systemui.scene.ui.viewmodel
 
+import android.content.Context
+import android.ext.settings.ExtSettings
 import android.os.Build
 import android.util.Log
 import android.util.MathUtils.max
@@ -39,6 +41,7 @@ import com.android.systemui.Flags.checkDesktopModeForSpacialModelAppPushback
 import com.android.systemui.brightness.domain.interactor.BrightnessMirrorShowingInteractor
 import com.android.systemui.communal.domain.interactor.CommunalSettingsInteractor
 import com.android.systemui.communal.shared.model.CommunalBackgroundType
+import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.desktop.domain.interactor.DesktopModeInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
 import com.android.systemui.display.domain.interactor.FocusedDisplayInteractor
@@ -77,6 +80,7 @@ import kotlinx.coroutines.launch
 class SceneTransitionBlurViewModel
 @AssistedInject
 constructor(
+    @Application private val applicationContext: Context,
     @Named("ShadeWindowBlurChoreographer") val blurChoreographer: BlurChoreographer,
     private val wallpaperInteractor: WallpaperInteractor,
     communalSettingsInteractor: CommunalSettingsInteractor,
@@ -354,7 +358,15 @@ constructor(
                         } else {
                             blurConfig.minBlurRadiusPx
                         }
-                    Scenes.QuickSettings,
+                    // Quick settings is clear glass: the screen behind stays recognizable
+                    Scenes.QuickSettings ->
+                        if (isBlurredWallpaperOnShadeSupported) {
+                            blurConfig.maxBlurRadiusPx *
+                                ExtSettings.QS_GLASS_BLUR.get(applicationContext)
+                                    .coerceIn(0, 100) / 100f
+                        } else {
+                            0f
+                        }
                     Scenes.Shade ->
                         if (isBlurredWallpaperOnShadeSupported) {
                             blurConfig.maxBlurRadiusPx

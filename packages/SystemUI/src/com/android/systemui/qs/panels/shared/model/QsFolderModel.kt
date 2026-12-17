@@ -29,7 +29,13 @@ import com.android.systemui.qs.pipeline.shared.TileSpec
  * like any other tile. This model only says which of them are drawn inside the folder. [tiles] has
  * no gaps and is in the order above, so the places reflow when a tile is removed.
  */
-data class QsFolderModel(val enabled: Boolean = false, val tiles: List<TileSpec> = emptyList()) {
+data class QsFolderModel(
+    val enabled: Boolean = false,
+    val tiles: List<TileSpec> = emptyList(),
+    /** The grid cell of the top start corner of the folder, on the first page. */
+    val row: Int = 0,
+    val column: Int = 0,
+) {
     val isFull: Boolean
         get() = tiles.size >= CAPACITY
 

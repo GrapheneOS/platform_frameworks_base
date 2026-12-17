@@ -30,28 +30,23 @@ private val singleShadeUserActionResult = UserActionResult(Scenes.Shade)
 private val quickSettingsSceneUserActionResult = UserActionResult(Scenes.QuickSettings)
 private val splitShadeUserActionResult = UserActionResult(Scenes.Shade, ToSplitShade)
 
-/** Returns collection of [UserAction] to [UserActionResult] pairs for opening the single shade. */
+/**
+ * Returns collection of [UserAction] to [UserActionResult] pairs for opening the single shade. Only
+ * a pull from the end half of the top edge opens quick settings; any other pull opens the shade.
+ */
 fun singleShadeActions(
-    isDownFromTopEdgeEnabled: Boolean = true,
-    requireTwoPointersForTopEdgeForQs: Boolean = false,
+    isDownFromTopEdgeEnabled: Boolean = true
 ): Array<Pair<UserAction, UserActionResult>> {
 
     return buildList {
-            // Swiping down, not from the edge, always goes to shade.
             add(Swipe.Down to singleShadeUserActionResult)
             add(Swipe.Down(pointerCount = 2) to singleShadeUserActionResult)
             if (isDownFromTopEdgeEnabled) {
-                add(
-                    swipeDownFromTopEdge() to
-                        if (requireTwoPointersForTopEdgeForQs) {
-                            singleShadeUserActionResult
-                        } else {
-                            quickSettingsSceneUserActionResult
-                        }
-                )
-                add(swipeDownFromTopEdge(pointerCount = 2) to quickSettingsSceneUserActionResult)
-                // Pulling down the end side opens quick settings in one go, past the shade
                 for (pointerCount in 1..2) {
+                    add(
+                        swipeDownFromTopEdge(pointerCount = pointerCount) to
+                            singleShadeUserActionResult
+                    )
                     add(
                         Swipe.Down(
                             fromSource = SceneContainerArea.TopEdgeEndHalf,

@@ -85,6 +85,52 @@ class AndroidColorScheme(
     val surfaceEffect0Fallback: Color,
     val surfaceEffect4: Color,
 ) {
+    /** This scheme with other colors for the first two surface effects, such as QS tiles. */
+    fun withSurfaceEffects(first: Color, second: Color): AndroidColorScheme {
+        return AndroidColorScheme(
+            primaryFixed = primaryFixed,
+            primaryFixedDim = primaryFixedDim,
+            onPrimaryFixed = onPrimaryFixed,
+            onPrimaryFixedVariant = onPrimaryFixedVariant,
+            secondaryFixed = secondaryFixed,
+            secondaryFixedDim = secondaryFixedDim,
+            onSecondaryFixed = onSecondaryFixed,
+            onSecondaryFixedVariant = onSecondaryFixedVariant,
+            tertiaryFixed = tertiaryFixed,
+            tertiaryFixedDim = tertiaryFixedDim,
+            onTertiaryFixed = onTertiaryFixed,
+            onTertiaryFixedVariant = onTertiaryFixedVariant,
+            brandA = brandA,
+            brandB = brandB,
+            brandC = brandC,
+            brandD = brandD,
+            clockHour = clockHour,
+            clockMinute = clockMinute,
+            clockSecond = clockSecond,
+            onShadeActive = onShadeActive,
+            onShadeActiveVariant = onShadeActiveVariant,
+            onShadeInactive = onShadeInactive,
+            onShadeInactiveVariant = onShadeInactiveVariant,
+            onThemeApp = onThemeApp,
+            overviewBackground = overviewBackground,
+            shadeActive = shadeActive,
+            shadeDisabled = shadeDisabled,
+            shadeInactive = shadeInactive,
+            themeApp = themeApp,
+            themeAppRing = themeAppRing,
+            themeNotif = themeNotif,
+            underSurface = underSurface,
+            weatherTemp = weatherTemp,
+            widgetBackground = widgetBackground,
+            surfaceEffect0 = surfaceEffect0,
+            surfaceEffect1 = first,
+            surfaceEffect2 = second,
+            surfaceEffect3 = surfaceEffect3,
+            surfaceEffect0Fallback = surfaceEffect0Fallback,
+            surfaceEffect4 = surfaceEffect4,
+        )
+    }
+
     companion object {
         internal fun color(context: Context, @ColorRes id: Int): Color {
             return Color(context.resources.getColor(id, context.theme))

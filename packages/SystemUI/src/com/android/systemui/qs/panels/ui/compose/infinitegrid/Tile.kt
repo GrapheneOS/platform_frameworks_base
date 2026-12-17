@@ -97,7 +97,10 @@ import com.android.systemui.haptics.msdl.qs.TileHapticsViewModel
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.panels.ui.compose.BounceableInfo
+import com.android.systemui.qs.panels.ui.compose.OnSunnyColor
+import com.android.systemui.qs.panels.ui.compose.SunnyColor
 import com.android.systemui.qs.panels.ui.compose.Tooltip
+import com.android.systemui.qs.panels.ui.compose.glassRim
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveIconCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.ActiveTileCornerRadius
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.InactiveIconCornerRadius
@@ -180,7 +183,7 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly)
+        val colors = TileDefaults.getColorForState(uiState, iconOnly).sunnyFor(tile.spec, uiState)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -429,6 +432,7 @@ fun TileExpandable(
         modifier =
             modifier
                 .clip(shape)
+                .glassRim(shape)
                 .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
                 .verticalSquish(squishiness),
         useModifierBasedImplementation = true,
@@ -772,3 +776,24 @@ private fun resources(): Resources {
     LocalConfiguration.current
     return LocalResources.current
 }
+
+/** Night Light warms the screen, so its icon is always sunny, and so is its fill when on. */
+internal fun TileColors.sunnyFor(spec: TileSpec, uiState: TileUiState): TileColors {
+    if (spec.spec != NightLightSpec) return this
+    return when {
+        uiState.visualState == STATE_INACTIVE -> copy(icon = SunnyColor)
+        uiState.visualState != STATE_ACTIVE -> this
+        // A large tile with two targets shows that it is on only behind its icon
+        background != iconBackground -> copy(iconBackground = SunnyColor, icon = OnSunnyColor)
+        else ->
+            copy(
+                background = SunnyColor,
+                iconBackground = SunnyColor,
+                label = OnSunnyColor,
+                secondaryLabel = OnSunnyColor,
+                icon = OnSunnyColor,
+            )
+    }
+}
+
+private const val NightLightSpec = "night"

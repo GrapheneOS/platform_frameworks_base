@@ -219,31 +219,33 @@ private fun ContentScope.FooterBar(
             editButtonViewModelFactory.create()
         }
 
+    val footerHost = LocalQsFooterHost.current
     val content: @Composable RowScope.() -> Unit = {
-        // * PagerDots is centered in the row, taking as much space as it needs.
-        // * On the start side, we place the BuildNumber, taking as much space as it needs, but
-        //   constrained by the available space left over after PagerDots.
-        // * On the end side, we place the edit mode button, with the same constraints as for
-        //   BuildNumber (but it will usually fit, as it's just a square button).
-        Row(Modifier.weight(1f)) {
-            BuildNumber(viewModelFactory = buildNumberViewModelFactory)
-            Spacer(modifier = Modifier.weight(1f))
-        }
-        PagerDots(
-            pagerState = pagerState,
-            activeColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            nonActiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f),
-            modifier = Modifier.wrapContentWidth(),
-            showArrows = showArrowsInPager,
-            clickToCyclePages = !showArrowsInPager,
-        )
-        Row(Modifier.weight(1f)) {
-            Spacer(modifier = Modifier.weight(1f))
+        // Under the tiles, PagerDots is centered, with the BuildNumber and the edit mode button
+        // sharing the space on its sides. A panel with its own footer row only takes the edit
+        // button.
+        if (footerHost == null) {
+            Row(Modifier.weight(1f)) {
+                BuildNumber(viewModelFactory = buildNumberViewModelFactory)
+                Spacer(modifier = Modifier.weight(1f))
+            }
+            PagerDots(
+                pagerState = pagerState,
+                activeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                nonActiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .5f),
+                modifier = Modifier.wrapContentWidth(),
+                showArrows = showArrowsInPager,
+                clickToCyclePages = !showArrowsInPager,
+            )
+            Row(Modifier.weight(1f)) {
+                Spacer(modifier = Modifier.weight(1f))
+                EditModeButton(viewModel = editButtonViewModel, isVisible = isVisible())
+            }
+        } else {
             EditModeButton(viewModel = editButtonViewModel, isVisible = isVisible())
         }
     }
 
-    val footerHost = LocalQsFooterHost.current
     if (footerHost != null) {
         // The panel shows this in its own footer row
         DisposableEffect(footerHost, content) {

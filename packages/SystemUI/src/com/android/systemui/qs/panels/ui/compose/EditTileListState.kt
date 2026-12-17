@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Offset
 import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.TileShapes
+import com.android.systemui.qs.panels.shared.model.TileSlot
 import com.android.systemui.qs.panels.ui.compose.selection.PlacementEvent
 import com.android.systemui.qs.panels.ui.model.GridCell
 import com.android.systemui.qs.panels.ui.model.TileGridCell
@@ -44,9 +45,13 @@ class EditTileListState(
     val columns: Int,
     val largeTilesSpan: Int,
     private val hapticsViewModel: EditModeHapticsViewModel?,
-    val folderSpan: Int = 0,
+    initialFolderSlot: TileSlot? = null,
     initialShapes: TileShapes = TileShapes(),
 ) : DragAndDropState {
+    /** The cells of the folder, or null without folder. */
+    var folderSlot by mutableStateOf(initialFolderSlot)
+        private set
+
     override var draggedCell by mutableStateOf<SizedTile<EditTileViewModel>?>(null)
         private set
 
@@ -261,12 +266,19 @@ class EditTileListState(
         largeTiles: Set<TileSpec>,
         tileShapes: TileShapes,
     ): List<GridCell> {
-        return map { sized(it, largeTiles, tileShapes) }.toGridCells(columns, folderSpan)
+        return map { sized(it, largeTiles, tileShapes) }.toGridCells(columns, folderSlot)
+    }
+
+    /** Moves the folder, and the tiles around it. */
+    fun moveFolder(slot: TileSlot?) {
+        if (slot == folderSlot) return
+        folderSlot = slot
+        regenerateGrid()
     }
 
     /** Regenerate the list of [GridCell] with their new potential rows */
     private fun regenerateGrid() {
-        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns, folderSpan).let {
+        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns, folderSlot).let {
             _tiles.clear()
             _tiles.addAll(it)
         }

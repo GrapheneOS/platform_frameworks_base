@@ -146,8 +146,8 @@ fun ContentScope.FooterActionsWithAnimatedVisibility(
 /**
  * The Quick Settings footer actions row.
  *
- * @param leading shown at the start of the row, in front of the buttons. Messages, such as the
- *   security one, then get their own line above the row.
+ * @param leading shown in front of the buttons, after any message, such as the one about a tile that
+ *   was just turned on.
  */
 @Composable
 fun FooterActions(
@@ -218,16 +218,6 @@ fun FooterActions(
         textFeedback as? TextFeedbackViewModel.LoadedTextFeedback
             ?: (security ?: foregroundServices)
 
-    if (leading != null && textViewModel != null) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
-            AnimatedFooterTextButton(
-                textViewModel,
-                true,
-                Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
-            )
-        }
-    }
-
     Row(
         modifier
             .fillMaxWidth()
@@ -263,15 +253,9 @@ fun FooterActions(
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             val useModifierBasedExpandable = true
 
-            if (leading != null) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = leading,
-                )
-            } else {
-                AnimatedFooterTextButton(textViewModel, true, Modifier.weight(1f))
-            }
+            AnimatedFooterTextButton(textViewModel, true, Modifier.weight(1f))
+
+            leading?.invoke(this)
 
             // Only add the foreground services number if text shouldn't be displayed
             ForegroundServicesNumberButton(

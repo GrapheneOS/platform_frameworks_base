@@ -388,10 +388,10 @@ class SceneTransitionBlurViewModelTest : SysuiTestCase() {
 
     @Test
     @EnableFlags(FLAG_DEPTH_CONTROLLER_CLEANUP)
-    fun idleOnQuickSettingsScene_flagEnabled_mapsToMaxBlur() = kosmos.runTest {
+    fun idleOnQuickSettingsScene_flagEnabled_mapsToLightBlur() = kosmos.runTest {
         val result =
             underTest.calculateBackgroundBlur(Idle(Scenes.QuickSettings), aodBlurRadius = 0f)
-        assertThat(result).isEqualTo(BlurEffect(blurConfig.maxBlurRadiusPx, 0.975f))
+        assertThat(result).isEqualTo(BlurEffect(blurConfig.maxBlurRadiusPx * .1f, 0.975f))
     }
 
     @Test

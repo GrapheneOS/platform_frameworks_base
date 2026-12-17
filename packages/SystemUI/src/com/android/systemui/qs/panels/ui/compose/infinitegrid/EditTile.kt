@@ -258,6 +258,9 @@ sealed interface EditAction {
     /** Moves or adds the tile to the slot [index] of the folder. */
     data class MoveToFolder(val tileSpec: TileSpec, val index: Int) : EditAction
 
+    /** Moves the folder so that its top start corner is at this grid cell. */
+    data class MoveFolder(val row: Int, val column: Int) : EditAction
+
     data class SetFolderEnabled(val enabled: Boolean) : EditAction
 
     /** Changes how a tile grows: [isWide] in width, or [isTall] in height. */
@@ -989,7 +992,7 @@ private fun CurrentTilesGrid(
 ) {
     val currentListState by rememberUpdatedState(listState)
     val currentOnEditAction by rememberUpdatedState(onEditAction)
-    val folderRows = if (listState.folderSpan > 0) QsFolderRows else 1
+    val folderRows = listState.folderSlot?.let { it.row + it.height } ?: 1
     val rows =
         maxOf(
             listState.tiles.maxOfOrNull { it.row + ((it as? TileGridCell)?.height ?: 1) } ?: 0,
@@ -1140,8 +1143,9 @@ private fun CurrentTilesGrid(
             }
         }
 
-        if (folderEnabled && listState.folderSpan > 0) {
-            val span = listState.folderSpan
+        val folderSlot = listState.folderSlot
+        if (folderEnabled && folderSlot != null) {
+            val span = folderSlot.width
             val width = geometry.cellWidth * span + geometry.spacing * (span - 1)
             val height = geometry.cellHeight * QsFolderRows + geometry.spacing
             QsFolderEditor(
@@ -1151,8 +1155,15 @@ private fun CurrentTilesGrid(
                 selectionState = selectionState,
                 onEditAction = onEditAction,
                 modifier =
-                    Modifier.offset { IntOffset(geometry.padding, geometry.padding) }
-                        .size(with(density) { width.toDp() }, with(density) { height.toDp() }),
+                    Modifier.size(with(density) { width.toDp() }, with(density) { height.toDp() }),
+                slot = folderSlot,
+                columns = columns,
+                cellWidth = geometry.cellWidth,
+                cellHeight = geometry.cellHeight,
+                spacing = geometry.spacing,
+                padding = geometry.padding,
+                // The tiles make room while the folder is still held
+                onPreview = listState::moveFolder,
             )
         }
     }
@@ -1179,13 +1190,20 @@ private fun onResizeOperation(
     }
 }
 
+/** The edge of a tile a [ResizeHandle] is on. */
+private enum class HandleEdge {
+    Top,
+    Bottom,
+    End,
+}
+
 /**
  * A handle on an edge of the selected tile. Dragging it away from the tile grows the tile, towards
  * it shrinks it.
  */
 @Composable
 private fun ResizeHandle(
-    isBottom: Boolean,
+    edge: HandleEdge,
     label: String,
     onResize: (grow: Boolean) -> Unit,
     onClick: () -> Unit,
@@ -1198,7 +1216,7 @@ private fun ResizeHandle(
         modifier =
             modifier
                 .size(32.dp)
-                .pointerInput(isBottom, isRtl) {
+                .pointerInput(edge, isRtl) {
                     var total = 0f
                     detectDragGestures(
                         onDragStart = { total = 0f },
@@ -1209,15 +1227,22 @@ private fun ResizeHandle(
                         },
                     ) { change, amount ->
                         change.consume()
-                        total += if (isBottom) amount.y else if (isRtl) -amount.x else amount.x
+                        // Positive is away from the tile
+                        total +=
+                            when (edge) {
+                                HandleEdge.Top -> -amount.y
+                                HandleEdge.Bottom -> amount.y
+                                HandleEdge.End -> if (isRtl) -amount.x else amount.x
+                            }
                     }
                 }
                 .clickable(onClickLabel = label, onClick = onClick),
     ) {
+        val isFlat = edge != HandleEdge.End
         Box(
             Modifier.size(
-                    width = if (isBottom) 24.dp else 8.dp,
-                    height = if (isBottom) 8.dp else 24.dp,
+                    width = if (isFlat) 24.dp else 8.dp,
+                    height = if (isFlat) 8.dp else 24.dp,
                 )
                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
         )
@@ -1652,7 +1677,14 @@ private fun TileGridCell(
 
         if (tileState == TileState.Selected) {
             ResizeHandle(
-                isBottom = true,
+                edge = HandleEdge.Top,
+                label = changeHeightLabel,
+                onResize = resizeHeight,
+                onClick = toggleHeight,
+                modifier = Modifier.align(Alignment.TopCenter).offset(y = (-12).dp).zIndex(3f),
+            )
+            ResizeHandle(
+                edge = HandleEdge.Bottom,
                 label = changeHeightLabel,
                 onResize = resizeHeight,
                 onClick = toggleHeight,
@@ -1660,7 +1692,7 @@ private fun TileGridCell(
             )
             if (isSlider) {
                 ResizeHandle(
-                    isBottom = false,
+                    edge = HandleEdge.End,
                     label = changeWidthLabel,
                     onResize = resizeWidth,
                     onClick = { resizeWidth(!isLong) },

@@ -27,8 +27,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.Dp
 
 /**
- * Set by a panel that pins its own footer row. The paginated grid then hands it the build number,
- * page indicator and edit button, to show them in that row instead of under the tiles.
+ * Set by a panel that pins its own footer row. The paginated grid then hands it the edit button, to
+ * show it in that row instead of under the tiles.
  */
 @Stable
 class QsFooterHost {

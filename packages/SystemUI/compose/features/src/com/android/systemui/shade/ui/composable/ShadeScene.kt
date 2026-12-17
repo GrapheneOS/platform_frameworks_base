@@ -20,7 +20,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -56,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -70,7 +67,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.fastCoerceAtLeast
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.android.compose.animation.scene.ContentScope
 import com.android.compose.animation.scene.ElementKey
@@ -92,7 +88,6 @@ import com.android.compose.lifecycle.DisposableEffectWithLifecycle
 import com.android.compose.lifecycle.LaunchedEffectWithLifecycle
 import com.android.compose.modifiers.animateContentSizeNoClip
 import com.android.compose.modifiers.height
-import com.android.compose.modifiers.noOpScrollable
 import com.android.compose.modifiers.onUnplaced
 import com.android.compose.modifiers.padding
 import com.android.compose.modifiers.thenIf
@@ -103,7 +98,6 @@ import com.android.internal.jank.InteractionJankMonitor
 import com.android.systemui.Flags
 import com.android.systemui.Flags.enableShortContentOverscrollUnconditionally
 import com.android.systemui.blur.ui.composable.blur
-import com.android.systemui.common.ui.composable.motionDriverOnCoordinates
 import com.android.systemui.common.ui.compose.windowinsets.CutoutLocation
 import com.android.systemui.common.ui.compose.windowinsets.LocalDisplayCutout
 import com.android.systemui.compose.modifiers.sysuiResTag
@@ -130,7 +124,6 @@ import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
 import com.android.systemui.qs.panels.shared.model.QsShadeComponent
 import com.android.systemui.qs.panels.shared.model.QsShadeComponentOrdering
 import com.android.systemui.qs.panels.ui.compose.EditMode
-import com.android.systemui.qs.panels.ui.compose.QuickQuickSettings
 import com.android.systemui.qs.panels.ui.viewmodel.QsShadeComponentsViewModel
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.SplitShadeQuickSettings
@@ -320,7 +313,8 @@ private fun ContentScope.SingleShade(
 
     LaunchedEffectWithLifecycle(Unit) { viewModel.detectShadeModeChanges() }
 
-    val mediaInRow = viewModel.showMediaInRow
+    // Media has the row to itself, as there are no tiles next to it
+    val mediaInRow = false
 
     // Create the QsShadeComponentsViewModel only if layout mode is enabled
     val shadeComponentsViewModel: QsShadeComponentsViewModel? =
@@ -454,74 +448,8 @@ private fun ContentScope.SingleShade(
                             }
                             .padding(bottom = qqsLayoutPaddingBottom)
                             .padding(horizontal = qqsHorizontalMargin),
-                    tiles =
-                        @Composable {
-                            // Because the ShadeScene is always composed, we need to manually tell
-                            // the tiles when they're actually visible and should be listening, just
-                            // like in the [QuickSettingsContent] Composable.
-                            var listening by remember { mutableStateOf(false) }
-                            LifecycleStartEffect(Unit) {
-                                listening = true
-
-                                onStopOrDispose { listening = false }
-                            }
-                            Box(
-                                Modifier.drawPunchHole {
-                                        notificationsPlaceholderViewModel.singleShadeRoundedRect(
-                                            with(density) { animatedScrimCornerRadius.toPx() }
-                                        )
-                                    }
-                                    // This no-op scrollable is added here for an odd reason. It's
-                                    // here plainly to "mark" this compose node as a "scrollable
-                                    // container" such that child elements within its subtree delay
-                                    // the appearance of their pressed visual indication. This is
-                                    // the background highlight and/or "ripple" effect that shows up
-                                    // when certain elements like buttons or QS tiles are pressed
-                                    // on. The delay is just long enough to make sure that the user
-                                    // has enough time to drag down on the shade scene but not so
-                                    // long that it makes the pressed elements feel unresponsive.
-                                    .noOpScrollable(orientation = Orientation.Vertical)
-                            ) {
-                                val qqsViewModel =
-                                    rememberViewModel(traceName = "shade_scene_qqs") {
-                                        viewModel.quickQuickSettingsViewModel.create()
-                                    }
-                                if (viewModel.isQsEnabled) {
-                                    val enableRevealEffect = TileRevealFlag.isEnabledInSingleShade
-                                    val revealModifier =
-                                        if (enableRevealEffect) {
-                                            val marginBottom =
-                                                with(LocalDensity.current) {
-                                                    QuickSettingsShade.Dimensions.VerticalPadding
-                                                        .toPx()
-                                                }
-
-                                            Modifier.motionDriverOnCoordinates("QQSArea") {
-                                                val scrimOffset =
-                                                    viewModel.scrimViewModel.scrimOffset(it)?.y
-                                                        ?: return@motionDriverOnCoordinates it
-                                                            .findRootCoordinates()
-                                                            .size
-                                                            .height
-                                                            .toFloat()
-
-                                                scrimOffset - marginBottom
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-
-                                    QuickQuickSettings(
-                                        qqsViewModel,
-                                        listening = { listening },
-                                        modifier =
-                                            Modifier.sysuiResTag("quick_qs_panel")
-                                                .then(revealModifier),
-                                        enableRevealEffect = enableRevealEffect,
-                                    )
-                                }
-                            }
-                        },
+                    // The shade only has notifications and media, quick settings has its own pull
+                    tiles = {},
                     media = {
                         if (isAlwaysComposedContentVisible()) {
                             if (viewModel.isQsEnabled && viewModel.showMedia) {

@@ -42,7 +42,7 @@ constructor(
         shadeModeInteractor.shadeModeFlow.collect { shadeMode ->
             setActions(
                 when (shadeMode) {
-                    ShadeMode.Single -> singleShadeActions(requireTwoPointersForTopEdgeForQs = true)
+                    ShadeMode.Single -> singleShadeActions()
                     ShadeMode.Split -> splitShadeActions()
                     ShadeMode.Dual ->
                         dualShadeActions(twoFingerSwipeEnabled = twoFingerSwipeEnabled)

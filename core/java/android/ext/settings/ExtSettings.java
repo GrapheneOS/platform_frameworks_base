@@ -243,6 +243,12 @@ public class ExtSettings {
     public static final IntSetting QS_PANEL_STYLE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.QS_PANEL_STYLE, 0);
 
+    public static final IntSetting QS_GLASS_TRANSPARENCY = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.QS_GLASS_TRANSPARENCY, 80);
+
+    public static final IntSetting QS_GLASS_BLUR = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.QS_GLASS_BLUR, 10);
+
     public static final IntSetting QUICK_PULL_DOWN_MODE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.QUICK_PULL_DOWN_MODE, 0);
 

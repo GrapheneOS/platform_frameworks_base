@@ -188,6 +188,8 @@ constructor(
         getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
             remove(FOLDER_ENABLED_KEY)
             remove(FOLDER_TILES_KEY)
+            remove(FOLDER_ROW_KEY)
+            remove(FOLDER_COLUMN_KEY)
             remove(TALL_TILES_KEY)
             remove(LONG_TILES_KEY)
         }
@@ -200,6 +202,8 @@ constructor(
         getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
             putBoolean(FOLDER_ENABLED_KEY, folder.enabled)
             putString(FOLDER_TILES_KEY, folder.tiles.joinToString(SEPARATOR) { it.spec })
+            putInt(FOLDER_ROW_KEY, folder.row)
+            putInt(FOLDER_COLUMN_KEY, folder.column)
         }
     }
 
@@ -214,6 +218,8 @@ constructor(
         return QsFolderModel(
             enabled = getBoolean(FOLDER_ENABLED_KEY, defaultFolder.enabled),
             tiles = tiles ?: defaultFolder.tiles,
+            row = getInt(FOLDER_ROW_KEY, 0),
+            column = getInt(FOLDER_COLUMN_KEY, 0),
         )
     }
 
@@ -444,6 +450,8 @@ constructor(
         private const val EDIT_TOOLTIP_SHOWN_KEY = "edit_tooltip_shown"
         private const val FOLDER_ENABLED_KEY = "folder_enabled"
         private const val FOLDER_TILES_KEY = "folder_tiles_specs"
+        private const val FOLDER_ROW_KEY = "folder_row"
+        private const val FOLDER_COLUMN_KEY = "folder_column"
         private const val TALL_TILES_KEY = "tall_tiles_specs"
         private const val LONG_TILES_KEY = "long_tiles_specs"
         private const val SLIDER_TILES_PLACED_KEY = "slider_tiles_placed"

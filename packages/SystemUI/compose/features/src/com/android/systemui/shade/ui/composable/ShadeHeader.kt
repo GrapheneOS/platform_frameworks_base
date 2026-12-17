@@ -332,7 +332,10 @@ fun ContentScope.CollapsedShadeHeader(
     )
 }
 
-/** The status bar that appears above the Quick Settings scene on small screens. */
+/**
+ * The header of the Quick Settings scene on small screens. The clock, date, status icons and battery
+ * use the status bar area, and the carrier sits under the battery.
+ */
 @Composable
 fun ContentScope.ExpandedShadeHeader(
     viewModel: ShadeHeaderViewModel,
@@ -340,205 +343,107 @@ fun ContentScope.ExpandedShadeHeader(
 ) {
     val useExpandedFormat by remember { derivedStateOf { shouldUseExpandedFormat(layoutState) } }
 
+    val horizontalPadding = ShadeHeader.Dimensions.MinHorizontalPadding
+
     val textColor = ShadeHeader.Colors.textColor
 
     val agentIconViewModel = viewModel.agentIconViewModel.takeIf { StatusBarAgentIcon.isEnabled }
 
-    Box(modifier = modifier.sysuiResTag(ShadeHeader.TestTags.Root)) {
-        if (viewModel.isPrivacyChipVisible) {
-            Box(
-                modifier =
-                    Modifier.height(viewModel.statusBarHeightPx.toDp(LocalContext.current).dp)
-                        .fillMaxWidth()
-            ) {
-                PrivacyChip(
-                    privacyList = viewModel.privacyItems,
-                    onClick = viewModel::onPrivacyChipClicked,
-                    modifier = Modifier.align(Alignment.CenterEnd),
-                )
-            }
-        }
-        Column(
-            verticalArrangement = Arrangement.spacedBy(space = 16.dp, alignment = Alignment.Bottom),
-            modifier =
-                Modifier.fillMaxWidth()
-                    .defaultMinSize(minHeight = ShadeHeader.Dimensions.ExpandedHeight),
-        ) {
-            if (Flags.shadeHeaderClockInLayout()) {
-                Layout(
-                    contents =
-                        listOf(
-                            {
-                                if (StatusBarAgentIcon.isEnabled && agentIconViewModel != null) {
-                                    AgentIcon(
-                                        viewModel = viewModel,
-                                        location = AgentIconLocation.QUICK_SETTINGS,
-                                        agentIconViewModel = agentIconViewModel,
-                                        textColor = textColor,
-                                        modifier =
-                                            Modifier.element(ShadeHeader.Elements.AgentIcon)
-                                                .sysuiResTag("expanded_header_agent_icon"),
-                                    )
-                                }
-                            },
-                            {
-                                Clock(
-                                    viewModel = viewModel,
-                                    onClick = viewModel::onClockClicked,
-                                    scale = CLOCK_SCALING_FACTOR,
-                                    textColor = textColor,
-                                    modifier =
-                                        Modifier.sysuiResTag("expanded_header_clock")
-                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                            .wrapContentSize(Alignment.CenterStart),
-                                )
-                            },
-                            {
-                                Box(
-                                    modifier =
-                                        Modifier.element(ShadeHeader.Elements.ShadeCarrierGroup)
-                                            .fillMaxWidth()
-                                ) {
-                                    ShadeCarrierGroup(
-                                        viewModel = viewModel,
-                                        modifier = Modifier.align(Alignment.CenterEnd),
-                                    )
-                                }
-                            },
-                        ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) { measurables, constraints ->
-                    val agentIconMeasurable = measurables[0].firstOrNull()
-                    val clockMeasurable = measurables[1].first()
-                    val carrierGroupMeasurable = measurables.getOrNull(2)?.firstOrNull()
-
-                    val agentIconPlaceable =
-                        agentIconMeasurable?.measure(constraints.copy(minWidth = 0))
-                    val agentIconWidth = agentIconPlaceable?.width ?: 0
-                    val spacing = if (agentIconWidth > 0) 3.dp.roundToPx() else 0
-
-                    val clockPlaceable = clockMeasurable.measure(constraints.copy(minWidth = 0))
-                    val clockActualWidth =
-                        (clockPlaceable.width * CLOCK_SCALING_FACTOR).roundToInt()
-
-                    val totalStartWidth = agentIconWidth + spacing + clockActualWidth
-
-                    val carrierGroupPlaceable =
-                        carrierGroupMeasurable?.measure(
-                            constraints.copy(
-                                minWidth = 0,
-                                maxWidth = maxOf(0, constraints.maxWidth - totalStartWidth),
-                            )
-                        )
-
-                    val height =
-                        maxOf(
-                            agentIconPlaceable?.height ?: 0,
-                            clockPlaceable.height,
-                            carrierGroupPlaceable?.height ?: 0,
-                        )
-
-                    layout(constraints.maxWidth, height) {
-                        agentIconPlaceable?.placeRelative(
-                            0,
-                            (height - agentIconPlaceable.height) / 2,
-                        )
-                        clockPlaceable.placeRelative(
-                            agentIconWidth + spacing,
-                            (height - clockPlaceable.height) / 2,
-                        )
-                        carrierGroupPlaceable?.let {
-                            it.placeRelative(
-                                constraints.maxWidth - it.width,
-                                (height - it.height) / 2,
-                            )
-                        }
-                    }
-                }
-            } else {
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    Box(
-                        modifier =
-                            Modifier.element(ShadeHeader.Elements.ShadeCarrierGroup).fillMaxWidth()
-                    ) {
-                        ShadeCarrierGroup(
-                            viewModel = viewModel,
-                            modifier = Modifier.align(Alignment.CenterEnd).widthIn(max = 180.dp),
-                        )
-                    }
+    Column(
+        modifier =
+            modifier
+                .element(ShadeHeader.Elements.ExpandedContent)
+                .fillMaxWidth()
+                .sysuiResTag(ShadeHeader.TestTags.Root)
+    ) {
+        // This layout assumes it is at the top of the screen and is as wide as the screen.
+        CutoutAwareShadeHeader(
+            statusBarHeightPx = viewModel.statusBarHeightPx,
+            startContent = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    modifier =
+                        Modifier.padding(horizontal = horizontalPadding)
+                            .layoutId(ShadeHeader.LayoutId.StartContent),
+                ) {
                     if (StatusBarAgentIcon.isEnabled && agentIconViewModel != null) {
-                        // We use defaultMinSize + wrapContentSize modifiers instead of
-                        // minimumInteractiveComponentSize because of a known issue in which it
-                        // could add extra translation: ag/38908383.
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier =
-                                Modifier.sysuiResTag("expanded_header_clock")
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .wrapContentSize(Alignment.CenterStart),
-                        ) {
-                            AgentIcon(
-                                viewModel = viewModel,
-                                location = AgentIconLocation.QUICK_SETTINGS,
-                                agentIconViewModel = agentIconViewModel,
-                                textColor = textColor,
-                                modifier =
-                                    Modifier.element(ShadeHeader.Elements.AgentIcon)
-                                        .sysuiResTag("expanded_header_agent_icon"),
-                            )
-                            Clock(
-                                viewModel = viewModel,
-                                onClick = viewModel::onClockClicked,
-                                scale = CLOCK_SCALING_FACTOR,
-                                textColor = textColor,
-                                modifier = Modifier.sysuiResTag("expanded_header_clock"),
-                            )
-                        }
-                    } else {
-                        Clock(
+                        AgentIcon(
                             viewModel = viewModel,
-                            onClick = viewModel::onClockClicked,
-                            scale = CLOCK_SCALING_FACTOR,
+                            location = AgentIconLocation.QUICK_SETTINGS,
+                            agentIconViewModel = agentIconViewModel,
                             textColor = textColor,
                             modifier =
-                                Modifier.sysuiResTag("expanded_header_clock")
-                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                    .wrapContentSize(Alignment.CenterStart),
+                                Modifier.element(ShadeHeader.Elements.AgentIcon)
+                                    .sysuiResTag("expanded_header_agent_icon"),
                         )
                     }
-                }
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.element(ShadeHeader.Elements.ExpandedContent).fillMaxWidth(),
-            ) {
-                VariableDayDate(
-                    longerDateText = viewModel.clockViewModel.dateTexts.longerDateText,
-                    shorterDateText = viewModel.clockViewModel.dateTexts.shorterDateText,
-                    textColor = textColor,
-                    modifier = Modifier.sysuiResTag("expanded_shade_header_day_date"),
-                )
-                ShadeHighlightChip(isClickable = false) {
-                    val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
-                    StatusIcons(
+                    Clock(
                         viewModel = viewModel,
-                        systemStatusIconBlocklistInteractor =
-                            viewModel.expandedShadeHeaderStatusIconBlocklistInteractor,
-                        useExpandedFormat = useExpandedFormat,
-                        foregroundColor = textColor.toArgb(),
-                        backgroundColor = ShadeHeader.Colors.inverseTextColor.toArgb(),
-                        modifier = Modifier.padding(end = paddingEnd).weight(1f, fill = false),
-                    )
-                    BatteryInfo(
-                        viewModel = viewModel,
-                        showIcon = true,
-                        useExpandedFormat = true,
+                        onClick = viewModel::onClockClicked,
                         textColor = textColor,
+                        modifier =
+                            Modifier.sysuiResTag("expanded_header_clock")
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .wrapContentSize(Alignment.CenterStart),
+                    )
+                    VariableDayDate(
+                        longerDateText = viewModel.clockViewModel.dateTexts.longerDateText,
+                        shorterDateText = viewModel.clockViewModel.dateTexts.shorterDateText,
+                        textColor = textColor,
+                        modifier =
+                            Modifier.sysuiResTag("expanded_shade_header_day_date")
+                                .weight(1f, fill = false),
                     )
                 }
-            }
+            },
+            endContent = {
+                Row(
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier =
+                        Modifier.padding(horizontal = horizontalPadding)
+                            .layoutId(ShadeHeader.LayoutId.EndContent),
+                ) {
+                    if (viewModel.isPrivacyChipVisible) {
+                        PrivacyChip(
+                            privacyList = viewModel.privacyItems,
+                            onClick = viewModel::onPrivacyChipClicked,
+                        )
+                    } else {
+                        ShadeHighlightChip(isClickable = false) {
+                            val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
+                            StatusIcons(
+                                viewModel = viewModel,
+                                systemStatusIconBlocklistInteractor =
+                                    viewModel.expandedShadeHeaderStatusIconBlocklistInteractor,
+                                useExpandedFormat = useExpandedFormat,
+                                foregroundColor = textColor.toArgb(),
+                                backgroundColor = ShadeHeader.Colors.inverseTextColor.toArgb(),
+                                modifier =
+                                    Modifier.padding(end = paddingEnd).weight(1f, fill = false),
+                            )
+                            BatteryInfo(
+                                viewModel = viewModel,
+                                showIcon = true,
+                                useExpandedFormat = useExpandedFormat,
+                                textColor = textColor,
+                            )
+                        }
+                    }
+                }
+            },
+        )
+        Box(
+            modifier =
+                Modifier.element(ShadeHeader.Elements.ShadeCarrierGroup)
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalPadding)
+        ) {
+            ShadeCarrierGroup(
+                viewModel = viewModel,
+                modifier = Modifier.align(Alignment.CenterEnd).widthIn(max = 220.dp),
+            )
         }
     }
 }
@@ -1254,7 +1159,6 @@ private fun Modifier.bouncy(
 }
 
 private const val TAG = "ShadeHeader"
-private const val CLOCK_SCALING_FACTOR = 2.57f
 
 /**
  * Helper function to handle click events inside the Shade Header. It plays the standard Android

@@ -71,9 +71,6 @@ constructor(
 
                     // TODO(b/330200163) Add an else to be able to collapse the shade while
                     // customizing
-                    if (shadeMode is ShadeMode.Single) {
-                        set(Swipe.Down, UserActionResult(Scenes.QuickSettings))
-                    }
                 }
             }
             .collect { actions -> setActions(actions) }

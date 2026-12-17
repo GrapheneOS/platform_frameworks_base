@@ -185,12 +185,12 @@ class ShadeUserActionsViewModelTest : SysuiTestCase() {
         }
 
     @Test
-    fun downTransitionSceneKey_notSplitShade_quickSettings() =
+    fun downTransitionSceneKey_notSplitShade_null() =
         kosmos.runTest {
             enableSingleShade()
             val actions by collectLastValue(underTest.actions)
             assertThat((actions?.get(Swipe.Down) as? UserActionResult.ChangeScene)?.toScene)
-                .isEqualTo(Scenes.QuickSettings)
+                .isNull()
         }
 
     @Test

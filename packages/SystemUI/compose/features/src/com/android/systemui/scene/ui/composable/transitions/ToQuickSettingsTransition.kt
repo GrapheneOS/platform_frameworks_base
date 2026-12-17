@@ -27,19 +27,29 @@ import com.android.systemui.shade.ui.composable.Shade
 import com.android.systemui.shade.ui.composable.ShadeHeader
 import kotlin.time.Duration.Companion.milliseconds
 
-fun TransitionBuilder.toQuickSettingsSceneTransition(durationScale: Double = 1.0) {
+/**
+ * @param fromGone there is no notification panel on screen to start from, so it stays off screen,
+ *   and the background isn't faded as it pours in like water (see `QsWaterGlassScrim`)
+ */
+fun TransitionBuilder.toQuickSettingsSceneTransition(
+    durationScale: Double = 1.0,
+    fromGone: Boolean = false,
+) {
     spec = tween(durationMillis = (DefaultDuration * durationScale).inWholeMilliseconds.toInt())
 
     // The panel grows out of the top end corner and fades in as it is dragged down, and goes back
     // into it when closed
     val topEnd = Offset(1f, 0f)
     scaleDraw(ShadeHeader.Elements.ExpandedContent, PanelStartScale, PanelStartScale, topEnd)
-    scaleDraw(Elements.QuickSettingsContent, PanelStartScale, PanelStartScale, topEnd)
+    // From Gone the tiles appear one by one instead, which a panel wide zoom and fade would hide
+    if (!fromGone) {
+        scaleDraw(Elements.QuickSettingsContent, PanelStartScale, PanelStartScale, topEnd)
+    }
     scaleDraw(Elements.FooterActions, PanelStartScale, PanelStartScale, topEnd)
 
-    fractionRange(start = .1f, end = .7f) {
+    fractionRange(start = .1f, end = .7f) { fade(Elements.FooterActions) }
+    fractionRange(start = if (fromGone) 0f else .1f, end = if (fromGone) .2f else .7f) {
         fade(Elements.QuickSettingsContent)
-        fade(Elements.FooterActions)
     }
     fractionRange(start = .3f, end = .8f) {
         fade(ShadeHeader.Elements.ExpandedContent)
@@ -49,9 +59,10 @@ fun TransitionBuilder.toQuickSettingsSceneTransition(durationScale: Double = 1.0
     }
 
     fade(Notifications.Elements.HeadsUpPlaceholder)
-    fade(Shade.Elements.BackgroundScrim)
-
-    translate(Notifications.Elements.NotificationScrim, Edge.Top, false)
+    if (!fromGone) {
+        fade(Shade.Elements.BackgroundScrim)
+        translate(Notifications.Elements.NotificationScrim, Edge.Top, false)
+    }
     translate(QuickSettingsScene.Companion.InternalScenes.Edit.rootElementKey, Edge.Top, true)
 
     // We need to make sure that tiles are transitioned-in in some way so that they are not visible

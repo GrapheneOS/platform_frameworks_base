@@ -62,6 +62,7 @@ import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.flags.QsDetailedView
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.ui.compose.Tooltip
+import com.android.systemui.qs.panels.ui.compose.glassRim
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
@@ -73,8 +74,8 @@ import com.android.systemui.qs.pipeline.shared.TileSpec
 private val FolderCornerRadius = 28.dp
 // Enough to keep the tiles in the corners clear of the rounded corners
 private val FolderPadding = 10.dp
-private val PlaceGap = 6.dp
-private val CompactTileGap = 4.dp
+private val PlaceGap = 10.dp
+private val CompactTileGap = 6.dp
 internal val CompactIconSize = 18.dp
 private const val INACTIVE_TILE_ALPHA = .12f
 private const val EMPTY_SPOT_ALPHA = .05f
@@ -103,6 +104,7 @@ fun FolderFrame(
         modifier =
             modifier
                 .clip(RoundedCornerShape(FolderCornerRadius))
+                .glassRim(RoundedCornerShape(FolderCornerRadius))
                 .background(background)
                 .padding(FolderPadding),
     ) {
@@ -257,7 +259,8 @@ private fun CompactTile(
             tileHapticsViewModelFactory.create(tile)
         }
 
-    val colors = TileDefaults.getColorForState(uiState, iconOnly = true)
+    val colors =
+        TileDefaults.getColorForState(uiState, iconOnly = true).sunnyFor(tile.spec, uiState)
     // The folder already has the inactive tile color, so inactive tiles need a tint to show
     val background =
         if (uiState.visualState == STATE_INACTIVE) {

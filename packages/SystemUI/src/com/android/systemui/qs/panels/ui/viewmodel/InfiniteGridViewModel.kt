@@ -96,7 +96,8 @@ constructor(
                 sizeOf = { sizeOf(it.spec) },
                 columns = columns,
                 rows = rows,
-                reserved = if (folder.enabled) folderSlot(columns) else null,
+                reserved =
+                    if (folder.enabled) folderSlot(columns, folder.row, folder.column) else null,
             )
         // The first page also holds the tiles of the folder
         return if (folderTiles.isEmpty()) {

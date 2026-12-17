@@ -25,7 +25,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -69,6 +71,9 @@ import com.android.systemui.brightness.domain.model.GammaBrightness
 import com.android.systemui.brightness.ui.viewmodel.BrightnessSliderViewModel
 import com.android.systemui.brightness.ui.viewmodel.Drag
 import com.android.systemui.lifecycle.rememberViewModel
+import com.android.systemui.qs.panels.ui.compose.OnSunnyColor
+import com.android.systemui.qs.panels.ui.compose.SunnyColor
+import com.android.systemui.qs.panels.ui.compose.glassRim
 import com.android.systemui.qs.panels.ui.viewmodel.VolumeSliderViewModel
 import com.android.systemui.res.R
 import com.android.systemui.util.policy.PolicyRestriction
@@ -79,7 +84,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-private val SliderCornerRadius = 28.dp
+private const val VerticalSliderWidth = .85f
 private val SliderIconPadding = 14.dp
 private val SliderIconSize = 24.dp
 private val SunSize = 44.dp
@@ -138,18 +143,11 @@ fun BrightnessSliderTile(
         },
         modifier = modifier,
     ) { shown ->
-        // The fill reaches the sun near the top, or near the end, of the slider
-        val isSunFilled = shown > if (vertical) .75f else .85f
         SunIcon(
             brightness = shown,
-            rayColor =
-                if (isSunFilled) {
-                    MaterialTheme.colorScheme.onPrimary
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
+            rayColor = SunnyColor,
             modifier =
-                Modifier.align(if (vertical) Alignment.TopCenter else Alignment.CenterEnd)
+                Modifier.align(if (vertical) Alignment.BottomCenter else Alignment.CenterEnd)
                     .padding(SunPadding)
                     .size(SunSize)
                     .thenIf(isAutoAvailable) {
@@ -160,15 +158,9 @@ fun BrightnessSliderTile(
                             .semantics { contentDescription = description }
                     },
         ) {
-            val coreColor =
-                if (isAuto) {
-                    MaterialTheme.colorScheme.tertiaryContainer
-                } else {
-                    MaterialTheme.colorScheme.surface
-                }
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(SunCoreSize).background(coreColor, CircleShape),
+                modifier = Modifier.size(SunCoreSize).background(SunnyColor, CircleShape),
             ) {
                 if (isAutoAvailable) {
                     Text(
@@ -181,12 +173,7 @@ fun BrightnessSliderTile(
                                 }
                             ),
                         style = MaterialTheme.typography.labelLarge,
-                        color =
-                            if (isAuto) {
-                                MaterialTheme.colorScheme.onTertiaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
+                        color = OnSunnyColor,
                     )
                 }
             }
@@ -357,66 +344,70 @@ private fun TileSlider(
     val fillColor = MaterialTheme.colorScheme.primary
 
     // The overlay is beside the track, not inside it, so a button in it doesn't move the slider
-    Box(modifier) {
-        Box(
-            modifier =
-                Modifier.fillMaxSize()
-                    .clip(RoundedCornerShape(SliderCornerRadius))
-                    .background(LocalAndroidColorScheme.current.surfaceEffect1)
-                    .drawBehind {
-                        if (vertical) {
-                            val height = this.size.height * shown
-                            drawRect(
-                                fillColor,
-                                topLeft = Offset(0f, this.size.height - height),
-                                size = Size(this.size.width, height),
-                            )
-                        } else {
-                            val width = this.size.width * shown
-                            drawRect(
-                                fillColor,
-                                topLeft = Offset(if (isRtl) this.size.width - width else 0f, 0f),
-                                size = Size(width, this.size.height),
-                            )
+    Box(modifier, contentAlignment = Alignment.Center) {
+        // An upright slider is narrower than its place in the grid
+        Box(Modifier.fillMaxWidth(if (vertical) VerticalSliderWidth else 1f).fillMaxHeight()) {
+            Box(
+                modifier =
+                    Modifier.fillMaxSize()
+                        .clip(RoundedCornerShape(percent = 50))
+                        .glassRim(RoundedCornerShape(percent = 50))
+                        .background(LocalAndroidColorScheme.current.surfaceEffect1)
+                        .drawBehind {
+                            if (vertical) {
+                                val height = this.size.height * shown
+                                drawRect(
+                                    fillColor,
+                                    topLeft = Offset(0f, this.size.height - height),
+                                    size = Size(this.size.width, height),
+                                )
+                            } else {
+                                val width = this.size.width * shown
+                                drawRect(
+                                    fillColor,
+                                    topLeft = Offset(if (isRtl) this.size.width - width else 0f, 0f),
+                                    size = Size(width, this.size.height),
+                                )
+                            }
                         }
-                    }
-                    .pointerInput(vertical, isRtl) {
-                        fun valueAt(position: Offset): Float {
-                            val value =
-                                when {
-                                    // Up is more on a vertical slider
-                                    vertical -> 1f - position.y / size.height
-                                    isRtl -> 1f - position.x / size.width
-                                    else -> position.x / size.width
-                                }
-                            return value.coerceIn(0f, 1f)
-                        }
+                        .pointerInput(vertical, isRtl) {
+                            fun valueAt(position: Offset): Float {
+                                val value =
+                                    when {
+                                        // Up is more on a vertical slider
+                                        vertical -> 1f - position.y / size.height
+                                        isRtl -> 1f - position.x / size.width
+                                        else -> position.x / size.width
+                                    }
+                                return value.coerceIn(0f, 1f)
+                            }
 
-                        fun update(change: PointerInputChange) {
-                            // Keep the panel and the pages from scrolling along
-                            change.consume()
-                            val value = valueAt(change.position)
-                            dragged = value
-                            currentOnChange(value)
-                        }
+                            fun update(change: PointerInputChange) {
+                                // Keep the panel and the pages from scrolling along
+                                change.consume()
+                                val value = valueAt(change.position)
+                                dragged = value
+                                currentOnChange(value)
+                            }
 
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            update(down)
-                            drag(down.id) { update(it) }
-                            dragged?.let { currentOnChangeFinished(it) }
-                            dragged = null
+                            awaitEachGesture {
+                                val down = awaitFirstDown()
+                                update(down)
+                                drag(down.id) { update(it) }
+                                dragged?.let { currentOnChangeFinished(it) }
+                                dragged = null
+                            }
                         }
-                    }
-                    .semantics {
-                        contentDescription = label
-                        progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
-                        setProgress {
-                            currentOnChangeFinished(it.coerceIn(0f, 1f))
-                            true
+                        .semantics {
+                            contentDescription = label
+                            progressBarRangeInfo = ProgressBarRangeInfo(shown, 0f..1f)
+                            setProgress {
+                                currentOnChangeFinished(it.coerceIn(0f, 1f))
+                                true
+                            }
                         }
-                    }
-        )
-        overlay(shown)
+            )
+            overlay(shown)
+        }
     }
 }

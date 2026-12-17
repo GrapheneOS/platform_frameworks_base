@@ -99,5 +99,16 @@ fun <T> packIntoPages(
     return pages
 }
 
-/** The cells of the folder, at the start of the first page. */
-fun folderSlot(columns: Int): TileSlot = TileSlot(0, 0, minOf(2, columns), 2)
+/** The lowest row the folder can start at, to stay on a first page of four rows. */
+const val MAX_FOLDER_ROW = 2
+
+/** The cells of the folder on the first page, kept inside the grid. Its size never changes. */
+fun folderSlot(columns: Int, row: Int = 0, column: Int = 0): TileSlot {
+    val width = minOf(2, columns)
+    return TileSlot(
+        row.coerceIn(0, MAX_FOLDER_ROW),
+        column.coerceIn(0, columns - width),
+        width,
+        2,
+    )
+}
