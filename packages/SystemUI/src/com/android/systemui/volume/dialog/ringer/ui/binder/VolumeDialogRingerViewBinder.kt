@@ -42,9 +42,9 @@ import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.R as internalR
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
-import com.android.systemui.common.shared.colors.BlurPanelColors.panelWithSE0
 import com.android.systemui.res.R
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
+import com.android.systemui.volume.dialog.isVolumePanelOnLeft
 import com.android.systemui.volume.dialog.ringer.ui.util.VolumeDialogRingerDrawerTransitionListener
 import com.android.systemui.volume.dialog.ringer.ui.util.updateCloseState
 import com.android.systemui.volume.dialog.ringer.ui.util.updateOpenState
@@ -55,7 +55,10 @@ import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModel
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModelState
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.VolumeDialogRingerDrawerViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
+import com.android.systemui.volume.dialog.ui.utils.GlassPaneDrawable
+import com.android.systemui.volume.dialog.ui.utils.VolumeGlassItemColor
 import com.android.systemui.volume.dialog.ui.utils.suspendAnimate
+import com.android.systemui.volume.dialog.ui.utils.volumeGlassColor
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -119,7 +122,14 @@ constructor(
         val ringerBackgroundView = view.requireViewById<View>(R.id.ringer_buttons_background)
         val drawerContainer = view.requireViewById<MotionLayout>(R.id.volume_ringer_drawer)
 
-        val unselectedButtonUiModel = RingerButtonUiModel.getUnselectedButton(view.context)
+        val unselectedButtonUiModel =
+            RingerButtonUiModel.getUnselectedButton(view.context).let {
+                if (viewModel.isVolumeDialogVertical) {
+                    it.copy(backgroundColor = VolumeGlassItemColor)
+                } else {
+                    it
+                }
+            }
         val selectedButtonUiModel = RingerButtonUiModel.getSelectedButton(view.context)
         val volumeDialogBgSmallRadius =
             view.context.resources.getDimensionPixelSize(
@@ -286,7 +296,12 @@ constructor(
                                 } else {
                                     ringerDrawerTransitionListener.setProgressChangeEnabled(true)
                                 }
-                                updateOpenState(drawerContainer, orientation, ringerBackgroundView)
+                                updateOpenState(
+                                    drawerContainer,
+                                    orientation,
+                                    ringerBackgroundView,
+                                    isOnLeft(drawerContainer),
+                                )
                                 drawerContainer
                                     .getTransition(R.id.close_to_open_transition)
                                     .setInterpolatorInfo(
@@ -314,9 +329,8 @@ constructor(
                                 volumeDialogBgFullRadius.toFloat()
                         } else {
                             if (viewModel.isVolumeDialogVertical) {
-                                volumeDialogBackgroundView.setBackgroundResource(
-                                    R.drawable.volume_dialog_background
-                                )
+                                (volumeDialogBackgroundView.background as GradientDrawable)
+                                    .cornerRadius = volumeDialogBgFullRadius.toFloat()
                             } else {
                                 volumeDialogBackgroundView.setBackgroundResource(
                                     R.drawable.volume_dialog_background_horizontal
@@ -329,11 +343,14 @@ constructor(
             .launchInTraced("VDRVB#ringerViewModel", this)
     }
 
+    private fun isOnLeft(view: View): Boolean =
+        viewModel.isVolumeDialogVertical && isVolumePanelOnLeft(view.context)
+
     private fun View.setIsBlurSupported(supported: Boolean) {
         if (viewModel.showBlur) {
             val layers = (background as LayerDrawable)
             (layers.getDrawable(0) as BackgroundBlurDrawable).setVisible(supported, false)
-            (layers.getDrawable(1) as GradientDrawable).setColor(panelWithSE0(context, supported))
+            (layers.getDrawable(1) as GradientDrawable).setColor(volumeGlassColor(context, supported))
         }
     }
 
@@ -482,6 +499,9 @@ constructor(
             setBackgroundResource(R.drawable.volume_ringer_item_bg)
             setColorFilter(context.getColor(internalR.color.materialColorOnSurface))
             background = background.mutate()
+            if (viewModel.isVolumeDialogVertical) {
+                backgroundShape().setColor(VolumeGlassItemColor)
+            }
         }
         setOnClickListener {
             viewModel.onRingerButtonClicked(buttonViewModel.ringerMode, isSelected)
@@ -516,7 +536,7 @@ constructor(
                 null,
                 R.anim.volume_dialog_ringer_close,
             )
-        updateCloseState(this, selectedIndex, orientation, ringerBackground)
+        updateCloseState(this, selectedIndex, orientation, ringerBackground, isOnLeft(this))
         transitionToState(R.id.volume_dialog_ringer_drawer_close)
     }
 
@@ -574,15 +594,21 @@ constructor(
     }
 
     private fun View.updateBackground() {
-        if (viewModel.showBlur && background is GradientDrawable) {
-            val surfaceEffect = (background as GradientDrawable).mutate()
-            // Clear everything drawn underneath this drawable instead of the
-            // BackgroundBlurDrawable that's bundled. Somehow the BackgroundBlurDrawable
-            // has a slightly bigger bounds which creates an artifact by drawing.
-            // Long term we should consider using BackgroundDrawable alone for
-            // surface color and blur, or figure out why the BackgroundBlurDrawable has
-            // a slight size difference.
-            (surfaceEffect as GradientDrawable).setXfermode(PorterDuffXfermode(PorterDuff.Mode.SRC))
+        if (!viewModel.isVolumeDialogVertical) {
+            background = background.mutate()
+            return
+        }
+        val surfaceEffect =
+            GlassPaneDrawable(context).apply {
+                cornerRadius =
+                    context.resources
+                        .getDimensionPixelSize(R.dimen.volume_dialog_background_corner_radius)
+                        .toFloat()
+                setColor(volumeGlassColor(context, false))
+            }
+        // Clear everything drawn underneath this drawable, for overlapping panes not to add up
+        surfaceEffect.setXfermode(PorterDuffXfermode(PorterDuff.Mode.SRC))
+        if (viewModel.showBlur) {
             val blurDrawable =
                 viewRootImpl.createBackgroundBlurDrawable().apply {
                     setCornerRadius(
@@ -602,7 +628,7 @@ constructor(
 
             setIsBlurSupported(windowRootViewBlurInteractor.isBlurCurrentlySupported.value)
         } else {
-            background = background.mutate()
+            background = surfaceEffect
         }
     }
 

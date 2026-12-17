@@ -32,10 +32,15 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.Events
 import com.android.systemui.volume.dialog.dagger.factory.VolumeDialogComponentFactory
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibilityInteractor
+import com.android.systemui.volume.dialog.ui.utils.volumeGlassContext
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.awaitCancellation
+
+/** "Volume panel on the left" (Graphium > Themes and appearance). */
+fun isVolumePanelOnLeft(context: Context): Boolean =
+    android.ext.settings.ExtSettings.VOLUME_PANEL_LEFT.get(context)
 
 sealed interface VolumeDialogAnimation {
 
@@ -55,7 +60,12 @@ constructor(
     private val visibilityInteractor: VolumeDialogVisibilityInteractor,
     @Assisted private val isVolumeDialogVertical: Boolean,
     @Assisted private val animation: VolumeDialogAnimation,
-) : ComponentDialog(context, R.style.Theme_SystemUI_Dialog_Volume) {
+) :
+    ComponentDialog(
+        // The vertical dialog is made of glass, the horizontal one keeps the system theme
+        if (isVolumeDialogVertical) volumeGlassContext(context) else context,
+        R.style.Theme_SystemUI_Dialog_Volume,
+    ) {
 
     init {
         with(window!!) {
@@ -86,11 +96,10 @@ constructor(
         setCanceledOnTouchOutside(false)
     }
 
-    /** "Volume panel side" (Graphium > Extra features): the right edge, or the left one. */
+    /** The right edge, or the left one. The content is mirrored by the view binders. */
     private fun applyPanelSide() {
-        val side =
-            if (android.ext.settings.ExtSettings.VOLUME_PANEL_LEFT.get(context)) Gravity.START
-            else Gravity.END
+        // LEFT rather than START: the switch means the physical edge, also in RTL languages
+        val side = if (isVolumePanelOnLeft(context)) Gravity.LEFT else Gravity.END
         window?.setGravity(if (isVolumeDialogVertical) side else Gravity.TOP or side)
     }
 

@@ -136,7 +136,15 @@ constructor(
 
     private suspend fun loadDrawables(): Drawables =
         withContext(uiBgCoroutineContext) {
-            val color = context.getColor(internalR.color.materialColorPrimary)
+            // The vertical dialog is dark glass in either theme, which needs a light color
+            val color =
+                context.getColor(
+                    if (interactor.isExpandedAudioTileDetailsEnabled()) {
+                        internalR.color.materialColorPrimary
+                    } else {
+                        internalR.color.materialColorPrimaryFixedDim
+                    }
+                )
             Drawables(
                 start =
                     LottieCompositionFactory.fromRawRes(context, R.raw.audio_bars_in)

@@ -43,6 +43,7 @@ import com.android.systemui.util.view.listenToComputeInternalInsets
 import com.android.systemui.volume.dialog.captions.ui.viewmodel.VolumeDialogCaptionsButtonViewModel
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialog
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
+import com.android.systemui.volume.dialog.isVolumePanelOnLeft
 import com.android.systemui.volume.dialog.settings.ui.viewmodel.VolumeDialogSettingsButtonViewModel
 import com.android.systemui.volume.dialog.shared.model.VolumeDialogVisibilityModel
 import com.android.systemui.volume.dialog.ui.utils.JankListenerFactory
@@ -80,6 +81,8 @@ constructor(
     private val tracer: VolumeTracer,
     @param:VolumeDialog private val viewBinders: List<@JvmSuppressWildcards ViewBinder>,
 ) {
+
+    private var isOnLeft = false
 
     private val halfOpenedOffsetPx: Float =
         context.resources.getDimensionPixelSize(R.dimen.volume_dialog_half_opened_offset).toFloat()
@@ -131,6 +134,10 @@ constructor(
         // Root view of the Volume Dialog.
         val root: ViewGroup = dialog.requireViewById(R.id.volume_dialog)
         val mainSliderContainer: View? = root.findViewById(R.id.volume_dialog_main_slider_container)
+        isOnLeft = isVolumeDialogVertical && isVolumePanelOnLeft(root.context)
+        if (isOnLeft) {
+            root.mirrorChildConstraints()
+        }
         root.accessibilityDelegate = Accessibility(viewModel)
         root.setOnHoverListener { _, event ->
             viewModel.onHover(
@@ -268,7 +275,22 @@ constructor(
      */
     private fun View.applyAnimationProgress(fraction: Float) {
         alpha = ceil(fraction)
-        translationX = lerp(width, 0, fraction).toFloat()
+        // Slide in from the screen edge the panel is attached to
+        translationX = lerp(if (isOnLeft) -width else width, 0, fraction).toFloat()
+    }
+
+    /** Swaps the left and right constraints and margins of the direct children. */
+    private fun ViewGroup.mirrorChildConstraints() {
+        for (i in 0 until childCount) {
+            val child = getChildAt(i)
+            val params = child.layoutParams as? ConstraintLayout.LayoutParams ?: continue
+            child.layoutParams =
+                params.apply {
+                    leftToLeft = rightToRight.also { rightToRight = leftToLeft }
+                    leftToRight = rightToLeft.also { rightToLeft = leftToRight }
+                    leftMargin = rightMargin.also { rightMargin = leftMargin }
+                }
+        }
     }
 
     private suspend fun View.applyVerticalOffset(offsetPx: Float, shouldAnimate: Boolean) {

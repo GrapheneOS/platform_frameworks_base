@@ -27,13 +27,14 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.android.app.tracing.coroutines.launchInTraced
 import com.android.app.tracing.coroutines.launchTraced
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable
-import com.android.systemui.common.shared.colors.BlurPanelColors.panelWithSE0
 import com.android.systemui.res.R
 import com.android.systemui.util.children
 import com.android.systemui.volume.dialog.dagger.scope.VolumeDialogScope
 import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderComponent
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
+import com.android.systemui.volume.dialog.ui.utils.GlassPaneDrawable
+import com.android.systemui.volume.dialog.ui.utils.volumeGlassColor
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -84,7 +85,7 @@ constructor(
                 )
                 floatingSliderViewBinders.fastForEachIndexed { index, sliderComponent ->
                     val sliderContainer = floatingSlidersContainer.getChildAt(index)
-                    if (viewModel.showBlur) {
+                    if (viewModel.isVolumeDialogVertical) {
                         sliderContainer.updateBackground()
                     }
                     bindSlider(sliderComponent, sliderContainer, arrayOf(sliderContainer))
@@ -104,10 +105,21 @@ constructor(
     }
 
     private fun View.updateBackground() {
-        if (background is LayerDrawable) {
+        if (background is LayerDrawable || background is GlassPaneDrawable) {
             return
         }
-        val surfaceEffect = background as GradientDrawable
+        val surfaceEffect =
+            GlassPaneDrawable(context).apply {
+                cornerRadius =
+                    context.resources.getDimension(
+                        R.dimen.volume_dialog_floating_slider_background_corner_radius
+                    )
+                setColor(volumeGlassColor(context, false))
+            }
+        if (!viewModel.showBlur) {
+            background = surfaceEffect
+            return
+        }
         val blurDrawable =
             viewRootImpl.createBackgroundBlurDrawable().apply {
                 setCornerRadius(
@@ -129,7 +141,7 @@ constructor(
     private fun View.setIsBlurSupported(supported: Boolean) {
         val layers = (background as LayerDrawable)
         (layers.getDrawable(0) as BackgroundBlurDrawable).setVisible(supported, false)
-        (layers.getDrawable(1) as GradientDrawable).setColor(panelWithSE0(context, supported))
+        (layers.getDrawable(1) as GradientDrawable).setColor(volumeGlassColor(context, supported))
     }
 
     private fun CoroutineScope.bindSlider(

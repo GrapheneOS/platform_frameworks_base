@@ -30,8 +30,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -46,6 +48,7 @@ import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
+import com.android.systemui.volume.dialog.ui.utils.VolumeGlassItemColor
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
 import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
 import com.android.systemui.volume.ui.compose.slider.Haptics
@@ -82,6 +85,9 @@ constructor(
     }
 }
 
+/** The color of content on the filled part of the slider. */
+private val OnFillColor = Color(0xFF2C2C2E)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VolumeDialogSlider(
@@ -97,13 +103,22 @@ private fun VolumeDialogSlider(
             VolumeSliderDimensions.Horizontal
         },
 ) {
+    // As in glass quick settings: filled with white in the light theme, else with the accent. The
+    // dialog itself is always dark, so the theme is read from the application
+    val isSystemDark =
+        LocalContext.current.applicationContext.resources.configuration.isNightModeActive
+    val fill = if (isSystemDark) MaterialTheme.colorScheme.primary else Color.White
+    val pane = Color(VolumeGlassItemColor)
     val colors =
         if (isVolumeDialogVertical) {
             SliderDefaults.colors(
-                activeTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledActiveTickColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                thumbColor = fill,
+                activeTrackColor = fill,
+                activeTickColor = OnFillColor,
+                inactiveTickColor = Color.White,
+                inactiveTrackColor = pane,
+                disabledActiveTickColor = OnFillColor,
+                disabledInactiveTrackColor = pane,
             )
         } else {
             SliderDefaults.colors(
