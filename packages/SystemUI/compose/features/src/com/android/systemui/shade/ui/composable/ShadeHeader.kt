@@ -18,6 +18,8 @@
 package com.android.systemui.shade.ui.composable
 
 import android.content.res.Configuration.ORIENTATION_PORTRAIT
+import android.ext.settings.ExtSettings
+import android.provider.Settings
 import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -82,6 +84,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.DeviceFontFamilyName
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -120,6 +123,7 @@ import com.android.systemui.privacy.AbstractOngoingPrivacyChip
 import com.android.systemui.privacy.OngoingPrivacyChip
 import com.android.systemui.privacy.PrivacyItem
 import com.android.systemui.privacy.ui.view.ComposeOngoingPrivacyChip
+import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting
 import com.android.systemui.res.R
 import com.android.systemui.scene.shared.model.DualShadeEducationElement
 import com.android.systemui.scene.shared.model.Scenes
@@ -333,8 +337,9 @@ fun ContentScope.CollapsedShadeHeader(
 }
 
 /**
- * The header of the Quick Settings scene on small screens. The clock, date, status icons and battery
- * use the status bar area, and the carrier sits under the battery.
+ * The header of the Quick Settings scene on small screens. The status bar area stays empty, and one
+ * line right above the tiles holds a large clock, the date, the status icons and the battery. The
+ * carrier sits above that line.
  */
 @Composable
 fun ContentScope.ExpandedShadeHeader(
@@ -343,7 +348,7 @@ fun ContentScope.ExpandedShadeHeader(
 ) {
     val useExpandedFormat by remember { derivedStateOf { shouldUseExpandedFormat(layoutState) } }
 
-    val horizontalPadding = ShadeHeader.Dimensions.MinHorizontalPadding
+    val horizontalPadding = QsHeaderHorizontalPadding
 
     val textColor = ShadeHeader.Colors.textColor
 
@@ -356,83 +361,9 @@ fun ContentScope.ExpandedShadeHeader(
                 .fillMaxWidth()
                 .sysuiResTag(ShadeHeader.TestTags.Root)
     ) {
-        // This layout assumes it is at the top of the screen and is as wide as the screen.
-        CutoutAwareShadeHeader(
-            statusBarHeightPx = viewModel.statusBarHeightPx,
-            startContent = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    modifier =
-                        Modifier.padding(horizontal = horizontalPadding)
-                            .layoutId(ShadeHeader.LayoutId.StartContent),
-                ) {
-                    if (StatusBarAgentIcon.isEnabled && agentIconViewModel != null) {
-                        AgentIcon(
-                            viewModel = viewModel,
-                            location = AgentIconLocation.QUICK_SETTINGS,
-                            agentIconViewModel = agentIconViewModel,
-                            textColor = textColor,
-                            modifier =
-                                Modifier.element(ShadeHeader.Elements.AgentIcon)
-                                    .sysuiResTag("expanded_header_agent_icon"),
-                        )
-                    }
-                    Clock(
-                        viewModel = viewModel,
-                        onClick = viewModel::onClockClicked,
-                        textColor = textColor,
-                        modifier =
-                            Modifier.sysuiResTag("expanded_header_clock")
-                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                .wrapContentSize(Alignment.CenterStart),
-                    )
-                    VariableDayDate(
-                        longerDateText = viewModel.clockViewModel.dateTexts.longerDateText,
-                        shorterDateText = viewModel.clockViewModel.dateTexts.shorterDateText,
-                        textColor = textColor,
-                        modifier =
-                            Modifier.sysuiResTag("expanded_shade_header_day_date")
-                                .weight(1f, fill = false),
-                    )
-                }
-            },
-            endContent = {
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier =
-                        Modifier.padding(horizontal = horizontalPadding)
-                            .layoutId(ShadeHeader.LayoutId.EndContent),
-                ) {
-                    if (viewModel.isPrivacyChipVisible) {
-                        PrivacyChip(
-                            privacyList = viewModel.privacyItems,
-                            onClick = viewModel::onPrivacyChipClicked,
-                        )
-                    } else {
-                        ShadeHighlightChip(isClickable = false) {
-                            val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
-                            StatusIcons(
-                                viewModel = viewModel,
-                                systemStatusIconBlocklistInteractor =
-                                    viewModel.expandedShadeHeaderStatusIconBlocklistInteractor,
-                                useExpandedFormat = useExpandedFormat,
-                                foregroundColor = textColor.toArgb(),
-                                backgroundColor = ShadeHeader.Colors.inverseTextColor.toArgb(),
-                                modifier =
-                                    Modifier.padding(end = paddingEnd).weight(1f, fill = false),
-                            )
-                            BatteryInfo(
-                                viewModel = viewModel,
-                                showIcon = true,
-                                useExpandedFormat = useExpandedFormat,
-                                textColor = textColor,
-                            )
-                        }
-                    }
-                }
-            },
+        Spacer(
+            modifier =
+                Modifier.height(with(LocalDensity.current) { viewModel.statusBarHeightPx.toDp() })
         )
         Box(
             modifier =
@@ -445,8 +376,89 @@ fun ContentScope.ExpandedShadeHeader(
                 modifier = Modifier.align(Alignment.CenterEnd).widthIn(max = 220.dp),
             )
         }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = horizontalPadding),
+        ) {
+            if (StatusBarAgentIcon.isEnabled && agentIconViewModel != null) {
+                AgentIcon(
+                    viewModel = viewModel,
+                    location = AgentIconLocation.QUICK_SETTINGS,
+                    agentIconViewModel = agentIconViewModel,
+                    textColor = textColor,
+                    modifier =
+                        Modifier.element(ShadeHeader.Elements.AgentIcon)
+                            .sysuiResTag("expanded_header_agent_icon"),
+                )
+            }
+            QsHeaderClock(viewModel = viewModel, textColor = textColor)
+            // Takes the space left, to keep the icons at the end
+            Box(modifier = Modifier.weight(1f)) {
+                VariableDayDate(
+                    longerDateText = viewModel.clockViewModel.dateTexts.longerDateText,
+                    shorterDateText = viewModel.clockViewModel.dateTexts.shorterDateText,
+                    textColor = textColor,
+                    modifier = Modifier.sysuiResTag("expanded_shade_header_day_date"),
+                )
+            }
+            if (viewModel.isPrivacyChipVisible) {
+                PrivacyChip(
+                    privacyList = viewModel.privacyItems,
+                    onClick = viewModel::onPrivacyChipClicked,
+                )
+            } else {
+                ShadeHighlightChip(isClickable = false) {
+                    val paddingEnd = with(LocalDensity.current) { 3.sp.toDp() }
+                    StatusIcons(
+                        viewModel = viewModel,
+                        systemStatusIconBlocklistInteractor =
+                            viewModel.expandedShadeHeaderStatusIconBlocklistInteractor,
+                        useExpandedFormat = useExpandedFormat,
+                        foregroundColor = textColor.toArgb(),
+                        backgroundColor = ShadeHeader.Colors.inverseTextColor.toArgb(),
+                        modifier = Modifier.padding(end = paddingEnd).weight(1f, fill = false),
+                    )
+                    BatteryInfo(
+                        viewModel = viewModel,
+                        showIcon = true,
+                        useExpandedFormat = useExpandedFormat,
+                        textColor = textColor,
+                    )
+                }
+            }
+        }
     }
 }
+
+/** The large clock of quick settings, in the weight picked as "Header clock style". */
+@Composable
+private fun QsHeaderClock(viewModel: ShadeHeaderViewModel, textColor: Color) {
+    val view = LocalView.current
+    val style =
+        rememberLiveSetting(Settings.Secure.QS_HEADER_CLOCK_STYLE) {
+            ExtSettings.QS_HEADER_CLOCK_STYLE.get(it)
+        }
+    Text(
+        text = viewModel.clockViewModel.clockTexts.clockText,
+        color = textColor,
+        fontSize = 40.sp,
+        fontWeight =
+            when (style) {
+                1 -> FontWeight.Bold
+                2 -> FontWeight.Light
+                3 -> FontWeight.Thin
+                else -> FontWeight.Medium
+            },
+        maxLines = 1,
+        modifier =
+            Modifier.sysuiResTag("expanded_header_clock").clickable {
+                onClickWithSound(view, "clock", viewModel::onClockClicked)
+            },
+    )
+}
+
+private val QsHeaderHorizontalPadding = 24.dp
 
 /**
  * The status bar that appears above both the Notifications and Quick Settings shade overlays when
