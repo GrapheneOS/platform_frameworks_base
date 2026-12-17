@@ -54,8 +54,8 @@ val LocalQsTileReveal = staticCompositionLocalOf<QsTileReveal?> { null }
 
 /** How much of its place in the grid an item fills, leaving the rest as space around it. */
 private const val ItemScale = .9f
-private const val RevealStaggerMillis = 30L
-private const val RevealDurationMillis = 180
+private const val RevealStaggerMillis = 12L
+private const val RevealDurationMillis = 120
 private const val RevealStartScale = .85f
 private val RevealDrop = 20.dp
 
