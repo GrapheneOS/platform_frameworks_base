@@ -112,6 +112,8 @@ public class UsbPortSecurityHooks {
         i.registerPortChangeReceiver();
         i.registerAutoRevertObserver();
         i.publishMode(UsbPortSecurity.MODE_SETTING.get());
+        // Alarms don't survive a reboot, and neither does elapsedRealtime
+        i.publishRevertAt(0);
     }
 
     /**
@@ -145,6 +147,16 @@ public class UsbPortSecurityHooks {
                     Settings.Global.USBC_PORT_MODE_MIRROR, mode);
         } catch (RuntimeException e) {
             Slog.w(TAG, "could not publish the USB-C port mode", e);
+        }
+    }
+
+    /** For the Quick Settings countdown of the pending auto-revert, 0 if there is none. */
+    private void publishRevertAt(long elapsedRealtime) {
+        try {
+            Settings.Global.putLong(context.getContentResolver(),
+                    Settings.Global.USBC_PORT_REVERT_AT, elapsedRealtime);
+        } catch (RuntimeException e) {
+            Slog.w(TAG, "could not publish the USB-C port auto-revert time", e);
         }
     }
 
@@ -427,6 +439,7 @@ public class UsbPortSecurityHooks {
             autoRevertPending = false;
         }
         autoRevertTargetMode = -1;
+        publishRevertAt(0);
 
         if (newValue != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {
             updateProtectionReminder(newValue, false);
@@ -441,13 +454,15 @@ public class UsbPortSecurityHooks {
         autoRevertTargetMode = prevValue != UsbPortSecurity.MODE_ALL_PORTS_ENABLED
                 ? prevValue : UsbPortSecurity.MODE_CHARGING_ONLY_WHEN_LOCKED;
         Slogf.d(TAG, "scheduling auto-revert to mode %d in %d ms", autoRevertTargetMode, timeout);
-        am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, SystemClock.elapsedRealtime() + timeout,
-                TAG, autoRevertListener, handler);
+        long revertAt = SystemClock.elapsedRealtime() + timeout;
+        am.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, revertAt, TAG, autoRevertListener, handler);
         autoRevertPending = true;
+        publishRevertAt(revertAt);
     }
 
     private void autoRevert() {
         autoRevertPending = false;
+        publishRevertAt(0);
         int target = autoRevertTargetMode;
         autoRevertTargetMode = -1;
         if (target < 0 || UsbPortSecurity.MODE_SETTING.get() != UsbPortSecurity.MODE_ALL_PORTS_ENABLED) {

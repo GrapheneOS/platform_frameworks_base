@@ -1911,6 +1911,19 @@ public class Build {
             SystemProperties.getInt("ro.debuggable", 0) == 1;
 
     /**
+     * Whether this is a development build ("userdebug" or "eng"). Guards the exported
+     * {@code is_dev_build} flag, which lets modules such as PermissionController and the code
+     * optimizer drop debug-only code from production builds.
+     *
+     * @return true on a development build
+     */
+    @SystemApi
+    @FlaggedApi(Flags.FLAG_IS_DEV_BUILD)
+    public static boolean isDevBuild() {
+        return IS_DEBUGGABLE;
+    }
+
+    /**
      * Returns true if the device is running a debuggable build such as "userdebug" or "eng".
      *
      * Debuggable builds allow users to gain root access via local shell, attach debuggers to any

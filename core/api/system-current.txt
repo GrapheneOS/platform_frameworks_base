@@ -14096,6 +14096,10 @@ package android.os {
     field public static final int BUGREPORT_MODE_WIFI = 5; // 0x5
   }
 
+  public class Build {
+    method @FlaggedApi("android.os.is_dev_build") public static boolean isDevBuild();
+  }
+
   public static class Build.VERSION {
     field @NonNull public static final java.util.Set<String> KNOWN_CODENAMES;
     field @NonNull public static final String PREVIEW_SDK_FINGERPRINT;

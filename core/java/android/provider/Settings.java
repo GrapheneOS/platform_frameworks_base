@@ -15507,8 +15507,16 @@ public final class Settings {
          * it was in before, or 0 for never.
          */
         @Hide
-        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Protected(readWrite = {KnownSystemPackage.SETTINGS, KnownSystemPackage.SYSTEM_UI})
         public static final String USBC_PORT_AUTO_REVERT = "usbc_port_auto_revert_timeout";
+
+        /**
+         * When the pending auto-revert of the USB-C port is due, in elapsedRealtime milliseconds,
+         * or 0 if none is pending. Kept by the system for the Quick Settings countdown.
+         */
+        @Hide
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        public static final String USBC_PORT_REVERT_AT = "usbc_port_revert_at";
 
         /**
          * A copy of the USB-C port mode (the persist.security.usb_mode system property), kept by

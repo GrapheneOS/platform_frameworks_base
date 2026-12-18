@@ -252,6 +252,7 @@ public class ExtSettings {
     public static final IntSetting QUICK_PULL_DOWN_MODE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.QUICK_PULL_DOWN_MODE, 0);
 
+    // 0: a tile of 2 x 2 cells in the panel, 1: a single row, 2: hidden
     public static final IntSetting QS_MEDIA_STYLE = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.QS_MEDIA_STYLE, 0);
 
