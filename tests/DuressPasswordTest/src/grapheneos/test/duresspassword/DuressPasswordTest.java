@@ -33,6 +33,10 @@ public class DuressPasswordTest extends BaseHostJUnit4Test {
     private void testDuressCredential(boolean isPin) throws DeviceNotAvailableException {
         ITestDevice dev = getDevice();
         assertThat(dev.waitForBootComplete(MINUTES.toMillis(5))).isTrue();
+        String overlay = dev.executeShellCommand(
+                "cmd overlay lookup android android:bool/config_duress_wipe_weaver_slots").strip();
+        assertThat(overlay).isAnyOf("true", "false");
+        boolean overwriteSlots = Boolean.parseBoolean(overlay);
 
         IRunUtil runUtil = RunUtil.getDefault();
 
@@ -56,7 +60,7 @@ public class DuressPasswordTest extends BaseHostJUnit4Test {
             List<String> lines = lines(vcr.getStdout());
             assertThat(lines.get(0)).isEqualTo("Lock credential verified successfully");
             // check that Weaver slot value is non-zero
-            assertThat(lines.get(1)).matches("WeaverOpCapturer\\$WeaverRead\\[slot=., responseStatus=0, valueType=NON_ZERO, valueLength=16, ex=null]");
+            assertThat(lines.get(1)).matches("WeaverOpCapturer\\$WeaverRead\\[slot=\\d+, responseStatus=0, valueType=NON_ZERO, valueLength=16, ex=null]");
             assertThat(lines).hasSize(2);
             assertThat(vcr.getExitCode()).isEqualTo(0);
         }
@@ -88,13 +92,22 @@ public class DuressPasswordTest extends BaseHostJUnit4Test {
         // bring up credential input
         inputKeyEvent(dev, "MENU");
         runUtil.sleep(2000);
+        long startSeconds = dev.getDeviceDate() / 1000;
         // input and submit duress PIN/password
         assertThat(dev.executeShellV2Command(
                 "input text " + (isPin? duressPin : duressPassword)
         ).getExitCode()).isEqualTo(0);
         inputKeyEvent(dev, "ENTER");
 
-        runUtil.sleep(1000);
+        if (overwriteSlots) {
+            CommandResult log = dev.executeShellV2Command("logcat -b system -T "
+                    + startSeconds + ".000 -m 1 -e 'Weaver wipe (complete|incomplete|timed out|failed)'"
+                    + " -s DuressWipe:I", 1, MINUTES, 0);
+            assertThat(log.getExitCode()).isEqualTo(0);
+            assertThat(log.getStdout()).contains("Weaver wipe complete");
+        } else {
+            runUtil.sleep(1000);
+        }
 
         // check that encryption keys for non-CE storage are no longer available
         assertThat(checkNonCeStorageEncryptionKeys(dev)).hasLength(0);
@@ -102,9 +115,16 @@ public class DuressPasswordTest extends BaseHostJUnit4Test {
         for (int userId : userIds) {
             CommandResult r = verifyCredential(dev, userId, makeUserCredential(userId));
             List<String> stdout = lines(r.getStdout());
-            // check that Weaver slot is now zeroed
-            assertThat(stdout.get(0)).matches("WeaverOpCapturer\\$WeaverRead\\[slot=., responseStatus=0, valueType=ZERO, valueLength=16, ex=null]");
-            assertThat(stdout).hasSize(1);
+            if (overwriteSlots) {
+                // The shell reports a credential mismatch before printing the captured read.
+                // The original key must now get INCORRECT_KEY and an empty value.
+                assertThat(stdout.get(stdout.size() - 1)).matches("WeaverOpCapturer\\$WeaverRead"
+                        + "\\[slot=\\d+, responseStatus=2, valueType=ZERO, valueLength=0, ex=null]");
+            } else {
+                assertThat(stdout.get(0)).matches("WeaverOpCapturer\\$WeaverRead"
+                        + "\\[slot=\\d+, responseStatus=0, valueType=ZERO, valueLength=16, ex=null]");
+                assertThat(stdout).hasSize(1);
+            }
             // credential verification should now fail
             assertThat(r.getExitCode()).isEqualTo(255);
         }

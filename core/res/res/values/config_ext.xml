@@ -68,4 +68,9 @@
     <bool name="config_allow_moto_camera_hidden_apis">false</bool>
     <java-symbol type="bool" name="config_allow_moto_camera_hidden_apis" />
 
+    <!-- On devices without sys.erase_secure_element, overwrite all Weaver slots
+         during a duress wipe. Ordinary factory resets must preserve FRP. -->
+    <bool name="config_duress_wipe_weaver_slots">false</bool>
+    <java-symbol type="bool" name="config_duress_wipe_weaver_slots" />
+
 </resources>

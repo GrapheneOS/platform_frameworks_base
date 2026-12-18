@@ -20,8 +20,10 @@ import static java.util.Collections.emptyList;
 class ExtendedWipeWithoutReboot {
     static final String TAG = "ExtWipeWithoutReboot";
 
-    static void run() {
-        eraseSecureElement();
+    static void run(boolean eraseSecureElement) {
+        if (eraseSecureElement) {
+            eraseSecureElement();
+        }
 
         IVold vold = null;
         try {
