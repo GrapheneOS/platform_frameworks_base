@@ -589,7 +589,7 @@ public class RecoverySystemService extends IRecoverySystem.Stub implements Reboo
             }
 
             if (isForcedWipe) {
-                deleteSecrets();
+                deleteSecrets(/* startWeaverWipe= */ null);
                 // TODO: consider adding a dedicated forced-wipe-reboot method to PowerManager and
                 // calling here.
             }
@@ -600,12 +600,22 @@ public class RecoverySystemService extends IRecoverySystem.Stub implements Reboo
         }
     }
 
-    public static void deleteSecrets() {
+    public static void deleteSecrets(@Nullable Runnable startWeaverWipe) {
         Slogf.w(TAG, "deleteSecrets");
         try {
             AndroidKeyStoreMaintenance.deleteAllKeys();
         } catch (Throwable e) {
             Slog.e(TAG, "Failed to delete all keys from keystore.", e);
+        }
+
+        // StrongBox and Weaver can share hardware. Give KeyMint priority, then allow
+        // Weaver to run independently of Secretkeeper and vold.
+        if (startWeaverWipe != null) {
+            try {
+                startWeaverWipe.run();
+            } catch (Throwable e) {
+                Slog.e(TAG, "Failed to start Weaver wipe", e);
+            }
         }
 
         try {
@@ -619,7 +629,7 @@ public class RecoverySystemService extends IRecoverySystem.Stub implements Reboo
         }
 
         try {
-            ExtendedWipeWithoutReboot.run();
+            ExtendedWipeWithoutReboot.run(/* eraseSecureElement= */ startWeaverWipe == null);
         } catch (Throwable e) {
             Slog.e(TAG, "ExtendedWipeWithoutReboot failed", e);
         }
