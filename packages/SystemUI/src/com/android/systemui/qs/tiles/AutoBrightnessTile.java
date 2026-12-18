@@ -18,11 +18,13 @@ package com.android.systemui.qs.tiles;
 
 import android.content.Intent;
 import android.database.ContentObserver;
+import android.hardware.display.DisplayManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
 import android.service.quicksettings.Tile;
+import android.view.Display;
 import android.widget.Switch;
 
 import androidx.annotation.Nullable;
@@ -107,11 +109,17 @@ public class AutoBrightnessTile extends QSTileImpl<BooleanState> {
 
     @Override
     protected void handleClick(@Nullable Expandable expandable) {
+        final boolean toManual = isAutomatic();
         Settings.System.putIntForUser(mContext.getContentResolver(),
                 Settings.System.SCREEN_BRIGHTNESS_MODE,
                 isAutomatic() ? Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
                         : Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC,
                 UserHandle.USER_CURRENT);
+        if (toManual) {
+            // Switching to manual mode starts from full brightness.
+            mContext.getSystemService(DisplayManager.class)
+                    .setBrightness(Display.DEFAULT_DISPLAY, 1.0f);
+        }
         refreshState();
     }
 

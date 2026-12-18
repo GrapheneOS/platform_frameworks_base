@@ -464,16 +464,13 @@ private fun ContentScope.QuickSettingsContent(
         val footerHost = remember { QsFooterHost() }
         var viewportHeight by remember { mutableIntStateOf(0) }
         var headerHeight by remember { mutableIntStateOf(0) }
-        val showsMediaAboveTiles =
-            viewModel.qsContainerViewModel.showMedia &&
-                !viewModel.qsContainerViewModel.showMediaInRow
         val gridHeight =
             with(LocalDensity.current) {
                 if (viewportHeight == 0 || headerHeight == 0) {
                     null
                 } else {
-                    val media = if (showsMediaAboveTiles) MediaHeightEstimate else 0.dp
-                    (viewportHeight - headerHeight).toDp() - HeaderSpacing - media
+                    // The media player is a tile of the grid, so nothing is kept for it here
+                    (viewportHeight - headerHeight).toDp() - HeaderSpacing
                 }
             }
 
@@ -563,8 +560,6 @@ private fun ContentScope.QuickSettingsContent(
 }
 
 private val HeaderSpacing = 8.dp
-/** About the height of the media player with its spacing. */
-private val MediaHeightEstimate = 200.dp
 
 private fun isTransitioningFromQuickSettingsToShade(
     transitionState: TransitionState,

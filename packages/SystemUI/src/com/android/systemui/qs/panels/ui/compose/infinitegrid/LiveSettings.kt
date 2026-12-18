@@ -57,14 +57,11 @@ fun rememberLiveSetting(key: String, read: (Context) -> Int): Int {
 }
 
 /**
- * "Media player size" of Settings > Graphium > Quick settings, live: [QsMediaPlacement.FULL], the
- * size of four tiles, [QsMediaPlacement.COMPACT], a single row, or [QsMediaPlacement.HIDDEN].
+ * The media player is always a tile of the grid, of four cells: there is no setting for its size
+ * any more, and no player outside the grid.
  */
 @Composable
-fun rememberQsMediaStyle(): Int =
-    rememberLiveSetting(Settings.Secure.QS_MEDIA_STYLE) {
-        android.ext.settings.ExtSettings.QS_MEDIA_STYLE.get(it)
-    }
+fun rememberQsMediaStyle(): Int = com.android.systemui.qs.QsMediaPlacement.FULL
 
 /** [rememberLiveSetting] for an on/off setting. */
 @Composable

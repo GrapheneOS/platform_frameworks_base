@@ -749,39 +749,8 @@ constructor(
                             listening = isListening,
                         )
                     }
-                val Media =
-                    @Composable {
-                        val qqsMediaStyle =
-                            com.android.systemui.qs.panels.ui.compose.infinitegrid
-                                .rememberQsMediaStyle()
-                        if (
-                            viewModel.qqsMediaVisible &&
-                                qqsMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT
-                        ) {
-                            MediaObject(
-                                // In order to have stable constraints passed to the AndroidView
-                                // during expansion (available height changing due to squishiness),
-                                // We always allow the media here to be as tall as it wants.
-                                // (b/383085298)
-                                modifier = Modifier.requiredHeightIn(max = Dp.Infinity),
-                                mediaHost = viewModel.qqsMediaHost,
-                                mediaPresentationStyle =
-                                    if (qqsMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT) {
-                                        MediaPresentationStyle.Compact
-                                    } else if (viewModel.qqsMediaInRow) {
-                                        MediaPresentationStyle.Compressed
-                                    } else {
-                                        MediaPresentationStyle.Default
-                                    },
-                                onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
-                                mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                behavior = viewModel.qqsMediaUiBehavior,
-                                visible = isListening,
-                                location = Media.Location.SHADE,
-                                expansion = { viewModel.expansionState.progress },
-                            )
-                        }
-                    }
+                // The media player is a tile of the grid, not a part of the panel layout.
+                val Media = @Composable {}
 
                 if (viewModel.isQsEnabled) {
                     Box(
@@ -802,7 +771,7 @@ constructor(
                             QuickQuickSettingsLayout(
                                 tiles = Tiles,
                                 media = Media,
-                                mediaInRow = viewModel.qqsMediaInRow,
+                                mediaInRow = false,
                             )
                         }
                     }
@@ -892,34 +861,8 @@ constructor(
                                     )
                                 }
                             }
-                        val Media =
-                            @Composable {
-                                // "Media player size" (Graphium > Extra features).
-                                val mediaStyle =
-                                    com.android.systemui.qs.panels.ui.compose.infinitegrid
-                                        .rememberLiveSetting(
-                                            android.provider.Settings.Secure.QS_MEDIA_STYLE
-                                        ) {
-                                            android.ext.settings.ExtSettings.QS_MEDIA_STYLE.get(it)
-                                        }
-                                if (
-                                    viewModel.qsMediaVisible &&
-                                        mediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT
-                                ) {
-                                    MediaObject(
-                                        mediaHost = viewModel.qsMediaHost,
-                                        mediaViewModelFactory = viewModel.mediaViewModelFactory,
-                                        mediaPresentationStyle =
-                                            if (mediaStyle == 1) MediaPresentationStyle.Compact
-                                            else MediaPresentationStyle.Default,
-                                        onSwipeToDismiss = viewModel::onMediaSwipeToDismiss,
-                                        behavior = viewModel.qsMediaUiBehavior,
-                                        visible = isListening,
-                                        location = Media.Location.QS,
-                                        expansion = { viewModel.expansionState.progress },
-                                    )
-                                }
-                            }
+                        // The media player is a tile of the grid, not a part of the panel layout.
+                        val Media = @Composable {}
                         Box(
                             modifier =
                                 Modifier.fillMaxWidth()
@@ -935,7 +878,7 @@ constructor(
                                 brightness = {},
                                 tiles = TileGrid,
                                 media = Media,
-                                mediaInRow = viewModel.qsMediaInRow,
+                                mediaInRow = false,
                             )
                         }
                     }

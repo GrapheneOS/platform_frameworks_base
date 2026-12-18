@@ -373,20 +373,21 @@ constructor(
             listState.updateTiles(gridTiles, largeTiles, shapes)
         }
 
-        // Until the user touches the media player tile, it is there and at the end of the tiles.
+        // Until the user touches the media player tile, it is there and first,
+        // so it takes the cells beside the first folder.
         // Reading the stored flag here, as the tiles may change while editing
-        val keepMediaLast = {
+        val keepMediaFirst = {
             if (!viewModel.shapesInteractor.isMediaTileTouched()) {
                 val specs = currentTiles.map { it.tileSpec }
                 val media = MediaPlayerTile.TILE
                 if (media !in specs) {
-                    onAddTile(media, specs.size)
-                } else if (specs.last() != media) {
-                    onSetTiles(specs.filter { it != media } + media)
+                    onAddTile(media, 0)
+                } else if (specs.first() != media) {
+                    onSetTiles(listOf(media) + specs.filter { it != media })
                 }
             }
         }
-        LaunchedEffect(listState) { keepMediaLast() }
+        LaunchedEffect(listState) { keepMediaFirst() }
 
         DefaultEditTileGrid(
             listState = listState,
@@ -395,7 +396,7 @@ constructor(
             scrollState = scrollState,
             snapshotViewModel = snapshotViewModel,
             onStopEditing = {
-                keepMediaLast()
+                keepMediaFirst()
                 onStopEditing()
             },
             topBarActions = actions,

@@ -26,13 +26,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * Puts the media player tile at the end of the tiles, once, also for a list of tiles that was
+ * Puts the media player tile first, once: it takes the 2 x 2 cells beside the first folder. It is added once, also for a list of tiles that was
  * saved before the tile existed. If it is removed afterwards, it stays removed.
  */
 @SysUISingleton
 class MediaPlayerAutoAddable @Inject constructor() : AutoAddable {
     override fun autoAddSignal(userId: Int): Flow<AutoAddSignal> =
-        flowOf(AutoAddSignal.Add(MediaPlayerTile.TILE))
+        flowOf(AutoAddSignal.Add(MediaPlayerTile.TILE, 0))
 
     override val autoAddTracking: AutoAddTracking
         get() = AutoAddTracking.IfNotAdded(MediaPlayerTile.TILE)
