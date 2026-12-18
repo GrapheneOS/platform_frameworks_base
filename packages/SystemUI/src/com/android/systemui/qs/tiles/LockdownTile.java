@@ -110,6 +110,16 @@ public class LockdownTile extends QSTileImpl<BooleanState> {
 
     @Override
     protected void handleClick(@Nullable Expandable expandable) {
+        switchLockdown();
+    }
+
+    /** The icon and the text switch it the same way: the tile is a two target tile in looks only. */
+    @Override
+    protected void handleSecondaryClick(@Nullable Expandable expandable) {
+        switchLockdown();
+    }
+
+    private void switchLockdown() {
         if (isActive()) {
             // turning it off restores radios and sensors: unlock first
             mActivityStarter.postQSRunnableDismissingKeyguard(() -> mHandler.post(this::toggle));
@@ -127,7 +137,12 @@ public class LockdownTile extends QSTileImpl<BooleanState> {
     protected void handleUpdateState(BooleanState state, Object arg) {
         state.value = isActive();
         state.label = getTileLabel();
-        state.icon = maybeLoadResourceIcon(R.drawable.ic_qs_lockdown);
+        // An open padlock while it is off, a closed one while it is on
+        state.icon = maybeLoadResourceIcon(state.value
+                ? R.drawable.ic_qs_lockdown_on
+                : R.drawable.ic_qs_lockdown_off);
+        // Like the modes tile: the tile is glass, and only the icon is filled while it is on
+        state.handlesSecondaryClick = true;
         state.expandedAccessibilityClassName = Switch.class.getName();
         state.contentDescription = state.label;
         state.state = state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;

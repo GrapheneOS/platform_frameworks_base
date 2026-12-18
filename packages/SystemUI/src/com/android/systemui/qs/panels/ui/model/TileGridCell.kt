@@ -73,13 +73,13 @@ data class SpacerGridCell(
  *
  * Packs the tiles with their width and height, and fills each free cell with a [SpacerGridCell]
  *
- * @param folder The cells the folder takes, or null without folder
+ * @param folders The cells that the folders take
  */
 fun List<SizedTile<EditTileViewModel>>.toGridCells(
     columns: Int,
-    folder: TileSlot? = null,
+    folders: List<TileSlot> = emptyList(),
 ): List<GridCell> {
-    val packer = TilePacker(columns, folder)
+    val packer = TilePacker(columns, folders)
     val tileCells = map {
         val slot = packer.place(TileSize(it.width, it.height))
         TileGridCell(
@@ -91,7 +91,11 @@ fun List<SizedTile<EditTileViewModel>>.toGridCells(
         )
     }
     // The rows of the folder are there even with no tile beside it
-    val rows = maxOf(tileCells.maxOfOrNull { it.row + it.height } ?: 0, folder?.let { it.row + it.height } ?: 0)
+    val rows =
+        maxOf(
+            tileCells.maxOfOrNull { it.row + it.height } ?: 0,
+            folders.maxOfOrNull { it.row + it.height } ?: 0,
+        )
     val spacers = buildList {
         for (row in 0 until rows) {
             for (column in 0 until columns) {

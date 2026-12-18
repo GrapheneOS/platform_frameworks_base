@@ -29,8 +29,10 @@ import com.android.systemui.statusbar.pipeline.airplane.data.repository.Airplane
 import com.android.systemui.statusbar.pipeline.shared.ui.model.WifiToggleState
 import com.android.systemui.statusbar.pipeline.wifi.domain.interactor.WifiInteractor
 import com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel
+import com.android.systemui.statusbar.pipeline.wifi.ui.WifiLink
 import com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiIcon
 import com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiTileIconModel
+import com.android.systemui.statusbar.pipeline.wifi.ui.wifiLinkFlow
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -67,7 +69,27 @@ constructor(
         triggers: Flow<DataUpdateTrigger>,
     ): Flow<WifiTileModel> = tileData()
 
+    /** The tile, along with what Wi-Fi is busy with. */
     fun tileData(): Flow<WifiTileModel> =
+        combine(networkTileData(), wifiLinkFlow(context)) { model, link ->
+            when {
+                model.isRestricted -> model
+                link == WifiLink.TURNING_ON ->
+                    busyModel(R.string.quick_settings_bluetooth_secondary_label_transient)
+                link == WifiLink.CONNECTING -> busyModel(R.string.quick_settings_connecting)
+                link == WifiLink.JUST_CONNECTED && model is WifiTileModel.Active ->
+                    model.copy(icon = WifiTileIconModel(R.drawable.qs_wifi_connected))
+                else -> model
+            }
+        }
+
+    private fun busyModel(labelRes: Int) =
+        WifiTileModel.Active(
+            icon = WifiTileIconModel(R.drawable.ic_wifi_connecting),
+            secondaryLabel = context.getString(labelRes),
+        )
+
+    private fun networkTileData(): Flow<WifiTileModel> =
         combine(
             wifiInteractor.wifiToggleState,
             wifiInteractor.isEnabled,
@@ -114,9 +136,10 @@ constructor(
                 )
             }
 
+            // On, without a network
             WifiTileModel.Active(
-                icon = WifiTileIconModel(WifiIcons.WIFI_FULL_ICONS[4]),
-                secondaryLabel = null,
+                icon = WifiTileIconModel(R.drawable.ic_qs_wifi_disconnected),
+                secondaryLabel = context.getString(R.string.qs_wifi_on),
                 isRestricted = false,
             )
         }

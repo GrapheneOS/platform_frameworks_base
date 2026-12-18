@@ -72,6 +72,17 @@ data class QsFolderModel(
     }
 
     companion object {
+        /**
+         * Orders [currentTiles] with the grid tiles first and the tiles of all [folders] last, folder
+         * by folder, so that grid positions match positions in the list of current tiles.
+         */
+        fun arrangeAll(folders: List<QsFolderModel>, currentTiles: List<TileSpec>): List<TileSpec> {
+            val current = currentTiles.distinct()
+            val inFolders = folders.flatMap { it.tiles }.toSet()
+            return current.filterNot { it in inFolders } +
+                folders.flatMap { it.tiles }.filter { it in current }
+        }
+
         const val PLACE_COUNT = 4
         const val TILES_PER_PLACE = 4
         const val CAPACITY = PLACE_COUNT * TILES_PER_PLACE

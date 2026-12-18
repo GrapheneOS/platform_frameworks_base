@@ -92,12 +92,12 @@
 
     <!-- The default tiles to display in QuickSettings-->
     <string name="quick_settings_tiles_default" translatable="false">
-        brightness_slider,volume_slider,internet,bt,airplane,hotspot,location,rotation,flashlight,dnd,cast,wallet,alarm,controls,screenrecord,battery
+        brightness_slider,volume_slider,internet,bt,airplane,hotspot,location,rotation,flashlight,dnd,cast,wallet,alarm,controls,screenrecord,battery,media_player
     </string>
 
     <!-- The default tiles to display in QuickSettings after the internet tile split-->
     <string name="quick_settings_tiles_default_split" translatable="false">
-        brightness_slider,volume_slider,wifi,bt,cell,airplane,hotspot,location,rotation,dnd,flashlight,alarm,screenrecord,battery,mictoggle,cameratoggle
+        brightness_slider,volume_slider,wifi,bt,cell,airplane,hotspot,location,rotation,dnd,flashlight,alarm,screenrecord,battery,mictoggle,cameratoggle,media_player
     </string>
 
     <!-- The default tiles that are two rows tall. A tile grows either wider or taller, so don't
@@ -149,7 +149,7 @@
 
     <!-- Tiles native to System UI -->
     <string name="quick_settings_tiles_stock" translatable="false">
-        internet,wifi,bt,flashlight,dnd,modes_dnd,alarm,airplane,controls,wallet,rotation,battery,batteryShare,cast,screenrecord,mictoggle,cameratoggle,location,nfc,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,font_scaling,record_issue,hearing_devices,notes,cell,battery_charging,ime,wireless_connected_displays,camera,usb_tether,bt_tether,data_sim,charge_full,sensors_off,wake_locks,lockdown,auto_brightness,system_cloner,brightness_slider,volume_slider
+        internet,wifi,bt,flashlight,dnd,modes_dnd,alarm,airplane,controls,wallet,rotation,battery,batteryShare,cast,screenrecord,mictoggle,cameratoggle,location,nfc,hotspot,inversion,saver,dark,work,night,reverse,reduce_brightness,qr_code_scanner,onehanded,color_correction,font_scaling,record_issue,hearing_devices,notes,cell,battery_charging,ime,wireless_connected_displays,camera,usb_tether,bt_tether,data_sim,charge_full,sensors_off,wake_locks,lockdown,auto_brightness,system_cloner,brightness_slider,volume_slider,usb_port,media_player
     </string>
 
     <!-- The tiles to display in QuickSettings -->

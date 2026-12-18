@@ -16,6 +16,7 @@
 
 package com.android.systemui.dynamicisland.data.source
 
+import com.android.systemui.res.R
 import android.content.Context
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -65,14 +66,14 @@ constructor(
                 priority = 1000,
                 title = "Dynamic Island",
                 subtitle = "Preview",
-                icon = context.getDrawable(android.R.drawable.ic_dialog_info),
+                icon = context.getDrawable(R.drawable.ic_island_info),
                 progress = 0.4f,
                 ignoreSourceSwitch = true,
                 actions =
                     listOf(
                         IslandAction(
                             "Dismiss",
-                            context.getDrawable(android.R.drawable.ic_menu_close_clear_cancel),
+                            context.getDrawable(R.drawable.ic_island_close),
                         ) {}
                     ),
             )
@@ -87,7 +88,7 @@ constructor(
                     source = IslandSourceType.NOTIFICATIONS,
                     priority = 900,
                     title = "New notification",
-                    icon = context.getDrawable(android.R.drawable.ic_dialog_email),
+                    icon = context.getDrawable(R.drawable.ic_island_mail),
                     ignoreSourceSwitch = true,
                 ),
             )

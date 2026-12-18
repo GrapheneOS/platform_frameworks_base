@@ -16,6 +16,7 @@
 
 package com.android.systemui.dynamicisland.data.source
 
+import com.android.systemui.res.R
 import android.content.Context
 import android.os.SystemClock
 import com.android.systemui.dagger.SysUISingleton
@@ -47,16 +48,16 @@ class DemoIslandSource @Inject constructor(private val context: Context) : Islan
                 IslandSourceType.CALLS ->
                     IslandContent(
                         "demo-call", type, 110, "Alex Morgan", "Incoming call",
-                        icon = icon(android.R.drawable.ic_menu_call), opensFully = true,
+                        icon = icon(R.drawable.ic_island_call), opensFully = true,
                         actions = listOf(
                             IslandAction(
                                 "Decline",
-                                icon(com.android.internal.R.drawable.ic_call_decline),
+                                icon(R.drawable.ic_island_call_end),
                                 IslandActionStyle.Negative,
                             ) { hide(type) },
                             IslandAction(
                                 "Answer",
-                                icon(com.android.internal.R.drawable.ic_call_answer),
+                                icon(R.drawable.ic_island_call),
                                 IslandActionStyle.Positive,
                             ) { hide(type) },
                         ),
@@ -64,43 +65,43 @@ class DemoIslandSource @Inject constructor(private val context: Context) : Islan
                 IslandSourceType.MEDIA ->
                     IslandContent(
                         "demo-media", type, 50, "Demo track", "Demo artist",
-                        icon = icon(android.R.drawable.ic_media_play), progress = 0.4f,
+                        icon = icon(R.drawable.ic_island_play), progress = 0.4f,
                         animation = IslandAnimation.Music,
                         longRunning = true,
                         actions = listOf(
-                            action("Previous", android.R.drawable.ic_media_previous) {},
-                            action("Pause", android.R.drawable.ic_media_pause) {},
-                            action("Next", android.R.drawable.ic_media_next) {},
+                            action("Previous", R.drawable.ic_island_prev) {},
+                            action("Pause", R.drawable.ic_island_pause) {},
+                            action("Next", R.drawable.ic_island_next) {},
                         ),
                     )
                 IslandSourceType.TIMER_ALARM ->
                     IslandContent(
                         "demo-timer", type, 80, "Timer", "Kitchen",
-                        icon = icon(android.R.drawable.ic_lock_idle_alarm),
+                        icon = icon(R.drawable.ic_island_alarm),
                         chronometerBase = now + 5 * 60_000L, countDown = true,
-                        actions = listOf(action("Stop", android.R.drawable.ic_menu_close_clear_cancel) {
+                        actions = listOf(action("Stop", R.drawable.ic_island_close) {
                             hide(type)
                         }),
                     )
                 IslandSourceType.CHARGING ->
                     IslandContent(
                         "demo-charging", type, 30, "Charging", "82%",
-                        icon = icon(android.R.drawable.ic_lock_idle_charging), progress = 0.82f,
+                        icon = icon(R.drawable.ic_island_bolt), progress = 0.82f,
                         animation = IslandAnimation.Charging, shortLabel = "82%",
                     )
                 IslandSourceType.PRIVACY_RECORDING ->
                     IslandContent(
                         "demo-recording", type, 90, "Screen recording", "Tap to stop",
-                        icon = icon(android.R.drawable.ic_menu_camera), chronometerBase = now,
+                        icon = icon(R.drawable.ic_island_camera), chronometerBase = now,
                     )
                 IslandSourceType.NOTIFICATIONS ->
                     IslandContent(
                         "demo-notification", type, 35, "Downloading update.zip", "42% · 3 min left",
-                        icon = icon(android.R.drawable.stat_sys_download), progress = 0.42f,
+                        icon = icon(R.drawable.ic_island_download), progress = 0.42f,
                         shortLabel = "42%",
                         actions = listOf(
-                            action("Pause", android.R.drawable.ic_media_pause) {},
-                            action("Cancel", android.R.drawable.ic_menu_close_clear_cancel) {
+                            action("Pause", R.drawable.ic_island_pause) {},
+                            action("Cancel", R.drawable.ic_island_close) {
                                 hide(type)
                             },
                         ),

@@ -44,6 +44,10 @@ data class TileViewModel(private val tile: QSTile, val spec: TileSpec, val expan
     val currentState: QSTile.State
         get() = tile.state
 
+    /** The tile itself, for those drawn with controls of their own. */
+    val qsTile: QSTile
+        get() = tile
+
     /**
      * Callback for the tile's main click, i.e. the primary function of the tile.
      *

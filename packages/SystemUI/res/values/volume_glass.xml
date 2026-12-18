@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The volume panel wears the glass of the home screen dock: keep in step with graphium_glass_*
+     in Launcher3. -->
+<resources>
+    <color name="volume_glass_fill_start">#4DFFFFFF</color>
+    <color name="volume_glass_fill_end">#26DCE6F5</color>
+    <color name="volume_glass_stroke">#6BFFFFFF</color>
+    <!-- Behind the items on the glass -->
+    <color name="volume_glass_item">#1F000000</color>
+    <!-- Under the glass where there is no blur -->
+    <color name="volume_glass_solid">#FFE4E7EE</color>
+</resources>

@@ -60,7 +60,7 @@ constructor(
                 is TextFeedbackModel.NoFeedback -> TextFeedbackViewModel.NoFeedback
                 is TextFeedbackModel.TextFeedback ->
                     TextFeedbackViewModel.LoadedTextFeedback(
-                        text = context.getString(nameResId),
+                        text = text ?: context.getString(nameResId),
                         icon =
                             Icon.Loaded(
                                 context.getDrawable(iconResId)!!.also {

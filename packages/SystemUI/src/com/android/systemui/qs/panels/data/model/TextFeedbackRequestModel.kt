@@ -22,5 +22,5 @@ sealed interface TextFeedbackRequestModel {
 
     data object NoFeedback : TextFeedbackRequestModel
 
-    data class FeedbackForTile(val tile: TileSpec) : TextFeedbackRequestModel
+    data class FeedbackForTile(val tile: TileSpec, val text: String? = null) : TextFeedbackRequestModel
 }

@@ -37,7 +37,9 @@ import com.android.systemui.statusbar.pipeline.shared.ui.model.InternetTileModel
 import com.android.systemui.statusbar.pipeline.shared.ui.model.SignalIcon
 import com.android.systemui.statusbar.pipeline.wifi.domain.interactor.WifiInteractor
 import com.android.systemui.statusbar.pipeline.wifi.shared.model.WifiNetworkModel
+import com.android.systemui.statusbar.pipeline.wifi.ui.WifiLink
 import com.android.systemui.statusbar.pipeline.wifi.ui.model.WifiIcon
+import com.android.systemui.statusbar.pipeline.wifi.ui.wifiLinkFlow
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -270,9 +272,43 @@ constructor(
             }
         }
 
+    /** Shows what Wi-Fi is busy with, even while another connection still carries the data */
+    private val busyWifiModelProvider: Flow<InternetTileModel> =
+        combine(
+            activeModelProvider,
+            wifiLinkFlow(context),
+            connectivityRepository.resolvedConnections,
+        ) { model, link, connections ->
+            when {
+                connections.ethernet.isDefault -> model
+                link == WifiLink.TURNING_ON ->
+                    busyWifiModel(R.string.quick_settings_bluetooth_secondary_label_transient)
+                link == WifiLink.CONNECTING -> busyWifiModel(R.string.quick_settings_connecting)
+                link == WifiLink.JUST_CONNECTED &&
+                    connections.wifi.isDefault &&
+                    model is InternetTileModel.Active ->
+                    model.copy(icon = null, iconId = R.drawable.qs_wifi_connected)
+                else -> model
+            }
+        }
+
+    private fun busyWifiModel(labelRes: Int): InternetTileModel {
+        val secondary = context.getString(labelRes)
+        return InternetTileModel.Active(
+            secondaryTitle = secondary,
+            iconId = R.drawable.ic_wifi_connecting,
+            stateDescription = ContentDescription.Loaded(secondary),
+            contentDescription = ContentDescription.Loaded("$internetLabel,$secondary"),
+        )
+    }
+
     /** Consumable flow describing the correct state for the InternetTile */
     val tileModel: StateFlow<InternetTileModel> =
-        activeModelProvider.stateIn(scope, SharingStarted.WhileSubscribed(), notConnectedFlow.value)
+        busyWifiModelProvider.stateIn(
+            scope,
+            SharingStarted.WhileSubscribed(),
+            notConnectedFlow.value,
+        )
 
     companion object {
         val NOT_CONNECTED_NETWORKS_UNAVAILABLE =

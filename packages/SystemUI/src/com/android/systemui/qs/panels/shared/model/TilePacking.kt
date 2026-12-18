@@ -30,15 +30,15 @@ data class TileSlot(val row: Int, val column: Int, val width: Int, val height: I
  * found after the start of the one before it. Reading the grid row by row therefore gives the tiles
  * in their order, and rows beside tall tiles are filled.
  *
- * @param reserved cells taken by something else
+ * @param reserved cells taken by something else, the folders
  */
-class TilePacker(private val columns: Int, private val reserved: TileSlot? = null) {
+class TilePacker(private val columns: Int, private val reserved: List<TileSlot> = emptyList()) {
     private val placed = mutableListOf<TileSlot>()
     private var row = 0
     private var column = 0
 
     fun isFree(cellRow: Int, cellColumn: Int): Boolean =
-        reserved?.covers(cellRow, cellColumn) != true &&
+        reserved.none { it.covers(cellRow, cellColumn) } &&
             placed.none { it.covers(cellRow, cellColumn) }
 
     fun place(size: TileSize): TileSlot {
@@ -62,7 +62,11 @@ class TilePacker(private val columns: Int, private val reserved: TileSlot? = nul
         }
 }
 
-fun packTiles(sizes: List<TileSize>, columns: Int, reserved: TileSlot? = null): List<TileSlot> {
+fun packTiles(
+    sizes: List<TileSize>,
+    columns: Int,
+    reserved: List<TileSlot> = emptyList(),
+): List<TileSlot> {
     val packer = TilePacker(columns, reserved)
     return sizes.map { packer.place(it) }
 }
@@ -76,7 +80,7 @@ fun <T> packIntoPages(
     sizeOf: (T) -> TileSize,
     columns: Int,
     rows: Int,
-    reserved: TileSlot? = null,
+    reserved: List<TileSlot> = emptyList(),
 ): List<List<T>> {
     val pages = mutableListOf<List<T>>()
     var page = mutableListOf<T>()
@@ -84,7 +88,7 @@ fun <T> packIntoPages(
     for (item in items) {
         val slot = packer.place(sizeOf(item))
         val isBelowPage = slot.row + slot.height > rows
-        val isPageUsed = page.isNotEmpty() || (pages.isEmpty() && reserved != null)
+        val isPageUsed = page.isNotEmpty() || (pages.isEmpty() && reserved.isNotEmpty())
         if (isBelowPage && isPageUsed) {
             pages.add(page)
             page = mutableListOf()
@@ -93,7 +97,7 @@ fun <T> packIntoPages(
         }
         page.add(item)
     }
-    if (page.isNotEmpty() || (pages.isEmpty() && reserved != null)) {
+    if (page.isNotEmpty() || (pages.isEmpty() && reserved.isNotEmpty())) {
         pages.add(page)
     }
     return pages
@@ -111,4 +115,38 @@ fun folderSlot(columns: Int, row: Int = 0, column: Int = 0): TileSlot {
         width,
         2,
     )
+}
+
+/** The most folders there are. The first one is the one that was always there. */
+const val MAX_FOLDERS = 3
+
+/**
+ * The cells of each folder that is on, in order, kept inside the grid. [folders] has a place for
+ * each of the [MAX_FOLDERS], and the ones that are off are left out.
+ */
+fun folderSlots(columns: Int, folders: List<QsFolderModel>): List<TileSlot> =
+    folders.filter { it.enabled }.map { folderSlot(columns, it.row, it.column) }
+
+/** Whether two slots take some of the same cells. */
+fun TileSlot.overlaps(other: TileSlot): Boolean =
+    row < other.row + other.height &&
+        other.row < row + height &&
+        column < other.column + other.width &&
+        other.column < column + width
+
+/**
+ * Where a folder that is added goes: the last free place, so that it lands after the others and
+ * below the tiles, as far down and to the end as the first page allows. Null when no place is left.
+ *
+ * @param taken the cells of the folders that are already there
+ */
+fun lastFreeFolderSlot(columns: Int, taken: List<TileSlot>): TileSlot? {
+    val width = minOf(2, columns)
+    for (row in MAX_FOLDER_ROW downTo 0) {
+        for (column in (columns - width) downTo 0) {
+            val slot = TileSlot(row, column, width, 2)
+            if (taken.none { it.overlaps(slot) }) return slot
+        }
+    }
+    return null
 }

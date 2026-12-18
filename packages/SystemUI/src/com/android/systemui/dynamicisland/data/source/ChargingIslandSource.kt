@@ -108,7 +108,7 @@ constructor(
                     title = context.getString(R.string.dynamic_island_charging),
                     subtitle = levelText(level, mode),
                     shortLabel = "$level%",
-                    icon = context.getDrawable(android.R.drawable.ic_lock_idle_charging),
+                    icon = context.getDrawable(R.drawable.ic_island_bolt),
                     progress = level / 100f,
                     actions = actions,
                     animation = IslandAnimation.Charging,

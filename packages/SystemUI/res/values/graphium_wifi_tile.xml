@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 GraphiumOS. Licensed under the Apache License, Version 2.0 -->
+<resources>
+    <!-- Wi-Fi is on but not connected to a network -->
+    <string name="qs_wifi_on">On</string>
+</resources>

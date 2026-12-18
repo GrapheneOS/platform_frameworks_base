@@ -29,6 +29,17 @@ object SliderTiles {
     fun isSlider(spec: TileSpec): Boolean = spec == BRIGHTNESS || spec == VOLUME
 }
 
+const val MEDIA_MIN_WIDTH = 2
+const val MEDIA_MAX_WIDTH = 4
+
+/** The media player, a tile of 2 to 4 cells wide and 1 or 2 high that holds the player of Quick Settings. */
+object MediaPlayerTile {
+    const val SPEC = "media_player"
+    val TILE: TileSpec = TileSpec.create(SPEC)
+
+    fun isMedia(spec: TileSpec): Boolean = spec == TILE
+}
+
 /**
  * What the user chose about the height of tiles. Whether a tile is wide is kept in the set of large
  * tiles. A tile grows in one direction at a time.
@@ -36,19 +47,35 @@ object SliderTiles {
  * @param tall tiles that grow in height
  * @param long sliders that are four cells long instead of two
  */
-data class TileShapes(val tall: Set<TileSpec> = emptySet(), val long: Set<TileSpec> = emptySet()) {
+data class TileShapes(
+    val tall: Set<TileSpec> = emptySet(),
+    val long: Set<TileSpec> = emptySet(),
+    /** How many cells wide the media player is: 2, 3 or 4. It is always 2 cells high. */
+    val mediaWidth: Int = MEDIA_MIN_WIDTH,
+    /** How many cells high the media player is: 1 or 2. */
+    val mediaHeight: Int = 2,
+) {
     fun isTall(spec: TileSpec): Boolean = spec in tall
 
     fun isLong(spec: TileSpec): Boolean = spec in long
 
     fun with(spec: TileSpec, isTall: Boolean, isLong: Boolean): TileShapes =
-        TileShapes(
+        copy(
             tall = if (isTall) tall + spec else tall - spec,
             long = if (isLong) long + spec else long - spec,
         )
 
+    /** The media player is 2 or 4 cells wide: anything between goes to the nearer one. */
+    fun withMediaWidth(width: Int): TileShapes =
+        copy(mediaWidth = if (width >= 3) MEDIA_MAX_WIDTH else MEDIA_MIN_WIDTH)
+
+    fun withMediaHeight(height: Int): TileShapes = copy(mediaHeight = height.coerceIn(1, 2))
+
     fun sizeOf(spec: TileSpec, isLarge: Boolean, largeSpan: Int): TileSize =
-        if (SliderTiles.isSlider(spec)) {
+        if (MediaPlayerTile.isMedia(spec)) {
+            // 2 x 2 or 2 x 4: always 2 high, and 2 or 4 wide
+            TileSize(if (mediaWidth >= 3) MEDIA_MAX_WIDTH else MEDIA_MIN_WIDTH, 2)
+        } else if (SliderTiles.isSlider(spec)) {
             val length = if (isLong(spec)) 4 else 2
             if (isTall(spec)) TileSize(1, length) else TileSize(length)
         } else if (isTall(spec)) {

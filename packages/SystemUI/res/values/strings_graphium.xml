@@ -110,6 +110,7 @@
 
     <!-- Quick Settings folder -->
     <string name="qs_folder_add">Add folder</string>
+    <string name="qs_folder_number">Folder %1$d</string>
     <string name="qs_folder_remove">Remove folder</string>
     <string name="qs_folder_hint">Drag tiles into the folder</string>
     <string name="qs_folder_full_hint">Folder is full</string>

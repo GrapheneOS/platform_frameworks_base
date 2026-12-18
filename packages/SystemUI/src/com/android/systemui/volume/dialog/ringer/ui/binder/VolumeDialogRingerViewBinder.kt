@@ -56,9 +56,9 @@ import com.android.systemui.volume.dialog.ringer.ui.viewmodel.RingerViewModelSta
 import com.android.systemui.volume.dialog.ringer.ui.viewmodel.VolumeDialogRingerDrawerViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
 import com.android.systemui.volume.dialog.ui.utils.GlassPaneDrawable
-import com.android.systemui.volume.dialog.ui.utils.VolumeGlassItemColor
+import com.android.systemui.volume.dialog.ui.utils.volumeFillColor
 import com.android.systemui.volume.dialog.ui.utils.suspendAnimate
-import com.android.systemui.volume.dialog.ui.utils.volumeGlassColor
+import com.android.systemui.volume.dialog.ui.utils.volumeOnFillColor
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -125,12 +125,22 @@ constructor(
         val unselectedButtonUiModel =
             RingerButtonUiModel.getUnselectedButton(view.context).let {
                 if (viewModel.isVolumeDialogVertical) {
-                    it.copy(backgroundColor = VolumeGlassItemColor)
+                    it.copy(backgroundColor = view.context.getColor(R.color.volume_glass_item))
                 } else {
                     it
                 }
             }
-        val selectedButtonUiModel = RingerButtonUiModel.getSelectedButton(view.context)
+        val selectedButtonUiModel =
+            RingerButtonUiModel.getSelectedButton(view.context).let {
+                if (viewModel.isVolumeDialogVertical) {
+                    it.copy(
+                        tintColor = volumeOnFillColor(view.context),
+                        backgroundColor = volumeFillColor(view.context),
+                    )
+                } else {
+                    it
+                }
+            }
         val volumeDialogBgSmallRadius =
             view.context.resources.getDimensionPixelSize(
                 R.dimen.volume_dialog_background_square_corner_radius
@@ -350,7 +360,7 @@ constructor(
         if (viewModel.showBlur) {
             val layers = (background as LayerDrawable)
             (layers.getDrawable(0) as BackgroundBlurDrawable).setVisible(supported, false)
-            (layers.getDrawable(1) as GradientDrawable).setColor(volumeGlassColor(context, supported))
+            (layers.getDrawable(1) as GlassPaneDrawable).setBlurred(supported)
         }
     }
 
@@ -495,12 +505,16 @@ constructor(
             setBackgroundResource(R.drawable.volume_drawer_selection_bg)
             setColorFilter(context.getColor(internalR.color.materialColorOnPrimary))
             background = background.mutate()
+            if (viewModel.isVolumeDialogVertical) {
+                backgroundShape().setColor(volumeFillColor(context))
+                setColorFilter(volumeOnFillColor(context))
+            }
         } else if (!isAnimated) {
             setBackgroundResource(R.drawable.volume_ringer_item_bg)
             setColorFilter(context.getColor(internalR.color.materialColorOnSurface))
             background = background.mutate()
             if (viewModel.isVolumeDialogVertical) {
-                backgroundShape().setColor(VolumeGlassItemColor)
+                backgroundShape().setColor(context.getColor(R.color.volume_glass_item))
             }
         }
         setOnClickListener {
@@ -604,7 +618,6 @@ constructor(
                     context.resources
                         .getDimensionPixelSize(R.dimen.volume_dialog_background_corner_radius)
                         .toFloat()
-                setColor(volumeGlassColor(context, false))
             }
         // Clear everything drawn underneath this drawable, for overlapping panes not to add up
         surfaceEffect.setXfermode(PorterDuffXfermode(PorterDuff.Mode.SRC))

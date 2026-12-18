@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 GraphiumOS. Licensed under the Apache License, Version 2.0 -->
+<resources>
+    <string name="qs_media_player_label">Media player</string>
+    <string name="qs_media_tile_empty">Nothing is playing</string>
+    <string name="qs_media_tile_empty_hint">What you play shows up here</string>
+    <string name="qs_usb_port_label">USB-C port</string>
+    <string name="qs_usb_port_off">Off</string>
+    <string name="qs_usb_port_charging">Charging-only</string>
+    <string name="qs_usb_port_locked">Charging-only when locked</string>
+    <string name="qs_usb_port_locked_afu">Charging-only when locked, except before first unlock</string>
+    <string name="qs_usb_port_on">On</string>
+    <!-- Titles of the mode tiles in the dialog -->
+    <string name="qs_usb_port_off_title">Off</string>
+    <string name="qs_usb_port_charging_title">Charging only</string>
+    <string name="qs_usb_port_locked_title">Charging only when locked</string>
+    <string name="qs_usb_port_locked_afu_title">When locked, and until first unlock</string>
+    <string name="qs_usb_port_on_title">Data on</string>
+    <!-- A few words in the footer of Quick Settings, after the port was switched -->
+    <string name="qs_usb_port_feedback_off">USB-C off</string>
+    <string name="qs_usb_port_feedback_charging">USB-C: charging only</string>
+    <string name="qs_usb_port_feedback_locked">USB-C: charging only when locked</string>
+    <string name="qs_usb_port_feedback_locked_afu">USB-C: locked, until first unlock</string>
+    <string name="qs_usb_port_feedback_on">USB-C: data on</string>
+    <string name="qs_usb_port_feedback_on_timer">USB-C: data on for %1$d min</string>
+    <string name="qs_usb_port_current">Current mode</string>
+    <string name="qs_usb_port_on_summary_timer">Data is on, and turns off after %1$d min</string>
+    <string name="qs_usb_port_timer_hint">Pick a timer when data is on</string>
+    <!-- Short names for the segments of a large tile -->
+    <string name="qs_usb_port_off_short">Off</string>
+    <string name="qs_usb_port_charging_short">Chg</string>
+    <string name="qs_usb_port_locked_short">Lock</string>
+    <string name="qs_usb_port_locked_afu_short">AFU</string>
+    <string name="qs_usb_port_on_short">On</string>
+    <string name="qs_usb_port_timer_title">Turn data off after</string>
+    <string name="qs_usb_port_timer_never">Never</string>
+    <string name="qs_usb_port_timer_minutes">%1$d min</string>
+    <string name="qs_usb_port_timer_left">Turns off data in %1$s</string>
+    <string name="qs_usb_port_done">Done</string>
+    <string name="qs_usb_port_switching">Switching…</string>
+    <string name="qs_usb_port_modes_title">Mode</string>
+    <string name="qs_usb_port_confirm">Confirm your screen lock to switch to: %1$s</string>
+    <string name="qs_usb_port_off_summary">No data and no charging devices</string>
+    <string name="qs_usb_port_charging_summary">Only charging, data is always off</string>
+    <string name="qs_usb_port_locked_summary">Data only while unlocked</string>
+    <string name="qs_usb_port_locked_afu_summary">Like the one before, and data stays off until the first unlock</string>
+    <string name="qs_usb_port_on_summary">Data is always on, least secure</string>
+</resources>

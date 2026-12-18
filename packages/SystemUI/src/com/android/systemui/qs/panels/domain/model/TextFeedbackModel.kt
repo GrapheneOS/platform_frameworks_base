@@ -22,7 +22,12 @@ sealed interface TextFeedbackModel {
 
     data object NoFeedback : TextFeedbackModel
 
-    data class TextFeedback(val nameResId: Int, val iconResId: Int) : TextFeedbackModel
+    data class TextFeedback(
+        val nameResId: Int,
+        val iconResId: Int,
+        /** Shown instead of the name of the tile, when it has to say more than that. */
+        val text: String? = null,
+    ) : TextFeedbackModel
 
     data class LoadedTextFeedback(val label: String, val icon: Icon.Loaded) : TextFeedbackModel
 }

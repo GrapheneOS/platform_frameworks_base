@@ -31,7 +31,11 @@ import com.android.systemui.qs.tiles.base.shared.model.QSTileConfigProvider
 import com.android.systemui.settings.UserTracker
 import javax.inject.Inject
 import kotlin.time.Duration.Companion.seconds
+import com.android.systemui.qs.tiles.UsbPortState
+import com.android.systemui.qs.tiles.UsbPortTile
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -80,6 +84,7 @@ constructor(
                                 TextFeedbackModel.TextFeedback(
                                     nameResId = config.uiConfig.labelRes,
                                     iconResId = config.uiConfig.iconRes,
+                                    text = it.text,
                                 )
                             }
                             else -> TextFeedbackModel.NoFeedback
@@ -113,7 +118,15 @@ constructor(
     }
 
     override suspend fun onActivated() {
-        repository.activate()
+        coroutineScope {
+            // The USB-C port tile says what the port was switched to, in a few words
+            launch {
+                UsbPortState.feedback.collect {
+                    repository.setTextFeedback(TileSpec.create(UsbPortTile.TILE_SPEC), it)
+                }
+            }
+            repository.activate()
+        }
     }
 
     companion object {

@@ -30,6 +30,8 @@ import com.android.systemui.log.LogBuffer
 import com.android.systemui.log.core.Logger
 import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
 import com.android.systemui.qs.panels.shared.model.PanelsLog
+import com.android.systemui.qs.panels.shared.model.MAX_FOLDERS
+import com.android.systemui.qs.panels.shared.model.MEDIA_MIN_WIDTH
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.QsShadeComponent
 import com.android.systemui.qs.panels.shared.model.QsShadeComponentOrdering
@@ -121,6 +123,15 @@ constructor(
             }
             .flowOn(backgroundDispatcher)
 
+    /** The second and third folder of the current user. They are off until they are added. */
+    val extraFolders: Flow<List<QsFolderModel>> =
+        combine(backupRestorationEvents, userRepository.selectedUserInfo, ::Pair)
+            .flatMapLatest { (_, userInfo) ->
+                val prefs = getSharedPrefs(userInfo.id)
+                prefs.observe().emitOnStart().map { prefs.getExtraFolders() }
+            }
+            .flowOn(backgroundDispatcher)
+
     /** The heights of the tiles of the current user. */
     val tileShapes: Flow<TileShapes> =
         combine(backupRestorationEvents, userRepository.selectedUserInfo, ::Pair)
@@ -137,6 +148,8 @@ constructor(
         getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
             putStringSet(TALL_TILES_KEY, shapes.tall.map { it.spec }.toSet())
             putStringSet(LONG_TILES_KEY, shapes.long.map { it.spec }.toSet())
+            putInt(MEDIA_WIDTH_KEY, shapes.mediaWidth)
+            putInt(MEDIA_HEIGHT_KEY, shapes.mediaHeight)
         }
     }
 
@@ -145,6 +158,8 @@ constructor(
         return TileShapes(
             tall = read(TALL_TILES_KEY) ?: defaultShapes.tall,
             long = read(LONG_TILES_KEY) ?: emptySet(),
+            mediaWidth = getInt(MEDIA_WIDTH_KEY, MEDIA_MIN_WIDTH),
+            mediaHeight = getInt(MEDIA_HEIGHT_KEY, 2),
         )
     }
 
@@ -190,8 +205,31 @@ constructor(
             remove(FOLDER_TILES_KEY)
             remove(FOLDER_ROW_KEY)
             remove(FOLDER_COLUMN_KEY)
+            for (index in 1 until MAX_FOLDERS) {
+                remove(folderKey(index, FOLDER_ENABLED_KEY))
+                remove(folderKey(index, FOLDER_TILES_KEY))
+                remove(folderKey(index, FOLDER_ROW_KEY))
+                remove(folderKey(index, FOLDER_COLUMN_KEY))
+            }
             remove(TALL_TILES_KEY)
             remove(LONG_TILES_KEY)
+            remove(MEDIA_WIDTH_KEY)
+            remove(MEDIA_TOUCHED_KEY)
+            remove(MEDIA_HEIGHT_KEY)
+        }
+    }
+
+    /**
+     * Whether the user moved, resized or removed the media player tile. Until then it stays at
+     * the end of the tiles.
+     */
+    fun isMediaTileTouched(): Boolean =
+        getSharedPrefs(userRepository.getSelectedUserInfo().id)
+            .getBoolean(MEDIA_TOUCHED_KEY, false)
+
+    fun setMediaTileTouched() {
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
+            putBoolean(MEDIA_TOUCHED_KEY, true)
         }
     }
 
@@ -206,6 +244,43 @@ constructor(
             putInt(FOLDER_COLUMN_KEY, folder.column)
         }
     }
+
+    fun getExtraFolders(): List<QsFolderModel> =
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).getExtraFolders()
+
+    /** Saves the folder at [index], 1 or 2: the first one is [writeFolder]. */
+    fun writeExtraFolder(index: Int, folder: QsFolderModel) {
+        require(index in 1 until MAX_FOLDERS)
+        getSharedPrefs(userRepository.getSelectedUserInfo().id).edit {
+            putBoolean(folderKey(index, FOLDER_ENABLED_KEY), folder.enabled)
+            putString(
+                folderKey(index, FOLDER_TILES_KEY),
+                folder.tiles.joinToString(SEPARATOR) { it.spec },
+            )
+            putInt(folderKey(index, FOLDER_ROW_KEY), folder.row)
+            putInt(folderKey(index, FOLDER_COLUMN_KEY), folder.column)
+        }
+    }
+
+    private fun SharedPreferences.getExtraFolders(): List<QsFolderModel> =
+        (1 until MAX_FOLDERS).map { index ->
+            val tiles =
+                getString(folderKey(index, FOLDER_TILES_KEY), null)
+                    ?.split(SEPARATOR)
+                    ?.map { TileSpec.create(it) }
+                    ?.filter { it != TileSpec.Invalid }
+                    ?.distinct()
+                    ?.take(QsFolderModel.CAPACITY)
+            QsFolderModel(
+                enabled = getBoolean(folderKey(index, FOLDER_ENABLED_KEY), false),
+                tiles = tiles ?: emptyList(),
+                row = getInt(folderKey(index, FOLDER_ROW_KEY), 0),
+                column = getInt(folderKey(index, FOLDER_COLUMN_KEY), 0),
+            )
+        }
+
+    /** The key of a folder setting: the first folder keeps the names it always had. */
+    private fun folderKey(index: Int, key: String) = "${key}_$index"
 
     private fun SharedPreferences.getFolder(): QsFolderModel {
         val tiles =
@@ -454,6 +529,9 @@ constructor(
         private const val FOLDER_COLUMN_KEY = "folder_column"
         private const val TALL_TILES_KEY = "tall_tiles_specs"
         private const val LONG_TILES_KEY = "long_tiles_specs"
+        private const val MEDIA_WIDTH_KEY = "media_player_width"
+        private const val MEDIA_TOUCHED_KEY = "media_player_touched"
+        private const val MEDIA_HEIGHT_KEY = "media_player_height"
         private const val SLIDER_TILES_PLACED_KEY = "slider_tiles_placed"
         private const val SEPARATOR = ","
         const val FILE_NAME = "quick_settings_prefs"

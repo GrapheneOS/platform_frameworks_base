@@ -28,6 +28,9 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -70,6 +73,7 @@ import com.android.systemui.qs.panels.shared.flags.QsImmediateMouseDrag
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
 import com.android.systemui.qs.panels.shared.model.TileSlot
+import com.android.systemui.qs.panels.shared.model.overlaps
 import com.android.systemui.qs.panels.shared.model.folderSlot
 import com.android.systemui.qs.panels.ui.compose.DragType
 import com.android.systemui.qs.panels.ui.compose.EditTileListState
@@ -113,6 +117,34 @@ class FolderEditorState : FolderDropTarget {
 }
 
 /**
+ * The drop target of all folders: a tile dragged over one of them goes to that one, also when it
+ * moves from one folder straight to another.
+ */
+class FolderDropTargets(private val states: List<FolderEditorState>) : FolderDropTarget {
+    private var active = false
+    private var current: FolderEditorState? = null
+
+    override fun contains(position: Offset): Boolean {
+        val found = states.firstOrNull { it.contains(position) }
+        if (active && found !== current) {
+            current?.onHover(false)
+            found?.onHover(true)
+        }
+        current = found
+        return found != null
+    }
+
+    override fun onHover(isHovered: Boolean) {
+        active = isHovered
+        if (isHovered) current?.onHover(true) else states.forEach { it.onHover(false) }
+    }
+
+    override fun onDrop(tileSpec: TileSpec, position: Offset) {
+        (current ?: states.firstOrNull { it.contains(position) })?.onDrop(tileSpec, position)
+    }
+}
+
+/**
  * The folder in edit mode, at its size in quick settings. Tiles can be dragged within it and to and
  * from the grid, selected to be removed, or placed by tapping while in placement mode. A tile
  * dragged over it is previewed in the spot it would take. Dragging the handle on its top edge, or a
@@ -121,6 +153,10 @@ class FolderEditorState : FolderDropTarget {
  */
 @Composable
 fun QsFolderEditor(
+    folderIndex: Int,
+    otherFolders: List<TileSlot>,
+    isSelected: Boolean,
+    onSelect: () -> Unit,
     state: FolderEditorState,
     tiles: List<EditTileViewModel>,
     listState: EditTileListState,
@@ -173,7 +209,8 @@ fun QsFolderEditor(
                 start.row + (drag.y / rowStep).roundToInt(),
                 start.column + (x / columnStep).roundToInt(),
             )
-        if (snapped != currentSlot) {
+        // Folders do not go over each other
+        if (snapped != currentSlot && otherFolders.none { it.overlaps(snapped) }) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             currentOnPreview(snapped)
         }
@@ -185,7 +222,9 @@ fun QsFolderEditor(
         if (isCancelled) {
             currentOnPreview(start)
         } else if (currentSlot != start) {
-            currentOnEditAction(EditAction.MoveFolder(currentSlot.row, currentSlot.column))
+            currentOnEditAction(
+                EditAction.MoveFolder(currentSlot.row, currentSlot.column, folderIndex)
+            )
         }
     }
 
@@ -239,9 +278,15 @@ fun QsFolderEditor(
             modifier =
                 Modifier.fillMaxSize()
                     .onGloballyPositioned { state.bounds = it.boundsInRoot() }
+                    // A tap on the folder selects it, and shows its handles
+                    .clickable(onClick = onSelect)
                     .border(
-                        2.dp,
-                        MaterialTheme.colorScheme.primary,
+                        if (isSelected) 2.dp else 1.dp,
+                        if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = .25f)
+                        },
                         RoundedCornerShape(EditFolderCornerRadius),
                     )
                     .sysuiResTag(FOLDER_EDITOR_TEST_TAG),
@@ -250,7 +295,8 @@ fun QsFolderEditor(
             val tile = places[place].getOrNull(position)
             val iconSize = if (isSplit) CompactIconSize else CommonTileDefaults.SmallTileIconSize
             when {
-                tile == null -> EmptySlot(index, selectionState, onEditAction, Modifier.fillMaxSize())
+                tile == null ->
+                    EmptySlot(index, folderIndex, selectionState, onEditAction, Modifier.fillMaxSize())
                 tile === incoming -> IncomingSlot(tile, iconSize, Modifier.fillMaxSize())
                 else ->
                     key(tile.tileSpec) {
@@ -270,29 +316,32 @@ fun QsFolderEditor(
                     }
             }
         }
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier =
-                Modifier.align(Alignment.TopCenter)
-                    .size(HandleWidth, HandleHeight)
-                    .clip(RoundedCornerShape(percent = 50))
-                    .background(MaterialTheme.colorScheme.primary)
-                    .semantics { contentDescription = moveLabel }
-                    .pointerInput(columns, columnStep, rowStep, isRtl) {
-                        detectDragGestures(
-                            onDragStart = { startDrag() },
-                            onDragCancel = { endDrag(isCancelled = true) },
-                            onDragEnd = { endDrag(isCancelled = false) },
-                        ) { change, amount ->
-                            change.consume()
-                            dragBy(amount)
-                        }
-                    },
-        ) {
+        // The handles are only there while the folder is selected
+        if (isSelected) {
             Box(
-                Modifier.size(HandleBarWidth, HandleBarHeight)
-                    .background(MaterialTheme.colorScheme.onPrimary, RoundedCornerShape(percent = 50))
-            )
+                contentAlignment = Alignment.Center,
+                modifier =
+                    Modifier.align(Alignment.TopCenter)
+                        .size(HandleWidth, HandleHeight)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(MaterialTheme.colorScheme.primary)
+                        .semantics { contentDescription = moveLabel }
+                        .pointerInput(columns, columnStep, rowStep, isRtl) {
+                            detectDragGestures(
+                                onDragStart = { startDrag() },
+                                onDragCancel = { endDrag(isCancelled = true) },
+                                onDragEnd = { endDrag(isCancelled = false) },
+                            ) { change, amount ->
+                                change.consume()
+                                dragBy(amount)
+                            }
+                        },
+            ) {
+                Box(
+                    Modifier.size(HandleBarWidth, HandleBarHeight)
+                        .background(MaterialTheme.colorScheme.onPrimary, RoundedCornerShape(percent = 50))
+                )
+            }
         }
     }
 }
@@ -326,6 +375,7 @@ private fun IncomingSlot(tile: EditTileViewModel, iconSize: Dp, modifier: Modifi
 @Composable
 private fun EmptySlot(
     slot: Int,
+    folderIndex: Int,
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
     modifier: Modifier = Modifier,
@@ -343,7 +393,7 @@ private fun EmptySlot(
             .thenIf(selectionState.placementEnabled) {
                 Modifier.clickable(onClickLabel = placeLabel) {
                     selectionState.selection?.let {
-                        onEditAction(EditAction.MoveToFolder(it, slot))
+                        onEditAction(EditAction.MoveToFolder(it, slot, folderIndex))
                     }
                     selectionState.exitPlacementMode()
                 }
@@ -353,7 +403,7 @@ private fun EmptySlot(
                 if (selectionState.placementEnabled) {
                     onClick(label = placeLabel) {
                         selectionState.selection?.let {
-                            onEditAction(EditAction.MoveToFolder(it, slot))
+                            onEditAction(EditAction.MoveToFolder(it, slot, folderIndex))
                         }
                         selectionState.exitPlacementMode()
                         true

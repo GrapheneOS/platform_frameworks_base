@@ -465,8 +465,8 @@ constructor(
 
     private fun actionIcon(style: IslandActionStyle, action: Notification.Action): Drawable? =
         when (style) {
-            IslandActionStyle.Positive -> context.getDrawable(com.android.internal.R.drawable.ic_call_answer)
-            IslandActionStyle.Negative -> context.getDrawable(com.android.internal.R.drawable.ic_call_decline)
+            IslandActionStyle.Positive -> context.getDrawable(R.drawable.ic_island_call)
+            IslandActionStyle.Negative -> context.getDrawable(R.drawable.ic_island_call_end)
             IslandActionStyle.Neutral -> action.getIcon()?.loadDrawable(context)
         }
 

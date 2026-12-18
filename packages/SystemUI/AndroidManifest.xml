@@ -705,6 +705,13 @@
         <receiver android:name=".screenshot.SmartActionsReceiver"
                   android:exported="false"/>
 
+        <!-- asks for the screen lock before the USB-C port is opened up, from the Quick Settings tile -->
+        <activity android:name=".qs.tiles.UsbPortConfirmActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop" />
+
         <!-- started from UsbDeviceSettingsManager -->
         <activity android:name=".usb.UsbConfirmActivity"
             android:exported="true"

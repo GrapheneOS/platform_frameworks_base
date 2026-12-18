@@ -5520,6 +5520,7 @@
     <string name="dynamic_island_media_play">Play</string>
     <string name="dynamic_island_media_pause">Pause</string>
     <string name="dynamic_island_media_next">Next</string>
+    <string name="dynamic_island_media_output">Output</string>
 
     <!-- Content description of the status bar icon that says mobile data is turned off -->
     <string name="data_disabled_description">Mobile data is off</string>

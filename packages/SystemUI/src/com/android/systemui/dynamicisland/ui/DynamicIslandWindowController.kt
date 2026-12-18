@@ -27,6 +27,7 @@ import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dynamicisland.IslandPrivacyRouting
 import com.android.systemui.dynamicisland.domain.interactor.DynamicIslandInteractor
+import com.android.systemui.dynamicisland.domain.model.IslandLevel
 import com.android.systemui.dynamicisland.domain.model.IslandUiState
 import com.android.systemui.statusbar.policy.ConfigurationController
 import javax.inject.Inject
@@ -67,6 +68,19 @@ constructor(
                 }
             }
         )
+        // The rest of the status bar gives way to the island: not there, the pill, the open card
+        scope.launch(Dispatchers.Main) {
+            interactor.uiState
+                .map {
+                    when {
+                        it !is IslandUiState.Showing -> IslandStatusBarEffect.GONE
+                        it.level == IslandLevel.Full -> IslandStatusBarEffect.OPEN
+                        else -> IslandStatusBarEffect.PILL
+                    }
+                }
+                .distinctUntilChanged()
+                .collect { IslandStatusBarEffect.setStage(it) }
+        }
         scope.launch(Dispatchers.Main) {
             interactor.uiState
                 .map { it is IslandUiState.Showing }

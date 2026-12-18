@@ -78,6 +78,10 @@ public class ThemeOverlayApplier implements Dumpable {
 
     static final String OVERLAY_COLOR_SOURCE = "android.theme.customization.color_source";
 
+    /** The colors of the secondary and the tertiary accent, picked in a custom color combo. */
+    static final String OVERLAY_SEED_SECONDARY = "android.theme.customization.seed_secondary";
+    static final String OVERLAY_SEED_TERTIARY = "android.theme.customization.seed_tertiary";
+
     static final String OVERLAY_COLOR_INDEX = "android.theme.customization.color_index";
 
     static final String OVERLAY_COLOR_BOTH = "android.theme.customization.color_both";

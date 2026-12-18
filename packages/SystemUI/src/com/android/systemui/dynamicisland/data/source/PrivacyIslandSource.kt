@@ -140,7 +140,7 @@ constructor(
                             source = IslandSourceType.PRIVACY_RECORDING,
                             priority = IslandPriority.SCREEN_RECORDING,
                             title = context.getString(R.string.dynamic_island_screen_recording),
-                            icon = context.getDrawable(android.R.drawable.ic_menu_camera),
+                            icon = context.getDrawable(R.drawable.ic_island_camera),
                             accentColor = COLOR_RECORDING_RED,
                             animation = IslandAnimation.RecordingDot,
                             chronometerBase = since,
@@ -159,7 +159,7 @@ constructor(
                                     R.string.dynamic_island_screen_recording_starting,
                                     recording.countdownSeconds.toInt(),
                                 ),
-                            icon = context.getDrawable(android.R.drawable.ic_menu_camera),
+                            icon = context.getDrawable(R.drawable.ic_island_camera),
                         )
                 }
                 is ScreenRecordModel.DoingNothing -> recordingSince = null

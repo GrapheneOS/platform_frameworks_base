@@ -470,14 +470,23 @@ private fun ContentScope.QuickSettingsLayout(
                 null
             }
 
+        val overlayMediaStyle =
+            com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberQsMediaStyle()
         QuickSettingsLayoutContent(
             buildNumberViewModelFactory = buildNumberViewModelFactory,
-            showMedia = qsContainerViewModel.showMedia,
+            showMedia =
+                qsContainerViewModel.showMedia &&
+                    overlayMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT,
             shadeComponentsViewModel = shadeComponentsViewModel,
             media = {
                 Media(
                     viewModelFactory = qsContainerViewModel.mediaViewModelFactory,
-                    presentationStyle = MediaPresentationStyle.Compact,
+                    presentationStyle =
+                        if (overlayMediaStyle == com.android.systemui.qs.QsMediaPlacement.FULL) {
+                            MediaPresentationStyle.Default
+                        } else {
+                            MediaPresentationStyle.Compact
+                        },
                     behavior = QuickSettingsContainerViewModel.mediaUiBehavior,
                     onDismissed = qsContainerViewModel::onMediaSwipeToDismiss,
                     modifier = Modifier,

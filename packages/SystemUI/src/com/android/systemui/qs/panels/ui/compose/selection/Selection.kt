@@ -121,6 +121,11 @@ fun InteractiveTileContainer(
     modifier: Modifier = Modifier,
     onClick: () -> Unit = {},
     contentDescription: String? = null,
+    /**
+     * Whether the tile is resized by dragging it between its two widths. Sliders and the media
+     * player have handles of their own and no such anchors: dragging with none crashes.
+     */
+    canResizeByDrag: Boolean = true,
     content: @Composable BoxScope.() -> Unit = {},
 ) {
     val transition: Transition<Decoration> = updateTransition(tileState.decoration())
@@ -132,7 +137,7 @@ fun InteractiveTileContainer(
     val badgeIconAlpha by transition.animateFloat { it.iconAlpha }
     val selectionBorderAlpha by transition.animateFloat { it.borderAlpha }
     val isIdle = transition.currentState == transition.targetState
-    val isDraggable = tileState == Selected
+    val isDraggable = tileState == Selected && canResizeByDrag
     val isClickable = tileState == Selected || tileState == Removable
     val doubleArrowIcon = remember {
         PointerIcon(android.view.PointerIcon.TYPE_HORIZONTAL_DOUBLE_ARROW)
@@ -187,9 +192,7 @@ fun InteractiveTileContainer(
                                 clipPath(path) { this@onDrawWithContent.drawContent() }
                             }
                         }
-                        .thenIf(tileState == Selected) {
-                            Modifier.pointerHoverIcon(doubleArrowIcon)
-                        }
+                        .thenIf(isDraggable) { Modifier.pointerHoverIcon(doubleArrowIcon) }
                         .anchoredDraggable(
                             enabled = isDraggable,
                             state = resizingState.anchoredDraggableState,
@@ -198,7 +201,7 @@ fun InteractiveTileContainer(
                         .thenIf(!QsEditModeHoverFixes.isEnabled) {
                             Modifier.clickable(enabled = isClickable, onClick = onClick)
                         }
-                        .thenIf(tileState == Selected) {
+                        .thenIf(isDraggable) {
                             Modifier.dragSpy(
                                 onDragStart = resizingState::dragStarted,
                                 onDragEnd = resizingState::dragEnded,

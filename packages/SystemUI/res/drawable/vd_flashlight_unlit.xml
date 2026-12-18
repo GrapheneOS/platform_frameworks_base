@@ -21,10 +21,10 @@
     android:viewportHeight="24">
     <group
         android:name="root_group"
-        android:scaleX="0.7"
-        android:scaleY="0.7"
-        android:translateX="-10.4"
-        android:translateY="-10.4">
+        android:scaleX="0.56"
+        android:scaleY="0.56"
+        android:translateX="-5.92"
+        android:translateY="-3.68">
         <path
             android:name="top"
             android:fillColor="#ffffff"
@@ -37,7 +37,7 @@
     </group>
     <path
         android:name="rays"
-        android:pathData="M12,6.6L12,2M8.4,7L5.2,3.8M15.6,7L18.8,3.8"
+        android:pathData="M12,5.4L12,1.4M8,5.8L5,2.8M16,5.8L19,2.8"
         android:strokeColor="#ffffff"
         android:strokeLineCap="round"
         android:strokeWidth="1.8"

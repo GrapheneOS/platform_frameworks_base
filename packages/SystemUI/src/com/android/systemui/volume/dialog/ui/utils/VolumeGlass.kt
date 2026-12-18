@@ -17,97 +17,92 @@
 package com.android.systemui.volume.dialog.ui.utils
 
 import android.content.Context
-import android.content.res.Configuration
-import android.ext.settings.ExtSettings
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.graphics.Shader
 import android.graphics.drawable.GradientDrawable
-import android.view.ContextThemeWrapper
+import com.android.internal.R as internalR
+import com.android.internal.graphics.ColorUtils
 import com.android.systemui.res.R
 
-/** Behind the items on a pane of glass, the same as the tiles of glass quick settings. */
-val VolumeGlassItemColor = Color.argb(41, 255, 255, 255)
+/** What is on is filled as in quick settings: white in the light theme, else with the accent. */
+fun volumeFillColor(context: Context): Int =
+    if (context.resources.configuration.isNightModeActive) {
+        context.getColor(internalR.color.materialColorPrimary)
+    } else {
+        Color.WHITE
+    }
 
-private const val MIN_TINT = .4f
-private val SOLID_COLOR = Color.rgb(0x1C, 0x1C, 0x1E)
-
-/** Content on glass is white in either system theme, so the dialog uses the dark one. */
-fun volumeGlassContext(context: Context): Context =
-    ContextThemeWrapper(context, R.style.Theme_SystemUI_Dialog_Volume).apply {
-        applyOverrideConfiguration(
-            Configuration().apply { uiMode = Configuration.UI_MODE_NIGHT_YES }
-        )
+/** The tint of content on [volumeFillColor]. */
+fun volumeOnFillColor(context: Context): Int =
+    if (context.resources.configuration.isNightModeActive) {
+        context.getColor(internalR.color.materialColorOnPrimary)
+    } else {
+        context.getColor(internalR.color.materialColorPrimary)
     }
 
 /**
- * The tint of a pane, following the quick settings glass transparency. The volume panel only blurs
- * what is right behind it, so it keeps a minimum tint for its content to stand out.
+ * A pane of the glass of the home screen dock, in its colors for the light or dark theme. It stays a
+ * [GradientDrawable], for the volume dialog to change its corners as usual. No border is drawn along
+ * a square top, which is where the pane continues into another one.
  */
-fun volumeGlassColor(context: Context, isBlurred: Boolean): Int {
-    if (!isBlurred) return SOLID_COLOR
-    val transparency = ExtSettings.QS_GLASS_TRANSPARENCY.get(context).coerceIn(0, 100)
-    val alpha = maxOf(1f - transparency / 100f, MIN_TINT)
-    return Color.argb((alpha * 255).toInt(), 0, 0, 0)
-}
+class GlassPaneDrawable(private val context: Context) : GradientDrawable() {
 
-/**
- * A pane of glass with the bright rim of glass quick settings. It stays a [GradientDrawable], for the
- * volume dialog to change its color and corners as usual. No rim is drawn along a square top, which
- * is where the pane continues into another one.
- */
-class GlassPaneDrawable(context: Context) : GradientDrawable() {
-
-    private val rimWidth = context.resources.displayMetrics.density
-    private val rimPaint =
+    private val strokeSize = 1.25f * context.resources.displayMetrics.density
+    private val strokePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = rimWidth
+            strokeWidth = strokeSize
+            color = context.getColor(R.color.volume_glass_stroke)
         }
-    private val rimPath = Path()
-    private val rimBounds = RectF()
+    private val strokePath = Path()
+    private val strokeBounds = RectF()
+
+    init {
+        orientation = Orientation.BR_TL
+        setBlurred(false)
+    }
+
+    /** Without blur behind it, the pane is opaque, for its content to stand out. */
+    fun setBlurred(isBlurred: Boolean) {
+        val fill =
+            intArrayOf(
+                context.getColor(R.color.volume_glass_fill_start),
+                context.getColor(R.color.volume_glass_fill_end),
+            )
+        if (!isBlurred) {
+            val solid = context.getColor(R.color.volume_glass_solid)
+            for (i in fill.indices) {
+                fill[i] = ColorUtils.compositeColors(fill[i], solid)
+            }
+        }
+        colors = fill
+    }
 
     override fun draw(canvas: Canvas) {
         super.draw(canvas)
-        rimBounds.set(bounds)
-        rimBounds.inset(rimWidth / 2, rimWidth / 2)
+        strokeBounds.set(bounds)
+        strokeBounds.inset(strokeSize / 2, strokeSize / 2)
         val radii = cornerRadii
         val isTopSquare = radii != null && radii[0] == 0f && radii[2] == 0f
-        rimPath.reset()
+        strokePath.reset()
         if (radii != null) {
-            rimPath.addRoundRect(rimBounds, radii, Path.Direction.CW)
+            strokePath.addRoundRect(strokeBounds, radii, Path.Direction.CW)
         } else {
-            rimPath.addRoundRect(rimBounds, cornerRadius, cornerRadius, Path.Direction.CW)
+            strokePath.addRoundRect(strokeBounds, cornerRadius, cornerRadius, Path.Direction.CW)
         }
-        // Lit from the top left, with a fainter glint on the far side
-        rimPaint.shader =
-            LinearGradient(
-                rimBounds.left,
-                rimBounds.top,
-                rimBounds.right,
-                rimBounds.bottom,
-                intArrayOf(
-                    Color.argb(140, 255, 255, 255),
-                    Color.argb(20, 255, 255, 255),
-                    Color.argb(77, 255, 255, 255),
-                ),
-                floatArrayOf(0f, .5f, 1f),
-                Shader.TileMode.CLAMP,
-            )
         val save = canvas.save()
         if (isTopSquare) {
             canvas.clipRect(
                 bounds.left.toFloat(),
-                bounds.top + rimWidth,
+                bounds.top + strokeSize,
                 bounds.right.toFloat(),
                 bounds.bottom.toFloat(),
             )
         }
-        canvas.drawPath(rimPath, rimPaint)
+        canvas.drawPath(strokePath, strokePaint)
         canvas.restoreToCount(save)
     }
 }

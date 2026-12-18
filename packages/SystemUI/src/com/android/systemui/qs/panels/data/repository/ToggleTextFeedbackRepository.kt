@@ -42,9 +42,9 @@ class ToggleTextFeedbackRepository @Inject constructor() : ExclusiveActivatable(
     val textFeedback: Flow<TextFeedbackRequestModel> = _textFeedback.map { it.first }
 
     /** Requests that text feedback be shown for [tile]. */
-    fun setTextFeedback(tile: TileSpec) {
+    fun setTextFeedback(tile: TileSpec, text: String? = null) {
         _textFeedback.value =
-            TextFeedbackRequestModel.FeedbackForTile(tile) to seqNumber.getAndIncrement()
+            TextFeedbackRequestModel.FeedbackForTile(tile, text) to seqNumber.getAndIncrement()
     }
 
     override suspend fun onActivated() {

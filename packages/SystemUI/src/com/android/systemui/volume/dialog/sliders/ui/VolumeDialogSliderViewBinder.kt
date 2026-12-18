@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,8 @@ import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderScope
 import com.android.systemui.volume.dialog.sliders.ui.compose.SliderTrack
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogOverscrollViewModel
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSliderViewModel
-import com.android.systemui.volume.dialog.ui.utils.VolumeGlassItemColor
+import com.android.systemui.volume.dialog.ui.utils.volumeFillColor
+import com.android.systemui.volume.dialog.ui.utils.volumeOnFillColor
 import com.android.systemui.volume.haptics.ui.VolumeHapticsConfigsProvider
 import com.android.systemui.volume.ui.compose.slider.AccessibilityParams
 import com.android.systemui.volume.ui.compose.slider.Haptics
@@ -85,9 +87,6 @@ constructor(
     }
 }
 
-/** The color of content on the filled part of the slider. */
-private val OnFillColor = Color(0xFF2C2C2E)
-
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun VolumeDialogSlider(
@@ -103,21 +102,20 @@ private fun VolumeDialogSlider(
             VolumeSliderDimensions.Horizontal
         },
 ) {
-    // As in glass quick settings: filled with white in the light theme, else with the accent. The
-    // dialog itself is always dark, so the theme is read from the application
-    val isSystemDark =
-        LocalContext.current.applicationContext.resources.configuration.isNightModeActive
-    val fill = if (isSystemDark) MaterialTheme.colorScheme.primary else Color.White
-    val pane = Color(VolumeGlassItemColor)
+    // Filled and tinted as the tiles of quick settings
+    val context = LocalContext.current
+    val fill = Color(volumeFillColor(context))
+    val onFill = Color(volumeOnFillColor(context))
+    val pane = colorResource(R.color.volume_glass_item)
     val colors =
         if (isVolumeDialogVertical) {
             SliderDefaults.colors(
                 thumbColor = fill,
                 activeTrackColor = fill,
-                activeTickColor = OnFillColor,
-                inactiveTickColor = Color.White,
+                activeTickColor = onFill,
+                inactiveTickColor = MaterialTheme.colorScheme.onSurface,
                 inactiveTrackColor = pane,
-                disabledActiveTickColor = OnFillColor,
+                disabledActiveTickColor = onFill,
                 disabledInactiveTrackColor = pane,
             )
         } else {

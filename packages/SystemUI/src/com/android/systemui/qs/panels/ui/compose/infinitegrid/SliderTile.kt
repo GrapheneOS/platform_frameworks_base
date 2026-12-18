@@ -133,12 +133,20 @@ fun BrightnessSliderTile(
                 viewModel.showPolicyRestrictionDialog(policy)
             } else {
                 viewModel.emitBrightnessTouchForFalsing()
-                coroutineScope.launch { viewModel.onDrag(Drag.Dragging(brightnessAt(value))) }
+                coroutineScope.launch {
+                    // Moving the slider is a manual choice: auto-brightness goes off, so that the
+                    // value you set is the one that stays
+                    if (isAuto) viewModel.setAutoBrightness(false)
+                    viewModel.onDrag(Drag.Dragging(brightnessAt(value)))
+                }
             }
         },
         onChangeFinished = { value ->
             if (restriction !is PolicyRestriction.Restricted) {
-                coroutineScope.launch { viewModel.onDrag(Drag.Stopped(brightnessAt(value))) }
+                coroutineScope.launch {
+                    if (isAuto) viewModel.setAutoBrightness(false)
+                    viewModel.onDrag(Drag.Stopped(brightnessAt(value)))
+                }
             }
         },
         modifier = modifier,

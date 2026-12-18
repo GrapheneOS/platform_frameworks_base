@@ -186,7 +186,10 @@ fun ContentScope.Tile(
                 tile.state.collect { value = it.toIconProvider() }
             }
 
-        val colors = TileDefaults.getColorForState(uiState, iconOnly).sunnyFor(tile.spec, uiState)
+        val colors =
+            TileDefaults.getColorForState(uiState, iconOnly)
+                .sunnyFor(tile.spec, uiState)
+                .lockdownFor(tile.spec, uiState, iconOnly)
         val hapticsViewModel: TileHapticsViewModel =
             rememberViewModel(traceName = "TileHapticsViewModel") {
                 tileHapticsViewModelFactory.create(tile)
@@ -356,7 +359,7 @@ fun ContentScope.Tile(
                     isDualTarget = isDualTarget,
                     enabled = isTileEnabled,
                     height = height ?: TileHeight,
-                    modifier = Modifier.sunlight(tile.spec, uiState, colors),
+                    modifier = Modifier.sunlight(tile.spec, uiState, colors).usbIndicator(tile.spec, iconOnly),
                 ) {
                     val iconProvider: Context.() -> Icon = { getTileIcon(icon = icon) }
                     if (tall) {
@@ -409,9 +412,9 @@ fun ContentScope.Tile(
                             isVisible = isVisible,
                             textScale = { currentBounceableInfo.bounceable.textBounceScale },
                             modifier =
-                                contentRevealModifier.largeTilePadding(
-                                    isDualTarget = uiState.handlesSettingsClick
-                                ),
+                                contentRevealModifier
+                                    .largeTilePadding(isDualTarget = uiState.handlesSettingsClick)
+                                    .usbContentPadding(tile.spec),
                         )
                     }
                 }
@@ -782,6 +785,24 @@ private fun resources(): Resources {
 }
 
 /** Night Light warms the screen, so its icon is always sunny, and so is its fill when on. */
+/**
+ * The lockdown tile, like the modes tile: the whole tile is glass, and the icon is in its own
+ * circle, which is a filled rounded square with a closed padlock while lockdown is on.
+ */
+@Composable
+internal fun TileColors.lockdownFor(
+    spec: TileSpec,
+    uiState: TileUiState,
+    iconOnly: Boolean,
+): TileColors {
+    if (spec.spec != LockdownSpec || iconOnly) return this
+    return when (uiState.visualState) {
+        STATE_ACTIVE -> TileDefaults.activeDualTargetTileColors()
+        STATE_INACTIVE -> TileDefaults.inactiveDualTargetTileColors()
+        else -> this
+    }
+}
+
 internal fun TileColors.sunnyFor(spec: TileSpec, uiState: TileUiState): TileColors {
     if (spec.spec != NightLightSpec && spec.spec != FlashlightSpec) return this
     return when {
@@ -821,4 +842,5 @@ private val SunlightBrush =
     )
 
 private const val NightLightSpec = "night"
+private const val LockdownSpec = "lockdown"
 private const val FlashlightSpec = "flashlight"

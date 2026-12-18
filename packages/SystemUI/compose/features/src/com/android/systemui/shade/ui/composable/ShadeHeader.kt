@@ -154,6 +154,9 @@ import kotlinx.coroutines.delay
 import platform.test.motion.compose.values.MotionTestValueKey
 import platform.test.motion.compose.values.motionTestValues
 
+/** Whether the name of the carrier, and its network icons, are shown in the panel. */
+private val showCarrierInPanel: Boolean = false
+
 object ShadeHeader {
     object Elements {
         val ExpandedContent = ElementKey("ShadeHeaderExpandedContent")
@@ -907,6 +910,8 @@ private fun CarrierTextNoSubscriptionId(
 
 @Composable
 private fun ShadeCarrierGroup(viewModel: ShadeHeaderViewModel, modifier: Modifier = Modifier) {
+    // The name of the carrier is not shown in the panel
+    if (!showCarrierInPanel) return
     if (StatusBarMobileIconKairos.isEnabled) {
         ShadeCarrierGroupKairos(viewModel, modifier)
         return

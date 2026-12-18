@@ -25,6 +25,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import androidx.annotation.VisibleForTesting
+import com.android.systemui.lifecycle.repeatWhenAttached
 import com.android.systemui.Gefingerpoken
 import com.android.systemui.display.dagger.DisplayAware
 import com.android.systemui.plugins.DarkIconDispatcher
@@ -93,6 +94,7 @@ private constructor(
     private lateinit var startSideContainer: View
     private var startSideHoverListenerDisposableHandle: DisposableHandle? = null
     private lateinit var endSideContainer: View
+    private var islandEffectHandle: DisposableHandle? = null
     private var endSideHoverListenerDisposableHandle: DisposableHandle? = null
 
     private val shadeInvocationSplitRatio: Float =
@@ -221,6 +223,20 @@ private constructor(
         }
 
         startSideContainer = mView.requireViewById(R.id.status_bar_start_side_content)
+        // The icons give way to the island, and bounce back when it goes
+        val islandEffect =
+            com.android.systemui.dynamicisland.ui.IslandStatusBarEffectAnimator(
+                startSideContainer as android.view.ViewGroup,
+                endSideContainer as android.view.ViewGroup,
+            )
+        // This runs again when the configuration changes: only one listener at a time
+        islandEffectHandle?.dispose()
+        islandEffectHandle =
+            mView.repeatWhenAttached {
+                com.android.systemui.dynamicisland.ui.IslandStatusBarEffect.stage.collect {
+                    islandEffect.setStage(it)
+                }
+            }
         updateStartSideContainerHoverListener()
         if (statusBarTapToExpandShadeEnabled()) {
             startSideContainer.setOnTouchListener(

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Copyright (C) 2026 GraphiumOS
+
+    Licensed under the Apache License, Version 2.0 (the "License");
+    you may not use this file except in compliance with the License.
+    You may obtain a copy of the License at
+
+         http://www.apache.org/licenses/LICENSE-2.0
+
+    Unless required by applicable law or agreed to in writing, software
+    distributed under the License is distributed on an "AS IS" BASIS,
+    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+    See the License for the specific language governing permissions and
+    limitations under the License.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group android:name="sky">
+        <!-- What goes below the horizon is out of sight -->
+        <clip-path android:pathData="M0,0H24V17.6H0Z" />
+        <group
+            android:name="sun"
+            android:translateY="16">
+            <path
+                android:fillColor="#ffffff"
+                android:pathData="M12,8A4,4 0,1,1 12,16A4,4 0,1,1 12,8Z" />
+            <path
+                android:pathData="M12,3.2V5.4M5.8,5.8L7.4,7.4M18.2,5.8L16.6,7.4M3.2,12H5.4M18.6,12H20.8"
+                android:strokeColor="#ffffff"
+                android:strokeLineCap="round"
+                android:strokeWidth="1.8" />
+        </group>
+        <group
+            android:name="moon"
+            android:translateY="0">
+            <path
+                android:fillColor="#ffffff"
+                android:pathData="M13.5,4C9,4.3 6,7.6 6,11.500C6,15.200 9,17 12.500,17C15.300,17 17.800,15.500 19,13C13.500,14 10.500,8.500 13.500,4Z" />
+        </group>
+    </group>
+    <path
+        android:pathData="M3,19.5H21M8,22.5H16"
+        android:strokeColor="#ffffff"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.8" />
+</vector>

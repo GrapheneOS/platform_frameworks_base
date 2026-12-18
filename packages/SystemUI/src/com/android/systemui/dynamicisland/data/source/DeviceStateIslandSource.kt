@@ -218,7 +218,7 @@ constructor(
                                     title = context.getString(R.string.dynamic_island_low_battery),
                                     subtitle = "$level%",
                                     shortLabel = "$level%",
-                                    icon = context.getDrawable(android.R.drawable.ic_lock_idle_low_battery),
+                                    icon = context.getDrawable(R.drawable.ic_island_battery_alert),
                                     accentColor = accent,
                                     progress = level / 100f,
                                     animation = IslandAnimation.LowBatteryAlert,

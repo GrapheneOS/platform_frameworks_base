@@ -17,6 +17,7 @@
 package com.android.systemui.dynamicisland.data.source
 
 import android.content.Context
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSession
@@ -31,6 +32,7 @@ import com.android.systemui.dynamicisland.domain.model.IslandAction
 import com.android.systemui.dynamicisland.domain.model.IslandContent
 import com.android.systemui.dynamicisland.domain.model.IslandPriority
 import com.android.systemui.dynamicisland.domain.model.IslandAnimation
+import com.android.systemui.media.dialog.MediaOutputDialogManager
 import com.android.systemui.res.R
 import javax.inject.Inject
 import kotlinx.coroutines.channels.awaitClose
@@ -39,7 +41,12 @@ import kotlinx.coroutines.flow.callbackFlow
 
 /** Media that is playing right now, with previous, pause and next. */
 @SysUISingleton
-class MediaIslandSource @Inject constructor(private val context: Context) : IslandSource {
+class MediaIslandSource
+@Inject
+constructor(
+    private val context: Context,
+    private val outputDialogManager: MediaOutputDialogManager,
+) : IslandSource {
 
     override val content: Flow<List<IslandContent>> = callbackFlow {
         val manager = context.getSystemService(MediaSessionManager::class.java)
@@ -161,13 +168,17 @@ class MediaIslandSource @Inject constructor(private val context: Context) : Isla
         val duration = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
         val progress =
             if (duration > 0) (state.position.toFloat() / duration).coerceIn(0f, 1f) else null
+        val artwork =
+            metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
         val controls = controller.transportControls
         val actions = mutableListOf<IslandAction>()
         if (state.actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) {
             actions +=
                 IslandAction(
                     context.getString(R.string.dynamic_island_media_previous),
-                    context.getDrawable(android.R.drawable.ic_media_previous),
+                    context.getDrawable(R.drawable.ic_island_prev),
                     collapseOnClick = false,
                 ) { controls.skipToPrevious() }
         }
@@ -175,13 +186,13 @@ class MediaIslandSource @Inject constructor(private val context: Context) : Isla
             if (pausedGrace) {
                 IslandAction(
                     context.getString(R.string.dynamic_island_media_play),
-                    context.getDrawable(android.R.drawable.ic_media_play),
+                    context.getDrawable(R.drawable.ic_island_play),
                     collapseOnClick = false,
                 ) { controls.play() }
             } else {
                 IslandAction(
                     context.getString(R.string.dynamic_island_media_pause),
-                    context.getDrawable(android.R.drawable.ic_media_pause),
+                    context.getDrawable(R.drawable.ic_island_pause),
                     collapseOnClick = false,
                 ) { controls.pause() }
             }
@@ -189,10 +200,24 @@ class MediaIslandSource @Inject constructor(private val context: Context) : Isla
             actions +=
                 IslandAction(
                     context.getString(R.string.dynamic_island_media_next),
-                    context.getDrawable(android.R.drawable.ic_media_next),
+                    context.getDrawable(R.drawable.ic_island_next),
                     collapseOnClick = false,
                 ) { controls.skipToNext() }
         }
+        // Like the player of Quick Settings: where the output of the sound goes
+        actions +=
+            IslandAction(
+                context.getString(R.string.dynamic_island_media_output),
+                context.getDrawable(R.drawable.ic_island_output),
+                collapseOnClick = true,
+            ) {
+                outputDialogManager.createAndShowWithController(
+                    context.user,
+                    pkg,
+                    null,
+                    token = controller.sessionToken,
+                )
+            }
         val canSeek = duration > 0L && (state.actions and PlaybackState.ACTION_SEEK_TO != 0L)
         return IslandContent(
             key = "media-$pkg",
@@ -200,7 +225,9 @@ class MediaIslandSource @Inject constructor(private val context: Context) : Isla
             priority = IslandPriority.MEDIA,
             title = title,
             subtitle = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST),
-            icon = context.appIcon(pkg),
+            // The cover, as in the player of Quick Settings, with the app as its badge
+            icon = artwork?.let { BitmapDrawable(context.resources, it) } ?: context.appIcon(pkg),
+            badge = if (artwork != null) context.appIcon(pkg) else null,
             iconIsMonochrome = false,
             progress = progress,
             durationMs = duration,
@@ -215,7 +242,8 @@ class MediaIslandSource @Inject constructor(private val context: Context) : Isla
     }
 
     private companion object {
-        // Keep the media island alive across brief pauses while scrubbing/seeking in apps.
-        const val PAUSE_GRACE_MS = 5_000L
+        // Keep the media island alive across pauses.
+        // The player stays after a pause, like the one of Quick Settings did
+        const val PAUSE_GRACE_MS = 10 * 60_000L
     }
 }

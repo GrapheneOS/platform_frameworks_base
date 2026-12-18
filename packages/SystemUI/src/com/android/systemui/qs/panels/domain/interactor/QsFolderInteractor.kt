@@ -18,11 +18,13 @@ package com.android.systemui.qs.panels.domain.interactor
 
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Background
+import com.android.systemui.qs.panels.shared.model.MAX_FOLDERS
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /** Reads and changes the Quick Settings folder of the current user. */
@@ -45,5 +47,35 @@ constructor(
 
     fun setFolder(folder: QsFolderModel) {
         preferencesInteractor.setFolder(folder)
+    }
+
+    /** All folders, [MAX_FOLDERS] of them, in order. The ones that are not added are off. */
+    val folders: StateFlow<List<QsFolderModel>> =
+        combine(preferencesInteractor.folder, preferencesInteractor.extraFolders) { first, extra ->
+                listOf(first) + extra
+            }
+            .stateIn(
+                scope,
+                SharingStarted.Eagerly,
+                listOf(preferencesInteractor.defaultFolder) +
+                    List(MAX_FOLDERS - 1) { QsFolderModel() },
+            )
+
+    /** The stored folders. Use this to make changes, as [folders] updates asynchronously. */
+    fun currentFolders(): List<QsFolderModel> =
+        listOf(preferencesInteractor.getFolder()) + preferencesInteractor.getExtraFolders()
+
+    /** Saves the folder at [index], 0 to [MAX_FOLDERS] - 1. */
+    fun setFolderAt(index: Int, folder: QsFolderModel) {
+        if (index == 0) {
+            preferencesInteractor.setFolder(folder)
+        } else {
+            preferencesInteractor.setExtraFolder(index, folder)
+        }
+    }
+
+    /** Saves all folders. */
+    fun setFolders(folders: List<QsFolderModel>) {
+        folders.take(MAX_FOLDERS).forEachIndexed { index, folder -> setFolderAt(index, folder) }
     }
 }

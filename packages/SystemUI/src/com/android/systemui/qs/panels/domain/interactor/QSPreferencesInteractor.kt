@@ -69,6 +69,19 @@ class QSPreferencesInteractor @Inject constructor(private val repo: QSPreference
 
     fun getFolder(): QsFolderModel = repo.getFolder()
 
+    fun isMediaTileTouched(): Boolean = repo.isMediaTileTouched()
+
+    fun setMediaTileTouched() = repo.setMediaTileTouched()
+
+    /** The second and third folder. */
+    val extraFolders: Flow<List<QsFolderModel>> = repo.extraFolders
+
+    fun getExtraFolders(): List<QsFolderModel> = repo.getExtraFolders()
+
+    fun setExtraFolder(index: Int, folder: QsFolderModel) {
+        repo.writeExtraFolder(index, folder)
+    }
+
     fun setFolder(folder: QsFolderModel) {
         repo.writeFolder(folder)
     }

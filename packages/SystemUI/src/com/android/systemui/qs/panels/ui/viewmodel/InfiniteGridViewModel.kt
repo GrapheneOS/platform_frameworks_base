@@ -23,10 +23,11 @@ import com.android.systemui.media.controls.ui.controller.MediaHierarchyManager.C
 import com.android.systemui.qs.panels.domain.interactor.QsFolderInteractor
 import com.android.systemui.qs.panels.domain.interactor.QsShadeComponentsInteractor
 import com.android.systemui.qs.panels.domain.interactor.TileShapesInteractor
+import com.android.systemui.qs.panels.shared.model.MAX_FOLDERS
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.panels.shared.model.TileSize
-import com.android.systemui.qs.panels.shared.model.folderSlot
+import com.android.systemui.qs.panels.shared.model.folderSlots
 import com.android.systemui.qs.panels.shared.model.packIntoPages
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeLayoutTab
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.EditModeTabs
@@ -65,7 +66,8 @@ constructor(
             source = qsShadeComponentsInteractor.isLayoutModeEnabled,
         )
 
-    val folder: QsFolderModel by hydrator.hydratedStateOf(source = folderInteractor.folder)
+    /** The folders, [MAX_FOLDERS] places of which only the ones that are on are shown. */
+    val folders: List<QsFolderModel> by hydrator.hydratedStateOf(source = folderInteractor.folders)
 
     val shapes: TileShapes by hydrator.hydratedStateOf(source = shapesInteractor.shapes)
 
@@ -82,13 +84,13 @@ constructor(
                 columnsWithMediaViewModel.columns,
                 columnsWithMediaViewModel.largeSpan,
                 iconTilesViewModel.largeTilesState.value,
-                folder,
+                folders,
                 shapes,
             )
 
     override fun splitIntoPages(tiles: List<TileViewModel>, rows: Int): List<List<TileViewModel>> {
         val columns = columnsWithMediaViewModel.columns
-        val folderSpecs = if (folder.enabled) folder.tiles.toSet() else emptySet()
+        val folderSpecs = folders.filter { it.enabled }.flatMap { it.tiles }.toSet()
         val (folderTiles, gridTiles) = tiles.partition { it.spec in folderSpecs }
         val pages =
             packIntoPages(
@@ -96,8 +98,7 @@ constructor(
                 sizeOf = { sizeOf(it.spec) },
                 columns = columns,
                 rows = rows,
-                reserved =
-                    if (folder.enabled) folderSlot(columns, folder.row, folder.column) else null,
+                reserved = folderSlots(columns, folders),
             )
         // The first page also holds the tiles of the folder
         return if (folderTiles.isEmpty()) {

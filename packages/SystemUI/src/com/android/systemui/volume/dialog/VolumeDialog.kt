@@ -32,7 +32,6 @@ import com.android.systemui.res.R
 import com.android.systemui.volume.Events
 import com.android.systemui.volume.dialog.dagger.factory.VolumeDialogComponentFactory
 import com.android.systemui.volume.dialog.domain.interactor.VolumeDialogVisibilityInteractor
-import com.android.systemui.volume.dialog.ui.utils.volumeGlassContext
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -60,12 +59,7 @@ constructor(
     private val visibilityInteractor: VolumeDialogVisibilityInteractor,
     @Assisted private val isVolumeDialogVertical: Boolean,
     @Assisted private val animation: VolumeDialogAnimation,
-) :
-    ComponentDialog(
-        // The vertical dialog is made of glass, the horizontal one keeps the system theme
-        if (isVolumeDialogVertical) volumeGlassContext(context) else context,
-        R.style.Theme_SystemUI_Dialog_Volume,
-    ) {
+) : ComponentDialog(context, R.style.Theme_SystemUI_Dialog_Volume) {
 
     init {
         with(window!!) {

@@ -38,6 +38,7 @@ import com.android.systemui.dynamicisland.domain.model.IslandAnimation
 import com.android.systemui.dynamicisland.domain.model.IslandContent
 import com.android.systemui.dynamicisland.domain.model.IslandPriority
 import com.android.systemui.res.R
+import com.android.systemui.qs.tiles.UsbPortState
 import java.util.Date
 import javax.inject.Inject
 import kotlinx.coroutines.flow.Flow
@@ -57,10 +58,10 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
     private val all = MutableStateFlow<List<IslandContent>>(emptyList())
     override val content: Flow<List<IslandContent>> = all
 
-    private val usbSupported =
-        context.resources.getBoolean(com.android.internal.R.bool.config_usbPortSecuritySupported)
+    // Also true on an emulator, where the port is simulated, so that this can be tested
+    private val usbSupported = UsbPortState.isSupported(context)
     private var lastUsbMode: Int =
-        if (usbSupported) UsbPortSecurity.MODE_SETTING.get() else -1
+        if (usbSupported) UsbPortState.read(context) else -1
     private var lastAutoRevertMs: Long =
         if (usbSupported) readAutoRevertMs() else 0L
     private var usbSeq = 0
@@ -95,13 +96,16 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
                         UserHandle.USER_ALL,
                     )
                 }
+            // The simulated port of an emulator is not in settings, so also listen to the state
+            UsbPortState.addListener { updateUsb(initial = false) }
+            UsbPortState.acquire(context)
             updateUsb(initial = true)
         }
     }
 
     private fun readAutoRevertMs(): Long =
         try {
-            UsbPortSecurity.AUTO_REVERT_TIMEOUT.get(context).toLong().coerceAtLeast(0L)
+            UsbPortState.timeout(context).toLong().coerceAtLeast(0L)
         } catch (e: SecurityException) {
             Log.w(TAG, "Cannot read the USB-C turn-off time", e)
             0L
@@ -118,7 +122,7 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
                     priority = IslandPriority.ALARM_OR_TIMER,
                     title = context.getString(R.string.dynamic_island_next_alarm),
                     subtitle = DateFormat.getTimeFormat(context).format(Date(it.triggerTime)),
-                    icon = context.getDrawable(android.R.drawable.ic_lock_idle_alarm),
+                    icon = context.getDrawable(R.drawable.ic_island_alarm),
                     chronometerBase = dueAt,
                     countDown = true,
                     dueAt = dueAt,
@@ -129,7 +133,7 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
     }
 
     private fun updateUsb(initial: Boolean) {
-        val mode = UsbPortSecurity.MODE_SETTING.get()
+        val mode = UsbPortState.read(context)
         val timeoutMs = readAutoRevertMs()
         val modeChanged = mode != lastUsbMode
         val timerChanged = timeoutMs != lastAutoRevertMs
@@ -161,7 +165,14 @@ constructor(private val context: Context, @Main private val mainHandler: Handler
 
     private fun showUsbEnabled(timeoutMs: Long) {
         cancelClearUsb()
-        val dueAt = if (timeoutMs > 0L) SystemClock.elapsedRealtime() + timeoutMs else null
+        // The time that the system keeps, when it is there, else the timeout from now
+        val now = SystemClock.elapsedRealtime()
+        val dueAt =
+            when {
+                timeoutMs <= 0L -> null
+                UsbPortState.revertAt > now -> UsbPortState.revertAt
+                else -> now + timeoutMs
+            }
         usb.value =
             IslandContent(
                 key = "usb-data-${++usbSeq}",

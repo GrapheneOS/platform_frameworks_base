@@ -32,6 +32,8 @@ import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_CATEGORY_TH
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_BOTH;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_INDEX;
 import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_COLOR_SOURCE;
+import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_SEED_SECONDARY;
+import static com.android.systemui.theme.ThemeOverlayApplier.OVERLAY_SEED_TERTIARY;
 import static com.android.systemui.theme.ThemeOverlayApplier.TIMESTAMP_FIELD;
 
 import android.app.ActivityManager;
@@ -65,6 +67,7 @@ import android.util.SparseArray;
 import android.util.SparseIntArray;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 import com.android.systemui.CoreStartable;
@@ -686,7 +689,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
 
         if (mIsMonetEnabled) {
             mThemeStyle = fetchThemeStyleFromSetting();
-            createOverlays(mMainWallpaperColor);
+            createOverlays(mMainWallpaperColor, null, null);
             mNeedsOverlayCreation = true;
             if (DEBUG) {
                 Log.d(TAG, "fetched overlays. accent: " + mAccentOverlay
@@ -725,9 +728,12 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         return usercontext.getSystemService(UserManager.class).isPrivateProfile();
     }
 
-    private void createOverlays(int color) {
-        mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast);
-        mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast);
+    private void createOverlays(int color, @Nullable Integer secondary,
+            @Nullable Integer tertiary) {
+        mDarkColorScheme = new ColorScheme(color, true /* isDark */, mThemeStyle, mContrast,
+                secondary, tertiary);
+        mLightColorScheme = new ColorScheme(color, false /* isDark */, mThemeStyle, mContrast,
+                secondary, tertiary);
         mColorScheme = isNightMode() ? mDarkColorScheme : mLightColorScheme;
 
         mAccentOverlay = newFabricatedOverlay("accent");
@@ -741,6 +747,18 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
         dynamicColors.putAll(DynamicColors.getAllDynamicColorsMapped());
         dynamicColors.putAll(DynamicColors.getCustomColorsMapped());
         assignColorsToOverlay(mDynamicOverlay, dynamicColors);
+    }
+
+    /** A color of a custom combo as it is stored, without the #, or null if there is none. */
+    @Nullable
+    private static Integer parseSeed(String value) {
+        if (TextUtils.isEmpty(value)) return null;
+        try {
+            return Color.parseColor(value.startsWith("#") ? value : "#" + value);
+        } catch (IllegalArgumentException e) {
+            Log.w(TAG, "Invalid seed color: " + value);
+            return null;
+        }
     }
 
     private void assignColorsToOverlay(FabricatedOverlay overlay,
@@ -828,7 +846,14 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
                 if (!colorString.startsWith("#")) {
                     colorString = "#" + colorString;
                 }
-                createOverlays(Color.parseColor(colorString));
+                Integer secondary = null;
+                Integer tertiary = null;
+                if (!TextUtils.isEmpty(overlayPackageJson)) {
+                    JSONObject json = new JSONObject(overlayPackageJson);
+                    secondary = parseSeed(json.optString(OVERLAY_SEED_SECONDARY));
+                    tertiary = parseSeed(json.optString(OVERLAY_SEED_TERTIARY));
+                }
+                createOverlays(Color.parseColor(colorString), secondary, tertiary);
                 mNeedsOverlayCreation = true;
                 categoryToPackage.remove(OVERLAY_CATEGORY_SYSTEM_PALETTE);
                 categoryToPackage.remove(OVERLAY_CATEGORY_ACCENT_COLOR);

@@ -556,7 +556,7 @@ private const val CARD_PADDING_DP = 16f
 private const val HEADER_HEIGHT_DP = 48f
 private const val ACTIONS_GAP_DP = 14f
 private const val ACTION_HEIGHT_DP = 46f
-private const val MEDIA_SEEK_HEIGHT_DP = 48f
+private const val MEDIA_SEEK_HEIGHT_DP = 54f
 private const val PROGRESS_BAR_HEIGHT_DP = 24f
 private const val PAGE_DOTS_HEIGHT_DP = 14f
 
@@ -1127,50 +1127,93 @@ private fun MediaSeekBar(content: IslandContent, accentColor: Color) {
             } else {
                 Modifier
             }
+        val isPlaying = content.playbackPositionUpdatedAt > 0L
+        val waveAmplitude by
+            animateDpAsState(
+                if (isPlaying && !dragging) 3.dp else 0.dp,
+                spring(dampingRatio = 0.8f, stiffness = 200f),
+                label = "waveAmplitude",
+            )
+        val wavePhase by
+            androidx.compose.animation.core
+                .rememberInfiniteTransition(label = "wave")
+                .animateFloat(
+                    initialValue = 0f,
+                    targetValue = 6.2831855f,
+                    animationSpec =
+                        androidx.compose.animation.core.infiniteRepeatable(
+                            androidx.compose.animation.core.tween(
+                                1600,
+                                easing = androidx.compose.animation.core.LinearEasing,
+                            )
+                        ),
+                    label = "wavePhase",
+                )
         Canvas(
             modifier =
                 Modifier.fillMaxWidth()
-                    .height(22.dp)
+                    .height(28.dp)
                     .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
                     .then(gestureModifier)
         ) {
-            val trackHeight = (if (dragging) 6.dp else 5.dp).toPx()
+            // A wave, as in the media controls of Android: it moves while the music plays, and
+            // is straight when paused or while it is dragged. What is left to play is straight.
             val inset = if (canSeek) thumbInsetPx else 0f
             val trackWidth = (size.width - 2f * inset).coerceAtLeast(1f)
             val cy = size.height / 2f
-            val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
-            drawRoundRect(
-                color = trackBg,
-                topLeft = Offset(inset, cy - trackHeight / 2f),
-                size = Size(trackWidth, trackHeight),
-                cornerRadius = corner,
-            )
+            val stroke = 4.dp.toPx()
             val activeWidth = (trackWidth * fraction).coerceIn(0f, trackWidth)
+            val cx = (inset + activeWidth).coerceIn(inset, inset + trackWidth)
+            val amplitude = waveAmplitude.toPx()
+            val wavelength = 18.dp.toPx()
+
+            drawLine(
+                color = trackBg,
+                start = Offset(cx, cy),
+                end = Offset(inset + trackWidth, cy),
+                strokeWidth = stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            )
             if (activeWidth > 0f) {
-                drawRoundRect(
+                val wave = androidx.compose.ui.graphics.Path()
+                var x = inset
+                wave.moveTo(x, cy + amplitude * kotlin.math.sin(wavePhase - (x - inset) * 6.2831855f / wavelength))
+                while (x < cx) {
+                    x = (x + 2.dp.toPx()).coerceAtMost(cx)
+                    // The wave starts flat at the left and is full height after a short way
+                    val grow = ((x - inset) / (24.dp.toPx())).coerceIn(0f, 1f)
+                    wave.lineTo(
+                        x,
+                        cy + amplitude * grow *
+                            kotlin.math.sin(wavePhase - (x - inset) * 6.2831855f / wavelength),
+                    )
+                }
+                drawPath(
+                    path = wave,
                     brush =
                         Brush.horizontalGradient(
                             colors = listOf(accentColor.copy(alpha = 0.78f), accentColor),
                             startX = inset,
-                            endX = inset + activeWidth,
+                            endX = (inset + activeWidth).coerceAtLeast(inset + 1f),
                         ),
-                    topLeft = Offset(inset, cy - trackHeight / 2f),
-                    size = Size(activeWidth, trackHeight),
-                    cornerRadius = corner,
+                    style =
+                        androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = stroke,
+                            cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            join = androidx.compose.ui.graphics.StrokeJoin.Round,
+                        ),
                 )
             }
             if (canSeek) {
-                val thumbRadius = (if (dragging) 7.dp else 5.5.dp).toPx()
-                val cx = (inset + activeWidth).coerceIn(inset, inset + trackWidth)
-                if (dragging) {
-                    drawCircle(
-                        color = accentColor.copy(alpha = 0.28f),
-                        radius = thumbRadius * 1.65f,
-                        center = Offset(cx, cy),
-                    )
-                }
-                drawCircle(color = Color.White, radius = thumbRadius, center = Offset(cx, cy))
-                drawCircle(color = accentColor, radius = thumbRadius * 0.68f, center = Offset(cx, cy))
+                // The handle: a bar across the wave, taller while it is dragged
+                val barHeight = (if (dragging) 24.dp else 20.dp).toPx()
+                val barWidth = (if (dragging) 6.dp else 4.dp).toPx()
+                drawRoundRect(
+                    color = accentColor,
+                    topLeft = Offset(cx - barWidth / 2f, cy - barHeight / 2f),
+                    size = Size(barWidth, barHeight),
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f),
+                )
             }
         }
         Spacer(Modifier.height(2.dp))

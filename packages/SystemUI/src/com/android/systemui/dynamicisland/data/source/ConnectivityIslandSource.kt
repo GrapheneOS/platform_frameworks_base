@@ -297,7 +297,7 @@ constructor(
                                 transientMs = 4_000L,
                                 title = ssid ?: context.getString(R.string.dynamic_island_wifi),
                                 subtitle = context.getString(R.string.dynamic_island_wifi_connected),
-                                icon = context.getDrawable(com.android.internal.R.drawable.ic_wifi_signal_4),
+                                icon = context.getDrawable(R.drawable.ic_island_wifi),
                                 accentColor = COLOR_WIFI,
                                 animation = IslandAnimation.SignalWave,
                             )

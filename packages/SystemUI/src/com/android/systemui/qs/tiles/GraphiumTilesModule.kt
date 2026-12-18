@@ -85,6 +85,16 @@ interface GraphiumTilesModule {
 
     @Binds
     @IntoMap
+    @StringKey(UsbPortTile.TILE_SPEC)
+    fun bindUsbPortTile(tile: UsbPortTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(MediaPlayerQsTile.TILE_SPEC)
+    fun bindMediaPlayerTile(tile: MediaPlayerQsTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
     @StringKey(VolumeSliderTile.TILE_SPEC)
     fun bindVolumeSliderTile(tile: VolumeSliderTile): QSTileImpl<*>
 
@@ -220,6 +230,30 @@ interface GraphiumTilesModule {
                 R.drawable.ic_brightness_full,
                 R.string.quick_settings_brightness_slider_label,
                 TileCategory.DISPLAY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(MediaPlayerQsTile.TILE_SPEC)
+        fun provideMediaPlayerTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                MediaPlayerQsTile.TILE_SPEC,
+                R.drawable.ic_island_play,
+                R.string.qs_media_player_label,
+                TileCategory.DISPLAY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(UsbPortTile.TILE_SPEC)
+        fun provideUsbPortTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                UsbPortTile.TILE_SPEC,
+                R.drawable.ic_qs_usb,
+                R.string.qs_usb_port_label,
+                TileCategory.PRIVACY,
                 uiEventLogger,
             )
 

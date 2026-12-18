@@ -452,7 +452,14 @@ private fun ContentScope.SingleShade(
                     tiles = {},
                     media = {
                         if (isAlwaysComposedContentVisible()) {
-                            if (viewModel.isQsEnabled && viewModel.showMedia) {
+                            val shadeMediaStyle =
+                                com.android.systemui.qs.panels.ui.compose.infinitegrid
+                                    .rememberQsMediaStyle()
+                            if (
+                                viewModel.isQsEnabled &&
+                                    viewModel.showMedia &&
+                                    shadeMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT
+                            ) {
                                 val expansion = {
                                     if (Flags.mediaComposeCompressedDefaultTransition()) {
                                         val state = layoutState.transitionState
@@ -550,7 +557,12 @@ private fun ContentScope.SingleShade(
                                     Media(
                                         viewModelFactory = viewModel.mediaViewModelFactory,
                                         presentationStyle =
-                                            if (mediaInRow) {
+                                            if (
+                                                shadeMediaStyle ==
+                                                    com.android.systemui.qs.QsMediaPlacement.COMPACT
+                                            ) {
+                                                MediaPresentationStyle.Compact
+                                            } else if (mediaInRow) {
                                                 MediaPresentationStyle.Compressed
                                             } else {
                                                 MediaPresentationStyle.Default
@@ -573,7 +585,13 @@ private fun ContentScope.SingleShade(
                                         Media(
                                             viewModelFactory = viewModel.mediaViewModelFactory,
                                             presentationStyle =
-                                                if (mediaInRow) {
+                                                if (
+                                                    shadeMediaStyle ==
+                                                        com.android.systemui.qs.QsMediaPlacement
+                                                            .COMPACT
+                                                ) {
+                                                    MediaPresentationStyle.Compact
+                                                } else if (mediaInRow) {
                                                     MediaPresentationStyle.Compressed
                                                 } else {
                                                     MediaPresentationStyle.Default

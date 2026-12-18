@@ -17,44 +17,6 @@
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:drawable="@drawable/vd_flashlight_unlit">
-    <target android:name="root_group">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleX"
-                    android:startOffset="0"
-                    android:valueFrom="0.505"
-                    android:valueTo="0.7"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="scaleY"
-                    android:startOffset="0"
-                    android:valueFrom="0.505"
-                    android:valueTo="0.7"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="translateX"
-                    android:startOffset="0"
-                    android:valueFrom="-4.16"
-                    android:valueTo="-10.4"
-                    android:valueType="floatType" />
-                <objectAnimator
-                    android:duration="500"
-                    android:interpolator="@anim/overshoot"
-                    android:propertyName="translateY"
-                    android:startOffset="0"
-                    android:valueFrom="-1.07"
-                    android:valueTo="-10.4"
-                    android:valueType="floatType" />
-            </set>
-        </aapt:attr>
-    </target>
     <target android:name="body">
         <aapt:attr name="android:animation">
             <set>

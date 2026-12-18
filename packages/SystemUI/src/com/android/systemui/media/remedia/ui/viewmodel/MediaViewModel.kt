@@ -204,6 +204,20 @@ constructor(
                                     onScrubFinished =
                                         if (session.canBeScrubbed) onScrubFinished else null,
                                     contentDescription = session.seekbarContentDescription,
+                                    onSeekTo =
+                                        if (session.canBeScrubbed) {
+                                            { progress: Float ->
+                                                interactor.seek(
+                                                    sessionKey = session.key,
+                                                    to =
+                                                        (progress.coerceIn(0f, 1f) *
+                                                                session.durationMs)
+                                                            .roundToLong(),
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
                                     progressText =
                                         if (isCurrentSessionAndScrubbing) {
                                             formatTimeLabel(

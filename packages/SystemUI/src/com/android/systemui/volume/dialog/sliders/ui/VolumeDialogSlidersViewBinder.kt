@@ -34,7 +34,6 @@ import com.android.systemui.volume.dialog.sliders.dagger.VolumeDialogSliderCompo
 import com.android.systemui.volume.dialog.sliders.ui.viewmodel.VolumeDialogSlidersViewModel
 import com.android.systemui.volume.dialog.ui.binder.ViewBinder
 import com.android.systemui.volume.dialog.ui.utils.GlassPaneDrawable
-import com.android.systemui.volume.dialog.ui.utils.volumeGlassColor
 import com.android.systemui.volume.dialog.ui.viewmodel.VolumeDialogViewModel
 import com.android.systemui.window.domain.interactor.WindowRootViewBlurInteractor
 import javax.inject.Inject
@@ -114,7 +113,6 @@ constructor(
                     context.resources.getDimension(
                         R.dimen.volume_dialog_floating_slider_background_corner_radius
                     )
-                setColor(volumeGlassColor(context, false))
             }
         if (!viewModel.showBlur) {
             background = surfaceEffect
@@ -141,7 +139,7 @@ constructor(
     private fun View.setIsBlurSupported(supported: Boolean) {
         val layers = (background as LayerDrawable)
         (layers.getDrawable(0) as BackgroundBlurDrawable).setVisible(supported, false)
-        (layers.getDrawable(1) as GradientDrawable).setColor(volumeGlassColor(context, supported))
+        (layers.getDrawable(1) as GlassPaneDrawable).setBlurred(supported)
     }
 
     private fun CoroutineScope.bindSlider(

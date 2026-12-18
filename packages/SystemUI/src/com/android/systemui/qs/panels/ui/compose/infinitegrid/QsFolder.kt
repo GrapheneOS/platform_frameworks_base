@@ -260,7 +260,8 @@ private fun CompactTile(
         }
 
     val colors =
-        TileDefaults.getColorForState(uiState, iconOnly = true).sunnyFor(tile.spec, uiState)
+        TileDefaults.getColorForState(uiState, iconOnly = true)
+            .sunnyFor(tile.spec, uiState)
     // The folder already has the inactive tile color, so inactive tiles need a tint to show
     val background =
         if (uiState.visualState == STATE_INACTIVE) {
@@ -323,6 +324,7 @@ private fun CompactTile(
                 modifier =
                     Modifier.fillMaxSize()
                         .sunlight(tile.spec, uiState, colors)
+                        .usbIndicator(tile.spec, iconOnly = true)
                         .tileCombinedClickable(
                             onClick = onClick@{
                                     if (!isClickable) return@onClick

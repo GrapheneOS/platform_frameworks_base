@@ -43,6 +43,11 @@ constructor(
     /** The stored shapes. Use this to make changes, as [shapes] updates asynchronously. */
     fun currentShapes(): TileShapes = preferencesInteractor.getTileShapes()
 
+    /** Whether the user changed the media player tile: until then it is kept at the end. */
+    fun isMediaTileTouched(): Boolean = preferencesInteractor.isMediaTileTouched()
+
+    fun setMediaTileTouched() = preferencesInteractor.setMediaTileTouched()
+
     fun setShapes(shapes: TileShapes) {
         preferencesInteractor.setTileShapes(shapes)
     }

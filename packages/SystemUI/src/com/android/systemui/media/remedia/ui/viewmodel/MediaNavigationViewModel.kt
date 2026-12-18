@@ -59,6 +59,11 @@ sealed interface MediaNavigationViewModel {
         val onScrubFinished: ((delta: Offset, isVelocityValid: Boolean) -> Unit)?,
         /** Accessibility string to attach to the seekbar UI element. */
         val contentDescription: String,
+        /**
+         * Seeks to [progress] (0 to 1) at once: a tap on the seek bar. It does not go through the
+         * checks of a drag. Null when the bar can't be scrubbed.
+         */
+        val onSeekTo: ((progress: Float) -> Unit)? = null,
         /** User-facing string for the media duration */
         val durationText: String,
         /** User-facing string for the media progress time */

@@ -55,7 +55,7 @@ constructor(
         snapshots.removeLastOrNull()?.let {
             currentTilesInteractor.setTiles(it.tiles)
             iconTilesInteractor.setLargeTiles(it.largeTiles)
-            folderInteractor.setFolder(it.folder)
+            folderInteractor.setFolders(it.folders)
             shapesInteractor.setShapes(it.shapes)
         }
     }
@@ -66,7 +66,7 @@ constructor(
             InfiniteGridSnapshot(
                 tiles,
                 largeTiles,
-                folderInteractor.currentFolder(),
+                folderInteractor.currentFolders(),
                 shapesInteractor.currentShapes(),
             )
         if (snapshot != snapshots.lastOrNull()) {
@@ -90,7 +90,7 @@ constructor(
     data class InfiniteGridSnapshot(
         val tiles: List<TileSpec>,
         val largeTiles: Set<TileSpec>,
-        val folder: QsFolderModel,
+        val folders: List<QsFolderModel>,
         val shapes: TileShapes,
     )
 

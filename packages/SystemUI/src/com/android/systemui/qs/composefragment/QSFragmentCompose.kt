@@ -751,7 +751,13 @@ constructor(
                     }
                 val Media =
                     @Composable {
-                        if (viewModel.qqsMediaVisible) {
+                        val qqsMediaStyle =
+                            com.android.systemui.qs.panels.ui.compose.infinitegrid
+                                .rememberQsMediaStyle()
+                        if (
+                            viewModel.qqsMediaVisible &&
+                                qqsMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT
+                        ) {
                             MediaObject(
                                 // In order to have stable constraints passed to the AndroidView
                                 // during expansion (available height changing due to squishiness),
@@ -760,7 +766,9 @@ constructor(
                                 modifier = Modifier.requiredHeightIn(max = Dp.Infinity),
                                 mediaHost = viewModel.qqsMediaHost,
                                 mediaPresentationStyle =
-                                    if (viewModel.qqsMediaInRow) {
+                                    if (qqsMediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT) {
+                                        MediaPresentationStyle.Compact
+                                    } else if (viewModel.qqsMediaInRow) {
                                         MediaPresentationStyle.Compressed
                                     } else {
                                         MediaPresentationStyle.Default
@@ -894,7 +902,10 @@ constructor(
                                         ) {
                                             android.ext.settings.ExtSettings.QS_MEDIA_STYLE.get(it)
                                         }
-                                if (viewModel.qsMediaVisible) {
+                                if (
+                                    viewModel.qsMediaVisible &&
+                                        mediaStyle == com.android.systemui.qs.QsMediaPlacement.COMPACT
+                                ) {
                                     MediaObject(
                                         mediaHost = viewModel.qsMediaHost,
                                         mediaViewModelFactory = viewModel.mediaViewModelFactory,

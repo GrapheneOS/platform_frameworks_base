@@ -25,6 +25,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.geometry.Offset
 import com.android.systemui.qs.panels.shared.model.SizedTile
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.shared.model.MAX_FOLDERS
 import com.android.systemui.qs.panels.shared.model.TileShapes
 import com.android.systemui.qs.panels.shared.model.TileSlot
 import com.android.systemui.qs.panels.ui.compose.selection.PlacementEvent
@@ -45,11 +46,11 @@ class EditTileListState(
     val columns: Int,
     val largeTilesSpan: Int,
     private val hapticsViewModel: EditModeHapticsViewModel?,
-    initialFolderSlot: TileSlot? = null,
+    initialFolderSlots: List<TileSlot?> = List(MAX_FOLDERS) { null },
     initialShapes: TileShapes = TileShapes(),
 ) : DragAndDropState {
-    /** The cells of the folder, or null without folder. */
-    var folderSlot by mutableStateOf(initialFolderSlot)
+    /** The cells of each folder, or null for the ones that are off. */
+    var folderSlots by mutableStateOf(initialFolderSlots)
         private set
 
     override var draggedCell by mutableStateOf<SizedTile<EditTileViewModel>?>(null)
@@ -266,19 +267,26 @@ class EditTileListState(
         largeTiles: Set<TileSpec>,
         tileShapes: TileShapes,
     ): List<GridCell> {
-        return map { sized(it, largeTiles, tileShapes) }.toGridCells(columns, folderSlot)
+        return map { sized(it, largeTiles, tileShapes) }.toGridCells(columns, folderSlots.filterNotNull())
     }
 
-    /** Moves the folder, and the tiles around it. */
-    fun moveFolder(slot: TileSlot?) {
-        if (slot == folderSlot) return
-        folderSlot = slot
+    /** Moves the folder at [index], and the tiles around it. */
+    fun moveFolder(index: Int, slot: TileSlot?) {
+        if (folderSlots.getOrNull(index) == slot) return
+        folderSlots = folderSlots.toMutableList().also { it[index] = slot }
+        regenerateGrid()
+    }
+
+    /** Sets the cells of all folders at once. */
+    fun updateFolderSlots(slots: List<TileSlot?>) {
+        if (slots == folderSlots) return
+        folderSlots = slots
         regenerateGrid()
     }
 
     /** Regenerate the list of [GridCell] with their new potential rows */
     private fun regenerateGrid() {
-        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns, folderSlot).let {
+        _tiles.filterIsInstance<TileGridCell>().toGridCells(columns, folderSlots.filterNotNull()).let {
             _tiles.clear()
             _tiles.addAll(it)
         }

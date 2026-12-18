@@ -50,6 +50,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.DragInteraction
@@ -91,6 +92,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
@@ -1046,12 +1048,32 @@ private fun ContentScope.CardForegroundContent(
                 )
 
                 if (viewModel.actionButtonLayout == MediaCardActionButtonLayout.WithPlayPause) {
+                    val seekBarFullWidth = LocalFullWidthSeekBar.current
+                    val navigation = viewModel.navigation as? MediaNavigationViewModel.Showing
+                    if (seekBarFullWidth && navigation != null &&
+                        navigation.left !is MediaSecondaryActionViewModel.None
+                    ) {
+                        SecondaryAction(
+                            viewModel = navigation.left,
+                            modifier = Modifier.sysuiResTag(MediaRes.PREV_BTN),
+                            element = Media.Elements.PrevButton,
+                        )
+                    }
                     AnimatedVisibility(visible = viewModel.playPauseAction != null) {
                         PlayPauseAction(
                             viewModel = viewModel.playPauseAction,
                             buttonColor = colorScheme.primary,
                             iconColor = colorScheme.onPrimary,
                             buttonCornerRadius = { isPlaying -> if (isPlaying) 16.dp else 48.dp },
+                        )
+                    }
+                    if (seekBarFullWidth && navigation != null &&
+                        navigation.right !is MediaSecondaryActionViewModel.None
+                    ) {
+                        SecondaryAction(
+                            viewModel = navigation.right,
+                            modifier = Modifier.sysuiResTag(MediaRes.NEXT_BTN),
+                            element = Media.Elements.NextButton,
                         )
                     }
                 } else {
@@ -1284,8 +1306,11 @@ private fun ContentScope.Navigation(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = modifier,
             ) {
+                val fullWidth = LocalFullWidthSeekBar.current
                 if (viewModel.isScrubbing) {
                     TimestampText(viewModel.progressText)
+                } else if (fullWidth) {
+                    // The seek bar runs from edge to edge, the buttons are elsewhere
                 } else if (
                     !isLeftActionVisible || viewModel.left is MediaSecondaryActionViewModel.None
                 ) {
@@ -1367,6 +1392,36 @@ private fun ContentScope.Navigation(
                             modifier =
                                 Modifier.fillMaxWidth()
                                     .semantics { stateDescription = viewModel.contentDescription }
+                                    .thenIf(fullWidth && viewModel.onSeekTo != null) {
+                                        // A tap on the bar goes there, whatever the checks on
+                                        // drags say, and a thicker bar is easy to hit
+                                        // Watched before the slider sees it, and not consumed:
+                                        // the slider still takes drags, and this takes a tap
+                                        Modifier.heightIn(min = 40.dp).pointerInput(Unit) {
+                                            awaitEachGesture {
+                                                val down =
+                                                    awaitFirstDown(
+                                                        requireUnconsumed = false,
+                                                        pass = PointerEventPass.Initial,
+                                                    )
+                                                val up =
+                                                    waitForUpOrCancellation(
+                                                        pass = PointerEventPass.Initial
+                                                    )
+                                                if (
+                                                    up != null &&
+                                                        (up.position - down.position)
+                                                            .getDistance() < viewConfiguration.touchSlop &&
+                                                        size.width > 0
+                                                ) {
+                                                    viewModel.onSeekTo?.invoke(
+                                                        (down.position.x / size.width)
+                                                            .coerceIn(0f, 1f)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     .pointerInput(Unit) {
                                         // Track and report the drag delta to the view-model so it
                                         // can decide whether to accept the next
@@ -1411,9 +1466,11 @@ private fun ContentScope.Navigation(
                                                                     // Add some forgiveness to hit
                                                                     // target by 20dp radius
                                                                     isDragStartedOnThumb =
-                                                                        abs(
-                                                                            down.position.x - thumbX
-                                                                        ) < 20.dp.toPx()
+                                                                        fullWidth ||
+                                                                            abs(
+                                                                                down.position.x -
+                                                                                    thumbX
+                                                                            ) < 20.dp.toPx()
                                                                 }
                                                                 isDrag = true
                                                                 if (isDragStartedOnThumb) {
@@ -1434,6 +1491,8 @@ private fun ContentScope.Navigation(
 
                 if (viewModel.isScrubbing) {
                     TimestampText(viewModel.durationText)
+                } else if (fullWidth) {
+                    // The seek bar runs from edge to edge, the buttons are elsewhere
                 } else if (
                     !isRightActionVisible || viewModel.right is MediaSecondaryActionViewModel.None
                 ) {
@@ -1492,9 +1551,11 @@ private fun SeekBarThumb(
         }
     }
 
+    val thumbSize =
+        if (LocalFullWidthSeekBar.current) DpSize(6.dp, 24.dp) else DpSize(4.dp, 16.dp)
     Spacer(
         modifier
-            .size(width = 4.dp, height = 16.dp)
+            .size(width = thumbSize.width, height = thumbSize.height)
             .hoverable(interactionSource = interactionSource)
             .background(color = colors.thumbColor, shape = RoundedCornerShape(16.dp))
             .indication(
@@ -1523,6 +1584,8 @@ private fun SeekBarTrack(
     amplitude: Dp = 3.dp,
     waveSpeedDpPerSec: Dp = 8.dp,
 ) {
+    // In the media tile the bar is thicker, so that it is easier to see and to tap
+    val strokeWidth = if (LocalFullWidthSeekBar.current) 6.dp else 2.dp
     // Animating the amplitude allows the squiggle to gradually grow to its full height or shrink
     // back to a flat line as needed.
     val animatedAmplitude by
@@ -1611,7 +1674,7 @@ private fun SeekBarTrack(
                     color = colors.inactiveTrackColor,
                     start = Offset(thumbPositionPx + offsetPx, 0f),
                     end = Offset(size.width + offsetPx, 0f),
-                    strokeWidth = 2.dp.toPx(),
+                    strokeWidth = strokeWidth.toPx(),
                     cap = StrokeCap.Round,
                 )
             } else {
@@ -1625,7 +1688,7 @@ private fun SeekBarTrack(
                     drawPath(
                         path = path,
                         color = colors.inactiveTrackColor,
-                        style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round),
                     )
                 }
             }
@@ -1640,7 +1703,7 @@ private fun SeekBarTrack(
                 drawPath(
                     path = path,
                     color = colors.activeTrackColor,
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round),
+                    style = Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round),
                 )
             }
         }
@@ -2240,6 +2303,13 @@ data class MediaUiBehavior(
      */
     val isCarouselScrollFalseTouch: (() -> Boolean)? = null,
 )
+
+/**
+ * Whether the seek bar of the media player runs from edge to edge, as in the media tile of Quick
+ * Settings: the previous and next buttons are then beside play and pause, and a drag anywhere on
+ * the bar seeks, not only one that starts on the thumb.
+ */
+val LocalFullWidthSeekBar = compositionLocalOf { false }
 
 @Stable
 private interface AnimatedColorScheme {

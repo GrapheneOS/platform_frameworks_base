@@ -46,8 +46,10 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Arrangement.spacedBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -70,6 +72,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredHeightIn
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
@@ -182,8 +186,13 @@ import com.android.systemui.common.ui.icons.Undo
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.qs.panels.shared.flags.QsImmediateMouseDrag
 import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
+import com.android.systemui.qs.panels.shared.model.MAX_FOLDERS
+import com.android.systemui.qs.panels.shared.model.lastFreeFolderSlot
 import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.shared.model.SizedTileImpl
+import com.android.systemui.qs.panels.shared.model.MEDIA_MAX_WIDTH
+import com.android.systemui.qs.panels.shared.model.MEDIA_MIN_WIDTH
+import com.android.systemui.qs.panels.shared.model.MediaPlayerTile
 import com.android.systemui.qs.panels.shared.model.SliderTiles
 import com.android.systemui.qs.panels.ui.compose.DragAndDropState
 import com.android.systemui.qs.panels.ui.compose.DragType
@@ -242,6 +251,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 
+/**
+ * What the selection holds while a folder is selected, so that the one remove button of the top bar
+ * and the selection of the tiles work for folders too.
+ */
+private fun folderSelectionSpec(index: Int): TileSpec = TileSpec.create("qs_folder_$index")
+
+/** The folder that [spec] stands for in the selection, or null for a tile. */
+private fun folderIndexOf(spec: TileSpec): Int? =
+    spec.spec.removePrefix("qs_folder_").toIntOrNull()?.takeIf { spec.spec.startsWith("qs_folder_") }
+
+/** A folder in edit mode: whether it is on, and the tiles that are in it. */
+class EditFolder(val enabled: Boolean, val tiles: List<EditTileViewModel>)
+
 sealed interface EditAction {
     data class AddTile(val tileSpec: TileSpec) : EditAction
 
@@ -249,19 +271,23 @@ sealed interface EditAction {
 
     data class RemoveTile(val tileSpec: TileSpec) : EditAction
 
-    data class SetTiles(val tileSpecs: List<TileSpec>) : EditAction
+    data class SetTiles(val tileSpecs: List<TileSpec>, val moved: TileSpec? = null) : EditAction
 
     data class ResizeTile(val tileSpec: TileSpec, val toIcon: Boolean) : EditAction
 
     data object ResetGrid : EditAction
 
     /** Moves or adds the tile to the slot [index] of the folder. */
-    data class MoveToFolder(val tileSpec: TileSpec, val index: Int) : EditAction
+    data class MoveToFolder(val tileSpec: TileSpec, val index: Int, val folder: Int = 0) :
+        EditAction
 
     /** Moves the folder so that its top start corner is at this grid cell. */
-    data class MoveFolder(val row: Int, val column: Int) : EditAction
+    data class MoveFolder(val row: Int, val column: Int, val folder: Int = 0) : EditAction
 
-    data class SetFolderEnabled(val enabled: Boolean) : EditAction
+    data class SetFolderEnabled(val enabled: Boolean, val folder: Int = 0) : EditAction
+
+    /** Sets the size of the media player: [width] 2 to 4 cells, [height] 1 or 2. */
+    data class SetMediaSize(val width: Int, val height: Int) : EditAction
 
     /** Changes how a tile grows: [isWide] in width, or [isTall] in height. */
     data class SetShape(
@@ -289,8 +315,7 @@ fun DefaultEditTileGrid(
     editModeTabsComposer: EditModeTabs,
     scrollbarModifierFactory: (@Composable (ScrollState) -> Modifier)? = null,
     topBarModifier: Modifier = Modifier,
-    folderEnabled: Boolean = false,
-    folderTiles: List<EditTileViewModel> = emptyList(),
+    folders: List<EditFolder> = emptyList(),
     showFolderToggle: Boolean = false,
     onEditAction: (EditAction) -> Unit = {},
 ) {
@@ -303,19 +328,25 @@ fun DefaultEditTileGrid(
         }
     val selectionState = rememberSelectionState()
 
-    val folderSpecs = folderTiles.map { it.tileSpec }
-    val currentFolderSpecs by rememberUpdatedState(folderSpecs)
+    val folderSpecs = folders.flatMap { folder -> folder.tiles.map { it.tileSpec } }
+    val currentFolders by rememberUpdatedState(folders)
 
-    AutoSelectTiles(listState, folderSpecs, selectionState)
+    AutoSelectTiles(
+        listState,
+        folderSpecs + folders.indices.filter { folders[it].enabled }.map(::folderSelectionSpec),
+        selectionState,
+    )
 
     LaunchedEffect(selectionState.placementEvent) {
         selectionState.placementEvent?.let { event ->
             // Placing a tile on one in the folder moves it into the folder
             if (event is PlacementEvent.PlaceToTileSpec) {
-                val slot = currentFolderSpecs.indexOf(event.targetSpec)
-                if (slot != -1) {
-                    onEditAction(EditAction.MoveToFolder(event.movingSpec, slot))
-                    return@let
+                currentFolders.forEachIndexed { folderIndex, folder ->
+                    val slot = folder.tiles.indexOfFirst { it.tileSpec == event.targetSpec }
+                    if (slot != -1) {
+                        onEditAction(EditAction.MoveToFolder(event.movingSpec, slot, folderIndex))
+                        return@let
+                    }
                 }
             }
             listState
@@ -355,7 +386,8 @@ fun DefaultEditTileGrid(
     // Using current and available tiles to avoid the remove button's state rapidly toggling off and
     // on when adding a new tile
     val isTileRemovable: (TileSpec) -> Boolean by rememberUpdatedState { spec ->
-        allTiles.find { it.tileSpec == spec }?.isRemovable ?: false
+        // A folder that is selected is removed with the same button
+        folderIndexOf(spec) != null || allTiles.find { it.tileSpec == spec }?.isRemovable ?: false
     }
     val scaffold: @Composable (modifier: Modifier) -> Unit = { modifier ->
         Scaffold(
@@ -396,6 +428,12 @@ fun DefaultEditTileGrid(
                                     selectionState.selection?.let { isTileRemovable(it) } ?: false
                             ) {
                                 selectionState.selection?.let { currentSelection ->
+                                    val folderIndex = folderIndexOf(currentSelection)
+                                    if (folderIndex != null) {
+                                        selectionState.unSelect()
+                                        onEditAction(EditAction.SetFolderEnabled(false, folderIndex))
+                                        return@let
+                                    }
                                     // Auto-select an adjacent tile when removing the selection,
                                     // prioritizing the next tile and falling back to the
                                     // previous
@@ -425,8 +463,7 @@ fun DefaultEditTileGrid(
                                 innerPadding = innerPadding,
                                 scrollState = scrollState,
                                 useSingleLineTopBar = useSingleLineTopBar,
-                                folderEnabled = folderEnabled,
-                                folderTiles = folderTiles,
+                                folders = folders,
                                 showFolderToggle = showFolderToggle,
                             )
                         }
@@ -570,8 +607,7 @@ private fun EditTab(
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
     useSingleLineTopBar: Boolean,
-    folderEnabled: Boolean,
-    folderTiles: List<EditTileViewModel>,
+    folders: List<EditFolder>,
     showFolderToggle: Boolean,
 ) {
     AutoScrollGrid(listState, scrollState, innerPadding)
@@ -588,15 +624,19 @@ private fun EditTab(
     }
 
     if (showFolderToggle) {
-        FolderToggleButton(folderEnabled, folderTiles.size, onEditAction)
+        // Only an Add button: a folder is removed from the folder itself, once it is selected
+        val canAdd = lastFreeFolderSlot(listState.columns, listState.folderSlots.filterNotNull()) != null
+        val firstOff = folders.indexOfFirst { !it.enabled }
+        if (firstOff != -1 && canAdd) {
+            AddFolderButton(firstOff, onEditAction)
+        }
     }
 
     CurrentTilesGrid(
         listState = listState,
         selectionState = selectionState,
         onEditAction = onEditAction,
-        folderEnabled = folderEnabled,
-        folderTiles = folderTiles,
+        folders = folders,
     )
 
     // Only show available tiles when a drag or placement isn't in progress, OR the drag is within
@@ -613,49 +653,23 @@ private fun EditTab(
     )
 }
 
-/** Adds or removes the Quick Settings folder. */
+/** Adds a Quick Settings folder, at the last free place. */
 @Composable
-private fun FolderToggleButton(
-    folderEnabled: Boolean,
-    folderSize: Int,
-    onEditAction: (EditAction) -> Unit,
-) {
+private fun AddFolderButton(index: Int, onEditAction: (EditAction) -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = spacedBy(8.dp),
+        horizontalArrangement = Arrangement.End,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(Modifier.weight(1f)) {
-            if (folderEnabled) {
-                Text(
-                    text =
-                        stringResource(
-                            if (folderSize >= QsFolderModel.CAPACITY) {
-                                R.string.qs_folder_full_hint
-                            } else {
-                                R.string.qs_folder_hint
-                            }
-                        ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-        }
         TextButton(
-            onClick = { onEditAction(EditAction.SetFolderEnabled(!folderEnabled)) },
+            onClick = { onEditAction(EditAction.SetFolderEnabled(true, index)) },
             colors =
                 ButtonDefaults.textButtonColors(
                     containerColor = MaterialTheme.colorScheme.secondaryContainer,
                     contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
         ) {
-            Text(
-                text =
-                    stringResource(
-                        if (folderEnabled) R.string.qs_folder_remove else R.string.qs_folder_add
-                    ),
-                style = MaterialTheme.typography.labelLarge,
-            )
+            Text(text = stringResource(R.string.qs_folder_add), style = MaterialTheme.typography.labelLarge)
         }
     }
 }
@@ -987,12 +1001,11 @@ private fun CurrentTilesGrid(
     listState: EditTileListState,
     selectionState: MutableSelectionState,
     onEditAction: (EditAction) -> Unit,
-    folderEnabled: Boolean,
-    folderTiles: List<EditTileViewModel>,
+    folders: List<EditFolder>,
 ) {
     val currentListState by rememberUpdatedState(listState)
     val currentOnEditAction by rememberUpdatedState(onEditAction)
-    val folderRows = listState.folderSlot?.let { it.row + it.height } ?: 1
+    val folderRows = listState.folderSlots.filterNotNull().maxOfOrNull { it.row + it.height } ?: 1
     val rows =
         maxOf(
             listState.tiles.maxOfOrNull { it.row + ((it as? TileGridCell)?.height ?: 1) } ?: 0,
@@ -1006,11 +1019,15 @@ private fun CurrentTilesGrid(
     var gridContentOffset by remember { mutableStateOf(Offset(0f, 0f)) }
     val coroutineScope = rememberCoroutineScope()
     val geometry = remember { GridGeometry() }
-    val folderState = remember { FolderEditorState() }
-    folderState.onTileDropped = { spec, index ->
-        currentOnEditAction(EditAction.MoveToFolder(spec, index))
-        selectionState.select(spec)
+    val folderStates = remember { List(MAX_FOLDERS) { FolderEditorState() } }
+    folderStates.forEachIndexed { folderIndex, folderState ->
+        folderState.onTileDropped = { spec, index ->
+            currentOnEditAction(EditAction.MoveToFolder(spec, index, folderIndex))
+            selectionState.select(spec)
+        }
     }
+    val folderTargets = remember(folderStates) { FolderDropTargets(folderStates) }
+    val anyFolderEnabled = folders.any { it.enabled }
 
     val primaryColor = MaterialTheme.colorScheme.primary
     BoxWithConstraints(
@@ -1022,13 +1039,15 @@ private fun CurrentTilesGrid(
                     color = primaryColor,
                     shape = RoundedCornerShape(GridBackgroundCornerRadius),
                 )
+                // A tap that no tile took, outside of the folders too, clears the selection
+                .pointerInput(Unit) { detectTapGestures(onTap = { selectionState.unSelect() }) }
                 .dragAndDropTileList(
                     cellAt = geometry::cellAt,
                     contentOffset = { gridContentOffset },
                     dragAndDropState = listState,
-                    folder = folderState.takeIf { folderEnabled },
+                    folder = folderTargets.takeIf { anyFolderEnabled },
                 ) { spec ->
-                    currentOnEditAction(EditAction.SetTiles(currentListState.tileSpecs()))
+                    currentOnEditAction(EditAction.SetTiles(currentListState.tileSpecs(), spec))
                     selectionState.select(spec)
                 }
                 .onGloballyPositioned { coordinates ->
@@ -1119,7 +1138,11 @@ private fun CurrentTilesGrid(
                                     onSetShape = currentOnEditAction,
                                     coroutineScope = coroutineScope,
                                     largeTilesSpan = listState.largeTilesSpan,
-                                    isLong = listState.shapes.isLong(cell.tile.tileSpec),
+                                    // A tap on the handle of the media player makes it wider, and
+                                    // from 4 cells back to 2
+                                    isLong =
+                                        !MediaPlayerTile.isMedia(cell.tile.tileSpec) &&
+                                            listState.shapes.isLong(cell.tile.tileSpec),
                                 )
                             }
                         is SpacerGridCell -> {
@@ -1143,28 +1166,82 @@ private fun CurrentTilesGrid(
             }
         }
 
-        val folderSlot = listState.folderSlot
-        if (folderEnabled && folderSlot != null) {
-            val span = folderSlot.width
-            val width = geometry.cellWidth * span + geometry.spacing * (span - 1)
-            val height = geometry.cellHeight * QsFolderRows + geometry.spacing
-            QsFolderEditor(
-                state = folderState,
-                tiles = folderTiles,
-                listState = listState,
-                selectionState = selectionState,
-                onEditAction = onEditAction,
-                modifier =
-                    Modifier.size(with(density) { width.toDp() }, with(density) { height.toDp() }),
-                slot = folderSlot,
-                columns = columns,
-                cellWidth = geometry.cellWidth,
-                cellHeight = geometry.cellHeight,
-                spacing = geometry.spacing,
-                padding = geometry.padding,
-                // The tiles make room while the folder is still held
-                onPreview = listState::moveFolder,
-            )
+        // While the media player is dragged, the place it would snap to is outlined at its full
+        // size, 2x2 or 2x4, as it is for a folder
+        val draggedMedia = listState.draggedCell?.tile?.tileSpec
+        if (draggedMedia != null && MediaPlayerTile.isMedia(draggedMedia)) {
+            listState.tiles
+                .filterIsInstance<TileGridCell>()
+                .firstOrNull { MediaPlayerTile.isMedia(it.tile.tileSpec) }
+                ?.let { target ->
+                    val offset = geometry.offsetOf(target)
+                    val size = geometry.sizeOf(target)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier =
+                            Modifier.offset { offset }
+                                .size(
+                                    with(density) { size.width.toDp() },
+                                    with(density) { size.height.toDp() },
+                                )
+                                .zIndex(2f)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = .3f),
+                                    RoundedCornerShape(InactiveTileCornerRadius),
+                                )
+                                .border(
+                                    2.dp,
+                                    MaterialTheme.colorScheme.primary,
+                                    RoundedCornerShape(InactiveTileCornerRadius),
+                                ),
+                    ) {
+                        // Rows by columns
+                        Text(
+                            text = "${target.height}x${target.width}",
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                }
+        }
+
+        folders.forEachIndexed { folderIndex, folder ->
+            val folderSlot = listState.folderSlots.getOrNull(folderIndex)
+            if (folder.enabled && folderSlot != null) {
+                val span = folderSlot.width
+                val width = geometry.cellWidth * span + geometry.spacing * (span - 1)
+                val height = geometry.cellHeight * QsFolderRows + geometry.spacing
+                key(folderIndex) {
+                    QsFolderEditor(
+                        folderIndex = folderIndex,
+                        // The handles are there while this folder is the selection, and go when
+                        // something else is selected, or a tap outside clears the selection
+                        isSelected = selectionState.selection == folderSelectionSpec(folderIndex),
+                        onSelect = { selectionState.select(folderSelectionSpec(folderIndex)) },
+                        otherFolders =
+                            listState.folderSlots.filterIndexed { other, _ -> other != folderIndex }
+                                .filterNotNull(),
+                        state = folderStates[folderIndex],
+                        tiles = folder.tiles,
+                        listState = listState,
+                        selectionState = selectionState,
+                        onEditAction = onEditAction,
+                        modifier =
+                            Modifier.size(
+                                with(density) { width.toDp() },
+                                with(density) { height.toDp() },
+                            ),
+                        slot = folderSlot,
+                        columns = columns,
+                        cellWidth = geometry.cellWidth,
+                        cellHeight = geometry.cellHeight,
+                        spacing = geometry.spacing,
+                        padding = geometry.padding,
+                        // The tiles make room while the folder is still held
+                        onPreview = { listState.moveFolder(folderIndex, it) },
+                    )
+                }
+            }
         }
     }
 }
@@ -1174,8 +1251,8 @@ private fun onResizeOperation(
     listState: EditTileListState,
     onEditAction: (EditAction) -> Unit,
 ) {
-    // Sliders have their own handles
-    if (SliderTiles.isSlider(operation.spec)) return
+    // Sliders and the media player have their own handles
+    if (SliderTiles.isSlider(operation.spec) || MediaPlayerTile.isMedia(operation.spec)) return
 
     when (operation) {
         is TemporaryResizeOperation -> listState.resizeTile(operation.spec, operation.toIcon)
@@ -1191,9 +1268,89 @@ private fun onResizeOperation(
 }
 
 /** The edge of a tile a [ResizeHandle] is on. */
+/**
+ * The handle in the corner of the media player in edit mode. Dragging it changes the width and the
+ * height at once, in whole cells: 1 or 2 high, 2 to 4 wide. A tap goes between 2x2 and 2x4.
+ */
+@Composable
+private fun MediaSizeHandle(
+    width: Int,
+    height: Int,
+    stepX: Float,
+    stepY: Float,
+    label: String,
+    onPreview: (Int, Int) -> Unit,
+    onCommit: (Int, Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val currentOnPreview by rememberUpdatedState(onPreview)
+    val currentOnCommit by rememberUpdatedState(onCommit)
+    var drag by remember { mutableStateOf(Offset.Zero) }
+
+    fun target(): Pair<Int, Int> {
+        if (stepX <= 0f) return width to height
+        // Dragged away by a cell it is 4 wide, dragged back by a cell it is 2 wide
+        val cells = (if (isRtl) -drag.x else drag.x) / stepX
+        val newWidth =
+            when {
+                cells >= 1f -> MEDIA_MAX_WIDTH
+                cells <= -1f -> MEDIA_MIN_WIDTH
+                else -> width
+            }
+        return newWidth to 2
+    }
+
+    // Rows by columns
+    val sizes = listOf(2 to 2, 2 to 4)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+            modifier
+                .size(36.dp)
+                .pointerInput(width, height, stepX, stepY, isRtl) {
+                    detectDragGestures(
+                        onDragStart = { drag = Offset.Zero },
+                        onDragCancel = {
+                            drag = Offset.Zero
+                            currentOnPreview(width, height)
+                        },
+                        onDragEnd = {
+                            val (w, h) = target()
+                            drag = Offset.Zero
+                            currentOnCommit(w, h)
+                        },
+                    ) { change, amount ->
+                        change.consume()
+                        drag += amount
+                        val (w, h) = target()
+                        currentOnPreview(w, h)
+                    }
+                }
+                .clickable(onClickLabel = label) {
+                    val next = sizes[(sizes.indexOf(height to width) + 1).mod(sizes.size)]
+                    currentOnCommit(next.second, next.first)
+                },
+    ) {
+        Box(
+            Modifier.size(20.dp)
+                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50))
+        ) {
+            // The arrow that points away from the tile, towards both ways of growing
+            Text(
+                text = "\u2198",
+                color = MaterialTheme.colorScheme.onPrimary,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
+    }
+}
+
 private enum class HandleEdge {
     Top,
     Bottom,
+    Start,
     End,
 }
 
@@ -1233,12 +1390,13 @@ private fun ResizeHandle(
                                 HandleEdge.Top -> -amount.y
                                 HandleEdge.Bottom -> amount.y
                                 HandleEdge.End -> if (isRtl) -amount.x else amount.x
+                                HandleEdge.Start -> if (isRtl) amount.x else -amount.x
                             }
                     }
                 }
                 .clickable(onClickLabel = label, onClick = onClick),
     ) {
-        val isFlat = edge != HandleEdge.End
+        val isFlat = edge == HandleEdge.Top || edge == HandleEdge.Bottom
         Box(
             Modifier.size(
                     width = if (isFlat) 24.dp else 8.dp,
@@ -1451,7 +1609,11 @@ private fun TileGridCell(
     }
 
     // Sliders are resized with their own handles, so they have no anchors
-    val isSlider = SliderTiles.isSlider(cell.tile.tileSpec)
+    val isMedia = MediaPlayerTile.isMedia(cell.tile.tileSpec)
+    var cellWidthPx by remember { mutableStateOf(0) }
+    var mediaPreview by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    // Sliders and the media player have a handle for their width instead
+    val isSlider = SliderTiles.isSlider(cell.tile.tileSpec) || isMedia
     LaunchedEffect(cell.width, widthPx, isSlider) {
         if (!isSlider) {
             anchorsData = QSDragAnchorsData(cell.width == 1, widthPx)
@@ -1514,7 +1676,12 @@ private fun TileGridCell(
     InteractiveTileContainer(
         tileState = tileState,
         resizingState = resizingState,
-        modifier = modifier.fillMaxSize().tileTestTag(cell.isIcon),
+        canResizeByDrag = !isSlider,
+        modifier =
+            modifier
+                .fillMaxSize()
+                .onSizeChanged { cellWidthPx = it.width }
+                .tileTestTag(cell.isIcon),
         onClick = {
             if (tileState == TileState.Removable) {
                 removeTile()
@@ -1539,7 +1706,8 @@ private fun TileGridCell(
         val selectableModifier = Modifier.selectableTile(cell.tile.tileSpec, selectionState)
         val draggableModifier =
             Modifier.dragAndDropTileSource(
-                sizedTile = SizedTileImpl(cell.tile, cell.width),
+                // The height too: a drag of a 2 high tile is that big
+                sizedTile = SizedTileImpl(cell.tile, cell.width, cell.height),
                 dragAndDropState = dragAndDropState,
                 dragType = DragType.Move,
                 isImmediateMouseDragEnabled = QsImmediateMouseDrag.isEnabled,
@@ -1675,7 +1843,59 @@ private fun TileGridCell(
             EditTile(tile = cell.tile, state = resizingState, progress = resizingState::progress)
         }
 
-        if (tileState == TileState.Selected) {
+        if (tileState == TileState.Selected && isMedia) {
+            // One handle, in the corner: it changes the width and the height at the same time.
+            // The size it would snap to is outlined while it is dragged
+            val density = LocalDensity.current
+            val spacingPx = with(density) { TileArrangementPadding.toPx() }
+            val stepX = if (cell.width > 0) (cellWidthPx + spacingPx) / cell.width else 0f
+            val stepY = with(density) { (TileHeight + TileArrangementPadding).toPx() }
+            mediaPreview?.let { (width, height) ->
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier =
+                        Modifier.align(Alignment.TopStart)
+                            .requiredSize(
+                                with(density) { (width * stepX - spacingPx).coerceAtLeast(1f).toDp() },
+                                with(density) { (height * stepY - spacingPx).coerceAtLeast(1f).toDp() },
+                            )
+                            .zIndex(2f)
+                            .background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = .15f),
+                                RoundedCornerShape(InactiveTileCornerRadius),
+                            )
+                            .border(
+                                2.dp,
+                                MaterialTheme.colorScheme.primary,
+                                RoundedCornerShape(InactiveTileCornerRadius),
+                            ),
+                ) {
+                    // Rows by columns: 2x2 or 2x4
+                    Text(
+                        text = "${height}x$width",
+                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+            }
+            MediaSizeHandle(
+                width = cell.width,
+                height = cell.height,
+                stepX = stepX,
+                stepY = stepY,
+                label = changeWidthLabel,
+                onPreview = { w, h ->
+                    mediaPreview = if (w == cell.width && h == cell.height) null else w to h
+                },
+                onCommit = { w, h ->
+                    mediaPreview = null
+                    if (w != cell.width || h != cell.height) {
+                        onSetShape(EditAction.SetMediaSize(w, h))
+                    }
+                },
+                modifier = Modifier.align(Alignment.BottomEnd).offset(12.dp, 12.dp).zIndex(3f),
+            )
+        } else if (tileState == TileState.Selected) {
             ResizeHandle(
                 edge = HandleEdge.Top,
                 label = changeHeightLabel,
@@ -1795,7 +2015,13 @@ private fun AvailableTileGridCell(
                 } else {
                     Modifier.dragAndDropTileSource(
                         sizedTile =
-                            SizedTileImpl(cell, 1), // Available tiles are fixed at a width of 1
+                            // Available tiles are 1 wide, but the media player keeps its size
+                            (dragAndDropState as? EditTileListState)
+                                ?.takeIf { MediaPlayerTile.isMedia(cell.tileSpec) }
+                                ?.let {
+                                    val size = it.shapes.sizeOf(cell.tileSpec, false, it.largeTilesSpan)
+                                    SizedTileImpl(cell, size.width, size.height)
+                                } ?: SizedTileImpl(cell, 1),
                         dragAndDropState = dragAndDropState,
                         dragType = DragType.Add,
                         isImmediateMouseDragEnabled = QsImmediateMouseDrag.isEnabled,

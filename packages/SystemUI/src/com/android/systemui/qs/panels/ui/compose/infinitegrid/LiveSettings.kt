@@ -56,6 +56,16 @@ fun rememberLiveSetting(key: String, read: (Context) -> Int): Int {
     return value
 }
 
+/**
+ * "Media player size" of Settings > Graphium > Quick settings, live: [QsMediaPlacement.FULL], the
+ * size of four tiles, [QsMediaPlacement.COMPACT], a single row, or [QsMediaPlacement.HIDDEN].
+ */
+@Composable
+fun rememberQsMediaStyle(): Int =
+    rememberLiveSetting(Settings.Secure.QS_MEDIA_STYLE) {
+        android.ext.settings.ExtSettings.QS_MEDIA_STYLE.get(it)
+    }
+
 /** [rememberLiveSetting] for an on/off setting. */
 @Composable
 fun rememberLiveBool(key: String, read: (Context) -> Boolean): Boolean =
