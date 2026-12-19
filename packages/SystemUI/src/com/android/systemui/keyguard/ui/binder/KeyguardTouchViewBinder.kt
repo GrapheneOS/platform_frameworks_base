@@ -74,7 +74,10 @@ object KeyguardTouchViewBinder {
                 ) { viewModel ->
                     view.setSnapshotBinding {
                         view.setLongPressHandlingEnabled(viewModel.isLongPressHandlingEnabled)
-                        view.setDoublePressHandlingEnabled(viewModel.isDoubleTapHandlingEnabled)
+                        view.setDoublePressHandlingEnabled(
+                            viewModel.isDoubleTapHandlingEnabled,
+                            viewModel::isDoubleTapTouchAllowed,
+                        )
 
                         isLongPressHandlingEnabled.value = viewModel.isLongPressHandlingEnabled
                     }

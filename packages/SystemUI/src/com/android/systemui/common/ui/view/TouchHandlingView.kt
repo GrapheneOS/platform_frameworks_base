@@ -24,7 +24,6 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import com.android.systemui.Flags.doubleTapToSleep
 import com.android.systemui.log.TouchHandlingViewLogger
 import com.android.systemui.shade.TouchLogger
 import kotlinx.coroutines.DisposableHandle
@@ -88,7 +87,7 @@ open class TouchHandlingView(
                 listener?.onSingleTapDetected(this@TouchHandlingView, x = x, y = y)
             },
             onDoubleTapDetected = { x, y ->
-                if (doubleTapToSleep()) listener?.onDoubleTapDetected(this@TouchHandlingView, x, y)
+                listener?.onDoubleTapDetected(this@TouchHandlingView, x, y)
             },
             longPressDuration = longPressDuration,
             allowedTouchSlop = allowedTouchSlop,
@@ -106,7 +105,11 @@ open class TouchHandlingView(
         interactionHandler.isLongPressHandlingEnabled = isEnabled
     }
 
-    fun setDoublePressHandlingEnabled(isEnabled: Boolean) {
+    fun setDoublePressHandlingEnabled(
+        isEnabled: Boolean,
+        isTouchAllowed: (MotionEvent) -> Boolean,
+    ) {
+        interactionHandler.isDoubleTapTouchAllowed = isTouchAllowed
         interactionHandler.isDoubleTapHandlingEnabled = isEnabled
     }
 
