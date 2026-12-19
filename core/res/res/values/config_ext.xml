@@ -58,6 +58,10 @@
     <bool name="setting_default_allow_clipboard_read">true</bool>
     <java-symbol type="bool" name="setting_default_allow_clipboard_read" />
 
+    <!-- Use the Qualcomm RIL tunnel for carrier modem settings and Wi-Fi call NR SA control. -->
+    <bool name="config_use_qcom_radio_tunnel">false</bool>
+    <java-symbol type="bool" name="config_use_qcom_radio_tunnel" />
+
     <bool name="config_use_moto_charge_limit">false</bool>
     <java-symbol type="bool" name="config_use_moto_charge_limit" />
 
