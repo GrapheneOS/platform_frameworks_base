@@ -58,6 +58,9 @@ constructor(
 ) : CoreStartable {
     private val callbacks = mutableListOf<IKeyguardStateCallback>()
 
+    /** Last showing state sent to [callbacks]. Guarded by [callbacks]. */
+    private var lastShowing: Boolean? = null
+
     override fun start() {
         if (!SceneContainerFlag.isEnabled || keyguardStateCallbackStartableRefactor()) {
             return
@@ -65,23 +68,26 @@ constructor(
 
         applicationScope.launch {
             wmLockscreenVisibilityInteractor.lockscreenVisibility.collect { (visible, _) ->
-                val iterator = callbacks.iterator()
                 withContext(backgroundDispatcher) {
-                    while (iterator.hasNext()) {
-                        val callback = iterator.next()
-                        try {
-                            callback.onShowingStateChanged(
-                                visible,
-                                selectedUserInteractor.getSelectedUserId(),
-                            )
-                            callback.onInputRestrictedStateChanged(visible)
+                    synchronized(callbacks) {
+                        lastShowing = visible
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onShowingStateChanged(
+                                    visible,
+                                    selectedUserInteractor.getSelectedUserId(),
+                                )
+                                callback.onInputRestrictedStateChanged(visible)
 
-                            if (!visible) {
-                                dismissCallbackRegistry.notifyDismissSucceeded()
-                            }
-                        } catch (e: RemoteException) {
-                            if (e is DeadObjectException) {
-                                iterator.remove()
+                                if (!visible) {
+                                    dismissCallbackRegistry.notifyDismissSucceeded()
+                                }
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
                             }
                         }
                     }
@@ -91,15 +97,17 @@ constructor(
 
         applicationScope.launch {
             trustInteractor.isTrusted.collect { isTrusted ->
-                val iterator = callbacks.iterator()
                 withContext(backgroundDispatcher) {
-                    while (iterator.hasNext()) {
-                        val callback = iterator.next()
-                        try {
-                            callback.onTrustedChanged(isTrusted)
-                        } catch (e: RemoteException) {
-                            if (e is DeadObjectException) {
-                                iterator.remove()
+                    synchronized(callbacks) {
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onTrustedChanged(isTrusted)
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
                             }
                         }
                     }
@@ -109,15 +117,17 @@ constructor(
 
         applicationScope.launch {
             simBouncerInteractor.isAnySimSecure.collect { isSimSecured ->
-                val iterator = callbacks.iterator()
                 withContext(backgroundDispatcher) {
-                    while (iterator.hasNext()) {
-                        val callback = iterator.next()
-                        try {
-                            callback.onSimSecureStateChanged(isSimSecured)
-                        } catch (e: RemoteException) {
-                            if (e is DeadObjectException) {
-                                iterator.remove()
+                    synchronized(callbacks) {
+                        val iterator = callbacks.iterator()
+                        while (iterator.hasNext()) {
+                            val callback = iterator.next()
+                            try {
+                                callback.onSimSecureStateChanged(isSimSecured)
+                            } catch (e: RemoteException) {
+                                if (e is DeadObjectException) {
+                                    iterator.remove()
+                                }
                             }
                         }
                     }
@@ -128,18 +138,19 @@ constructor(
 
     fun addCallback(callback: IKeyguardStateCallback) {
         SceneContainerFlag.isUnexpectedlyInLegacyMode()
-        callbacks.add(callback)
+        synchronized(callbacks) {
+            callbacks.add(callback)
 
-        // Send initial values to new callbacks.
-        callback.onShowingStateChanged(!isIdleInGone(), selectedUserInteractor.getSelectedUserId())
-        callback.onInputRestrictedStateChanged(!isIdleInGone())
-        callback.onTrustedChanged(trustInteractor.isTrusted.value)
-        callback.onSimSecureStateChanged(simBouncerInteractor.isAnySimSecure.value)
-    }
-
-    /** Whether we're in KeyguardState.GONE and haven't started a transition to another state. */
-    private fun isIdleInGone(): Boolean {
-        return keyguardTransitionInteractor.getCurrentState() == KeyguardState.GONE &&
-            keyguardTransitionInteractor.getStartedState() == KeyguardState.GONE
+            // Send initial values to new callbacks.
+            lastShowing?.let { isShowing ->
+                callback.onShowingStateChanged(
+                    isShowing,
+                    selectedUserInteractor.getSelectedUserId(),
+                )
+                callback.onInputRestrictedStateChanged(isShowing)
+            }
+            callback.onTrustedChanged(trustInteractor.isTrusted.value)
+            callback.onSimSecureStateChanged(simBouncerInteractor.isAnySimSecure.value)
+        }
     }
 }
