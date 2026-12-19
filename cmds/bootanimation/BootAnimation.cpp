@@ -19,6 +19,7 @@
 #define LOG_TAG "BootAnimation"
 #define ATRACE_TAG ATRACE_TAG_GRAPHICS
 
+#include <algorithm>
 #include <filesystem>
 #include <vector>
 #include <string>
@@ -1864,10 +1865,22 @@ bool BootAnimation::playAnimation(const Animation& animation) {
                                 static_cast<float>(frame.trimY),
                                 static_cast<float>(frame.trimWidth),
                                 static_cast<float>(frame.trimHeight));
+
+                    // Keep the canvas at its original size on larger displays,
+                    // including a Fold's inner display. Shrink uniformly if needed.
+                    const float canvasScale = std::min({
+                            1.0f, static_cast<float>(display.width) / animation.width,
+                            static_cast<float>(display.height) / animation.height});
+                    const GLfloat canvasX = animation.width * canvasScale / display.width;
+                    const GLfloat canvasY = animation.height * canvasScale / display.height;
+                    const GLfloat canvasPositions[] = {
+                            -canvasX, -canvasY, canvasX, -canvasY, canvasX, canvasY,
+                            canvasX, canvasY, -canvasX, canvasY, -canvasX, -canvasY};
+
                     GLint positionLocation = glGetAttribLocation(mImageShader, A_POSITION);
                     glEnableVertexAttribArray(positionLocation);
                     glVertexAttribPointer(positionLocation, 2, GL_FLOAT, GL_FALSE, 0,
-                                          fullScreenQuadPositions);
+                                          canvasPositions);
                     GLint uvLocation = glGetAttribLocation(mImageShader, A_UV);
                     glEnableVertexAttribArray(uvLocation);
                     glVertexAttribPointer(uvLocation, 2, GL_FLOAT, GL_FALSE, 0, quadUVs);
