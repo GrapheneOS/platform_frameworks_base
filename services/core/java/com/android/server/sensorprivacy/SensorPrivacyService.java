@@ -401,6 +401,18 @@ public final class SensorPrivacyService extends SystemService {
                             false);
                 }
             }
+            // Block the sensors that the user has been permanently restricted from using. This is
+            // also called when the restrictions of a user are applied for the first time after
+            // boot, which makes sure the persisted sensor privacy state is in sync.
+            if (!prevRestrictions.getBoolean(UserManager.DISALLOW_CAMERA_PERMANENTLY)
+                    && newRestrictions.getBoolean(UserManager.DISALLOW_CAMERA_PERMANENTLY)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, CAMERA, true);
+            }
+            if (!prevRestrictions.getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)
+                    && newRestrictions.getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, MICROPHONE,
+                        true);
+            }
         }
 
         @Override
@@ -461,6 +473,11 @@ public final class SensorPrivacyService extends SystemService {
                     return;
                 }
             } else if (!isCombinedToggleSensorPrivacyEnabled(sensor)) {
+                return;
+            }
+
+            if (isPermanentlyBlocked(mCurrentUser, sensor)) {
+                // The reminder offers to unblock the sensor, which isn't possible.
                 return;
             }
 
@@ -891,6 +908,12 @@ public final class SensorPrivacyService extends SystemService {
                         + " state=" + state
                         + ")");
             }
+            if (toggleType == TOGGLE_TYPE_SOFTWARE && state != ENABLED
+                    && isPermanentlyBlocked(userId, sensor)) {
+                Log.i(TAG, "Can't unblock sensor " + sensor + ", it's permanently blocked for user "
+                        + userId);
+                return;
+            }
             long[] lastChange = new long[1];
             mSensorPrivacyStateController.atomic(() -> {
                 SensorState sensorState = mSensorPrivacyStateController
@@ -1069,6 +1092,15 @@ public final class SensorPrivacyService extends SystemService {
                         + " enable=" + enable
                         + ")");
             }
+            // Like with the regular toggle, the microphone is unblocked during emergency calls.
+            if (toggleType == TOGGLE_TYPE_SOFTWARE && !enable
+                    && isPermanentlyBlocked(userId, sensor)
+                    && !(sensor == MICROPHONE && userId == mCurrentUser
+                            && mCallStateHelper != null && mCallStateHelper.isInEmergencyCall())) {
+                Log.i(TAG, "Can't unblock sensor " + sensor + ", it's permanently blocked for user "
+                        + userId);
+                return;
+            }
             final long[] lastChange = new long[1];
             mSensorPrivacyStateController.atomic(() -> {
                 SensorState sensorState = mSensorPrivacyStateController
@@ -1112,7 +1144,44 @@ public final class SensorPrivacyService extends SystemService {
                 Log.i(TAG, "Can't change camera toggle due to admin restriction");
                 return false;
             }
+
+            if (isPermanentlyBlocked(userId, sensor)) {
+                Log.i(TAG, "Can't change mic/cam toggle of a permanently blocked sensor");
+                return false;
+            }
             return true;
+        }
+
+        /**
+         * Whether the user has been permanently restricted from using the sensor, in which case
+         * sensor privacy can't be disabled for it, other than for the microphone during an
+         * emergency call.
+         */
+        private boolean isPermanentlyBlocked(@UserIdInt int userId, int sensor) {
+            final String restriction;
+            if (sensor == CAMERA) {
+                restriction = UserManager.DISALLOW_CAMERA_PERMANENTLY;
+            } else if (sensor == MICROPHONE) {
+                restriction = UserManager.DISALLOW_MICROPHONE_PERMANENTLY;
+            } else {
+                return false;
+            }
+            // Profiles get the permanent restrictions of their parent.
+            return mUserManagerInternal.hasUserRestriction(restriction, userId);
+        }
+
+        /**
+         * Makes sure sensor privacy is enabled for the sensors that the user has been permanently
+         * restricted from using.
+         */
+        private void blockPermanentlyBlockedSensors(@UserIdInt int userId) {
+            if (isPermanentlyBlocked(userId, MICROPHONE)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, MICROPHONE,
+                        true);
+            }
+            if (isPermanentlyBlocked(userId, CAMERA)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, CAMERA, true);
+            }
         }
 
         private void logSensorPrivacyToggle(int source, int sensor, boolean enabled,
@@ -1418,11 +1487,17 @@ public final class SensorPrivacyService extends SystemService {
             if (!isCombinedToggleSensorPrivacyEnabled(sensor)) {
                 return;
             }
+            if (isPermanentlyBlocked(mCurrentUser, sensor)) {
+                // The dialog offers to unblock the sensor, which isn't possible.
+                return;
+            }
             enqueueSensorUseReminderDialogAsync(
                     -1, UserHandle.of(mCurrentUser), "android", sensor);
         }
 
         private void userSwitching(int from, int to) {
+            blockPermanentlyBlockedSensors(to);
+
             final boolean[] micState = new boolean[2];
             final boolean[] camState = new boolean[2];
             final boolean[] prevMicState = new boolean[2];

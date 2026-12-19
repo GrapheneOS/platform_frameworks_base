@@ -16,12 +16,14 @@
 
 package com.android.systemui.qs.tiles;
 
+import static android.hardware.SensorPrivacyManager.Sensors.CAMERA;
 import static android.hardware.SensorPrivacyManager.Sources.QS_TILE;
 
 import android.content.Intent;
 import android.hardware.SensorPrivacyManager.Sensors.Sensor;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserManager;
 import android.provider.Settings;
 import android.safetycenter.SafetyCenterManager;
 import android.service.quicksettings.Tile;
@@ -32,6 +34,7 @@ import androidx.annotation.DrawableRes;
 import androidx.annotation.Nullable;
 
 import com.android.internal.logging.MetricsLogger;
+import com.android.settingslib.RestrictedLockUtilsInternal;
 import com.android.systemui.animation.Expandable;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
@@ -138,6 +141,15 @@ public abstract class SensorPrivacyToggleTile extends QSTileImpl<QSTile.BooleanS
         }
         state.contentDescription = TextUtils.concat(state.label, ", ", state.secondaryLabel);
         state.expandedAccessibilityClassName = Switch.class.getName();
+
+        String permanentRestriction = getSensorId() == CAMERA
+                ? UserManager.DISALLOW_CAMERA_PERMANENTLY
+                : UserManager.DISALLOW_MICROPHONE_PERMANENTLY;
+        if (isBlocked && RestrictedLockUtilsInternal.hasBaseUserRestriction(mContext,
+                permanentRestriction, mHost.getUserId())) {
+            // The sensor can't be unblocked.
+            state.state = Tile.STATE_UNAVAILABLE;
+        }
     }
 
     @Override

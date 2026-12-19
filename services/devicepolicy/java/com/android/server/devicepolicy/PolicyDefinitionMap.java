@@ -280,6 +280,9 @@ public class PolicyDefinitionMap implements PolicyRepository {
         userRestrictionFlags.put(UserManager.DISALLOW_SET_WALLPAPER, /* flags= */ 0);
         userRestrictionFlags.put(UserManager.DISALLOW_SAFE_BOOT, /* flags= */ 0);
         userRestrictionFlags.put(UserManager.DISALLOW_RECORD_AUDIO, /* flags= */ 0);
+        userRestrictionFlags.put(UserManager.DISALLOW_CAMERA_PERMANENTLY, /* flags= */ 0);
+        userRestrictionFlags.put(UserManager.DISALLOW_MICROPHONE_PERMANENTLY, /* flags= */ 0);
+        userRestrictionFlags.put(UserManager.DISALLOW_LOCATION_PERMANENTLY, /* flags= */ 0);
         userRestrictionFlags.put(UserManager.DISALLOW_RUN_IN_BACKGROUND, /* flags= */ 0);
         userRestrictionFlags.put(UserManager.DISALLOW_CAMERA, /* flags= */ 0);
         userRestrictionFlags.put(UserManager.DISALLOW_UNMUTE_DEVICE, /* flags= */ 0);

@@ -28,6 +28,7 @@ import androidx.annotation.Nullable;
 
 import com.android.internal.logging.MetricsLogger;
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
+import com.android.settingslib.RestrictedLockUtilsInternal;
 import com.android.systemui.animation.Expandable;
 import com.android.systemui.dagger.qualifiers.Background;
 import com.android.systemui.dagger.qualifiers.Main;
@@ -128,6 +129,12 @@ public class LocationTile extends QSTileImpl<BooleanState> {
         state.contentDescription = state.label;
         state.state = state.value ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE;
         state.expandedAccessibilityClassName = Switch.class.getName();
+
+        if (!locationEnabled && RestrictedLockUtilsInternal.hasBaseUserRestriction(mContext,
+                UserManager.DISALLOW_LOCATION_PERMANENTLY, mHost.getUserId())) {
+            // Location can't be turned on.
+            state.state = Tile.STATE_UNAVAILABLE;
+        }
     }
 
     @Override
