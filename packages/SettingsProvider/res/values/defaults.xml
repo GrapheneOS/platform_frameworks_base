@@ -359,6 +359,9 @@
     <!-- Default for Settings.System.TEXT_SHOW_PASSWORD. -->
     <bool name="def_text_show_password">false</bool>
 
+    <!-- Default GraphiumOS Wallpaper & style color combo -->
+    <string name="def_theme_customization_overlay_packages" translatable="false">{"android.theme.customization.system_palette":"6096BB","android.theme.customization.color_source":"home_wallpaper","android.theme.customization.color_index":"1","android.theme.customization.theme_style":"VIBRANT","android.theme.customization.color_both":"1","android.theme.customization.seed_color_list":["6096BB"]}</string>
+
     <!-- Default for Settings.Global.AIRPLANE_MODE_SYNC -->
     <bool name="def_airplane_mode_sync_enabled">true</bool>
 </resources>

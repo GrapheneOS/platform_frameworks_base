@@ -166,7 +166,7 @@ public class ThemeOverlayController implements CoreStartable, Dumpable {
     // Theme variant: Vibrant, Tonal, Expressive, etc
     @VisibleForTesting
     @ThemeStyle.Type
-    protected int mThemeStyle = ThemeStyle.TONAL_SPOT;
+    protected int mThemeStyle = ThemeStyle.VIBRANT;
     // Accent colors overlay
     private FabricatedOverlay mAccentOverlay;
     // Neutral system colors overlay
