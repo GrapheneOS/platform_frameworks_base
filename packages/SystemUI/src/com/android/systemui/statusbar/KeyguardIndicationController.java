@@ -299,6 +299,37 @@ public class KeyguardIndicationController {
     private final DeviceEntryBiometricSettingsInteractor mDeviceEntryBiometricSettingsInteractor;
     private AuthenticationFlags mAuthenticationFlags;
 
+    /** Told what the lock screen indication shows, for the Dynamic Bar. */
+    public interface IndicationListener {
+        void onIndicationUpdated(int type, @Nullable CharSequence text);
+    }
+
+    public static final int LISTENER_TYPE_BIOMETRIC = 0;
+    public static final int LISTENER_TYPE_TRANSIENT = 1;
+    public static final int LISTENER_TYPE_TRUST = 2;
+    public static final int LISTENER_TYPE_DISCLOSURE = 3;
+    public static final int LISTENER_TYPE_OWNER_INFO = 4;
+    public static final int LISTENER_TYPE_ALIGNMENT = 5;
+    public static final int LISTENER_TYPE_PERSISTENT_UNLOCK = 6;
+    public static final int LISTENER_TYPE_BATTERY = 7;
+
+    private final java.util.List<IndicationListener> mIndicationListeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public void addIndicationListener(IndicationListener listener) {
+        mIndicationListeners.add(listener);
+    }
+
+    public void removeIndicationListener(IndicationListener listener) {
+        mIndicationListeners.remove(listener);
+    }
+
+    private void notifyIndicationListeners(int type, @Nullable CharSequence text) {
+        for (IndicationListener listener : mIndicationListeners) {
+            listener.onIndicationUpdated(type, text);
+        }
+    }
+
     /**
      * Creates a new KeyguardIndicationController and registers callbacks.
      */
@@ -608,11 +639,13 @@ public class KeyguardIndicationController {
                                         .setTextColor(getInitialTextColorState())
                                         .build(),
                                 /* updateImmediately */ false);
+                        notifyIndicationListeners(LISTENER_TYPE_DISCLOSURE, disclosure);
                     }
                 });
             });
         } else {
             mRotateTextViewController.hideIndication(INDICATION_TYPE_DISCLOSURE);
+            notifyIndicationListeners(LISTENER_TYPE_DISCLOSURE, null);
         }
     }
 
@@ -664,8 +697,10 @@ public class KeyguardIndicationController {
                                     .setTextColor(getInitialTextColorState())
                                     .build(),
                             false);
+                    notifyIndicationListeners(LISTENER_TYPE_OWNER_INFO, finalInfo);
                 } else {
                     mRotateTextViewController.hideIndication(INDICATION_TYPE_OWNER_INFO);
+                    notifyIndicationListeners(LISTENER_TYPE_OWNER_INFO, null);
                 }
             });
         });
@@ -686,10 +721,12 @@ public class KeyguardIndicationController {
                             .setTextColor(getInitialTextColorState())
                             .build(),
                     animate);
+            notifyIndicationListeners(LISTENER_TYPE_BATTERY, powerIndication);
         } else {
             mKeyguardLogger.log(TAG, LogLevel.DEBUG, "hide battery indication");
             // don't show the charging information if device isn't plugged in
             mRotateTextViewController.hideIndication(INDICATION_TYPE_BATTERY);
+            notifyIndicationListeners(LISTENER_TYPE_BATTERY, null);
         }
     }
 
@@ -798,9 +835,11 @@ public class KeyguardIndicationController {
                             .build(),
                     true
             );
+            notifyIndicationListeners(LISTENER_TYPE_BIOMETRIC, mBiometricMessage);
         } else {
             mRotateTextViewController.hideIndication(
                     INDICATION_TYPE_BIOMETRIC_MESSAGE);
+            notifyIndicationListeners(LISTENER_TYPE_BIOMETRIC, null);
         }
         if (!TextUtils.isEmpty(mBiometricMessageFollowUp)) {
             mRotateTextViewController.updateIndication(
@@ -827,8 +866,10 @@ public class KeyguardIndicationController {
 
         if (!TextUtils.isEmpty(mTransientIndication)) {
             mRotateTextViewController.showTransient(mTransientIndication);
+            notifyIndicationListeners(LISTENER_TYPE_TRANSIENT, mTransientIndication);
         } else {
             mRotateTextViewController.hideTransient();
+            notifyIndicationListeners(LISTENER_TYPE_TRANSIENT, null);
         }
     }
 
@@ -843,6 +884,7 @@ public class KeyguardIndicationController {
                             .setTextColor(getInitialTextColorState())
                             .build(),
                     true);
+            notifyIndicationListeners(LISTENER_TYPE_TRUST, trustGrantedIndication);
             hideBiometricMessage();
         } else if (!TextUtils.isEmpty(trustManagedIndication)
                 && mKeyguardUpdateMonitor.getUserTrustIsManaged(userId)
@@ -854,8 +896,10 @@ public class KeyguardIndicationController {
                             .setTextColor(getInitialTextColorState())
                             .build(),
                     false);
+            notifyIndicationListeners(LISTENER_TYPE_TRUST, trustManagedIndication);
         } else {
             mRotateTextViewController.hideIndication(INDICATION_TYPE_TRUST);
+            notifyIndicationListeners(LISTENER_TYPE_TRUST, null);
         }
     }
 
@@ -869,8 +913,10 @@ public class KeyguardIndicationController {
                                     mContext.getColor(R.color.misalignment_text_color)))
                             .build(),
                     true);
+            notifyIndicationListeners(LISTENER_TYPE_ALIGNMENT, mAlignmentIndication);
         } else {
             mRotateTextViewController.hideIndication(INDICATION_TYPE_ALIGNMENT);
+            notifyIndicationListeners(LISTENER_TYPE_ALIGNMENT, null);
         }
     }
 
@@ -883,8 +929,10 @@ public class KeyguardIndicationController {
                             .setTextColor(getInitialTextColorState())
                             .build(),
                     true);
+            notifyIndicationListeners(LISTENER_TYPE_PERSISTENT_UNLOCK, mPersistentUnlockMessage);
         } else {
             mRotateTextViewController.hideIndication(INDICATION_TYPE_PERSISTENT_UNLOCK_MESSAGE);
+            notifyIndicationListeners(LISTENER_TYPE_PERSISTENT_UNLOCK, null);
         }
     }
 

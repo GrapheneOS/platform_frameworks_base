@@ -31,6 +31,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import com.android.systemui.dynamicbar.ui.DynamicBarChipViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
 import com.android.compose.animation.scene.ContentScope
@@ -70,6 +73,7 @@ class LockscreenContent(
     private val lockscreenElements: LockscreenElements,
     private val clockInteractor: KeyguardClockInteractor,
     private val interactionJankMonitor: InteractionJankMonitor,
+    private val dynamicBarViewModel: DynamicBarChipViewModel? = null,
 ) {
     @Composable
     fun ContentScope.Content(modifier: Modifier = Modifier) {
@@ -100,10 +104,18 @@ class LockscreenContent(
         // ending user input, at which point the content fades in, visually completing the
         // transition.
         val contentAlphaAnimatable = remember { Animatable(1f) }
+        // The expanded Dynamic Bar card takes the place of the lock screen content.
+        val barExpanded =
+            dynamicBarViewModel?.isKeyguardExpanded?.collectAsStateWithLifecycle()?.value == true
+        val contentUnderBar by animateFloatAsState(if (barExpanded) 0f else 1f)
+
         ObserveReads {
             // Pipe the content alpha animation progress to the view model, so NSSL can fade-in the
-            // stack in tandem.
-            viewModel.setContentAlphaForLockscreenFadeIn(contentAlphaAnimatable.value)
+            // stack in tandem. The notifications are not part of this content, so this is also
+            // what hides them under an expanded Dynamic Bar card.
+            viewModel.setContentAlphaForLockscreenFadeIn(
+                contentAlphaAnimatable.value * contentUnderBar
+            )
         }
 
         RecompositionScope {
@@ -166,7 +178,10 @@ class LockscreenContent(
                 LockscreenElementKeys.Root,
                 modifier
                     .sysuiResTag("keyguard_root_view")
-                    .graphicsLayer { alpha = min(viewModel.alpha, contentAlphaAnimatable.value) }
+                    .graphicsLayer {
+                        alpha =
+                            min(viewModel.alpha, contentAlphaAnimatable.value) * contentUnderBar
+                    }
                     .motionTestValues {
                         LockscreenElementKeys.Root.currentAlpha()?.let { alpha ->
                             alpha exportAs LockscreenContentMotionTestKeys.Alpha
@@ -175,6 +190,9 @@ class LockscreenContent(
                     .focusable(),
                 LockscreenElementContext(nonAuthUI = Modifier.nonAuthUI(viewModel)),
             )
+        }
+        dynamicBarViewModel?.let {
+            LockscreenDynamicBar(it, barExpanded)
         }
         LockscreenFrontScrim(lockscreenFrontScrimViewModel)
     }

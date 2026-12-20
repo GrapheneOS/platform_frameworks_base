@@ -168,6 +168,7 @@ import javax.inject.Provider;
         DynamicIslandModule.class,
         BatteryBarModule.class,
         ChargingAnimationModule.class,
+        com.android.systemui.dynamicbar.DynamicBarModule.class,
         DataDisabledIndicatorModule.class,
         WifiStandardModule.class,
         LockscreenMediaArtModule.class,
