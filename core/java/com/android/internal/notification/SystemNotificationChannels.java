@@ -277,6 +277,7 @@ public class SystemNotificationChannels {
         nm.deleteNotificationChannel(VIRTUAL_KEYBOARD);
         nm.deleteNotificationChannel(DEVICE_ADMIN_DEPRECATED);
         nm.deleteNotificationChannel(SYSTEM_CHANGES_DEPRECATED);
+        nm.deleteNotificationChannel(DEVICE_IS_END_OF_LIFE_DEPRECATED);
     }
 
     public static void createAccountChannelForPackage(String pkg, int uid, Context context) {
@@ -304,7 +305,8 @@ public class SystemNotificationChannels {
     public static final String EXPLOIT_PROTECTION = "EXPLOIT_PROTECTION";
     public static final String SYSTEM_JOURNAL = "SYSTEM_JOURNAL";
 
-    public static final String DEVICE_IS_EOL = "DEVICE_IS_EOL";
+    private static final String DEVICE_IS_END_OF_LIFE_DEPRECATED = "DEVICE_IS_EOL";
+    public static final String DEVICE_IS_END_OF_LIFE = "DEVICE_IS_END_OF_LIFE";
 
     private static void extraChannels(Context ctx, List<NotificationChannel> dest) {
         channel(ctx, MISSING_PERMISSION,
@@ -322,9 +324,9 @@ public class SystemNotificationChannels {
         channel(ctx, SYSTEM_JOURNAL, R.string.notif_ch_system_journal,
             NotificationManager.IMPORTANCE_HIGH, true, dest);
 
-        channel(ctx, DEVICE_IS_EOL,
+        channel(ctx, DEVICE_IS_END_OF_LIFE,
                 "This device model is now end-of-life",
-                NotificationManager.IMPORTANCE_HIGH, true, dest).setBlockable(true);
+                NotificationManager.IMPORTANCE_HIGH, true, dest);
     }
 
     private static NotificationChannel channel(Context ctx, String id, int nameRes, int importance, boolean silent, List<NotificationChannel> dest) {
