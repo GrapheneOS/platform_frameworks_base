@@ -48,7 +48,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,6 +89,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -117,7 +121,7 @@ import kotlinx.coroutines.launch
 private val PillHeight = 56.dp
 private val PillMaxWidth = 280.dp
 /** Room for the shortcut on each side of the pill. */
-private val ShortcutSpace = 88.dp
+private val ShortcutSpace = 98.dp
 private val BlurRoom = 14.dp
 private val CardShape = RoundedCornerShape(28.dp)
 // The colors are the system theme's: light or dark, and tinted after the wallpaper.
@@ -285,6 +289,17 @@ fun CocoonLockscreen(
         cardId = null
         scope.launch { settle(open, 0f) }
     }
+    // Everything that is out goes back into the pill, the card first shrinking into it.
+    fun collapse() {
+        scope.launch {
+            if (cardId != null) {
+                settle(grow, 0f)
+                cardId = null
+                pulling = false
+            }
+            settle(open, 0f)
+        }
+    }
     fun remove(item: CocoonItem) {
         tick()
         item.events.forEach { interactor.dismissEvent(it) }
@@ -300,7 +315,28 @@ fun CocoonLockscreen(
     val own = Modifier.ownTouches(interactor)
 
     CompositionLocalProvider(LocalCocoonTap provides ::tick) {
-        BoxWithConstraints(modifier.fillMaxSize()) {
+        // The fingerprint sensor stays free: the cards have a round hole over it, with the icon
+        // showing through.
+        val sensor by state.sensorBounds.collectAsStateWithLifecycle()
+        val cardsOpen by state.cardsOpen.collectAsStateWithLifecycle()
+        val holeMargin = with(LocalDensity.current) { 8.dp.toPx() }
+        BoxWithConstraints(
+            modifier
+                .fillMaxSize()
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    val hole = sensor
+                    if (cardsOpen && hole != null && !hole.isEmpty) {
+                        drawCircle(
+                            color = Color.Black,
+                            radius = hole.width() / 2f + holeMargin,
+                            center = Offset(hole.exactCenterX(), hole.exactCenterY()),
+                            blendMode = BlendMode.Clear,
+                        )
+                    }
+                }
+        ) {
             val pillWidth = minOf(PillMaxWidth, maxWidth - ShortcutSpace * 2)
             val pillPixels = with(density) { pillWidth.toPx() }
             val pillHeightPixels = with(density) { PillHeight.toPx() }
@@ -337,9 +373,10 @@ fun CocoonLockscreen(
             // A tap outside the cards closes them.
             if (card != null || open.value > 0.5f) {
                 Box(
-                    Modifier.fillMaxSize().then(own).pointerInput(Unit) {
-                        detectTapGestures { closeAll() }
-                    }
+                    Modifier.fillMaxSize()
+                        .then(own)
+                        .pullDownToCollapse { collapse() }
+                        .pointerInput(Unit) { detectTapGestures { closeAll() } }
                 )
             }
 
@@ -363,7 +400,6 @@ fun CocoonLockscreen(
             // The pill's box stays even when empty: removing it would cancel the swipe that emptied it.
             Box(
                 Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
                     .padding(bottom = pillBottom - BlurRoom)
                     .size(pillWidth + BlurRoom * 2, PillHeight + BlurRoom * 2)
                     .cocoonRipple(state, 0)
@@ -526,7 +562,6 @@ fun CocoonLockscreen(
                     pillWidth = pillWidth,
                     modifier =
                         Modifier.align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
                             .padding(bottom = pillBottom - CurveGap * 2)
                             .size(pillWidth + CurveGap * 4, PillHeight + CurveGap * 4),
                 )
@@ -557,7 +592,6 @@ fun CocoonLockscreen(
                             modifier =
                                 Modifier.align(Alignment.BottomCenter)
                                     .zIndex((shown.size - row).toFloat())
-                                    .navigationBarsPadding()
                                     .padding(bottom = pillBottom)
                                     .offset(y = -place)
                                     .size(
@@ -592,7 +626,6 @@ fun CocoonLockscreen(
                 key(card.id) {
                     Box(
                         Modifier.align(Alignment.BottomCenter)
-                            .navigationBarsPadding()
                             .padding(bottom = pillBottom)
                             .offset(y = -lift * value)
                             .width(fullWidth)
@@ -607,6 +640,7 @@ fun CocoonLockscreen(
                                 scaleY = flat + (1f - flat) * value
                             }
                             .then(own)
+                            .pullDownToCollapse { collapse() }
                             .swipeToRemove { remove(card) }
                             .clip(CardShape)
                             .background(CardColor)
@@ -617,6 +651,40 @@ fun CocoonLockscreen(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * Pulling down puts the cards back into the pill. It is not a pull on the notification shade, so
+ * the touch is taken before the shade or a scrolling card can see it.
+ */
+@Composable
+private fun Modifier.pullDownToCollapse(onCollapse: () -> Unit): Modifier {
+    val latest by rememberUpdatedState(onCollapse)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val slop = viewConfiguration.touchSlop
+            var dx = 0f
+            var dy = 0f
+            var claimed = false
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (change.changedToUp()) break
+                val moved = change.positionChange()
+                dx += moved.x
+                dy += moved.y
+                if (!claimed) {
+                    val far = abs(dx) > slop || abs(dy) > slop
+                    // Only a pull that is mostly downward is ours.
+                    if (far && !(dy > 0f && abs(dy) > abs(dx))) break
+                    claimed = far
+                }
+                if (claimed) change.consume()
+            }
+            if (claimed && dy > slop * 3) latest()
         }
     }
 }

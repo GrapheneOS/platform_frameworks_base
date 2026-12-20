@@ -91,6 +91,9 @@ constructor(
     /** 0 while the cards are closed, 1 when they are fully open. */
     val openProgress = MutableStateFlow(0f)
 
+    /** Where the fingerprint sensor or lock icon is, in window pixels, once the lock screen knows. */
+    val sensorBounds = MutableStateFlow<android.graphics.Rect?>(null)
+
     /** Whether cards are showing, over which the fingerprint sensor must not react. */
     val cardsOpen = MutableStateFlow(false)
 

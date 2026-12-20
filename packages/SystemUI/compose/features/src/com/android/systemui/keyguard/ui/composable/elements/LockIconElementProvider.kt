@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -135,8 +136,20 @@ constructor(
         val enabled = cocoonState?.enabled?.collectAsStateWithLifecycle()?.value == true
         val showing = cocoonState?.showing?.collectAsStateWithLifecycle()?.value == true
         val iconSetting = cocoonState?.options?.collectAsStateWithLifecycle()?.value?.fingerprintIcon
+        // With cards out the icon is shown, so that the way to unlock stays in sight.
+        val cardsOpen = cocoonState?.cardsOpen?.collectAsStateWithLifecycle()?.value == true
+        SideEffect {
+            cocoonState?.sensorBounds?.value =
+                android.graphics.Rect(
+                    lockIconBounds.left,
+                    lockIconBounds.top,
+                    lockIconBounds.right,
+                    lockIconBounds.bottom,
+                )
+        }
         val hideIcon =
             enabled &&
+                !cardsOpen &&
                 (iconSetting == CocoonLockscreenState.ICON_ALWAYS_HIDE ||
                     (iconSetting == CocoonLockscreenState.ICON_HIDE_WHILE_SHOWING && showing))
 
