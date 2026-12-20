@@ -289,6 +289,7 @@ fun CocoonLockscreen(
         BoxWithConstraints(modifier.fillMaxSize()) {
             val pillWidth = minOf(PillMaxWidth, maxWidth - ShortcutSpace * 2)
             val pillPixels = with(density) { pillWidth.toPx() }
+            val pillHeightPixels = with(density) { PillHeight.toPx() }
             val fullWidth = minOf(420.dp, maxWidth - 24.dp)
 
             // The cards of the stack, from the current item on, as many as have room.
@@ -587,7 +588,9 @@ fun CocoonLockscreen(
                                 transformOrigin = TransformOrigin(0.5f, 1f)
                                 val narrow = pillPixels / size.width.coerceAtLeast(1f)
                                 scaleX = narrow + (1f - narrow) * value
-                                scaleY = 0.3f + 0.7f * value
+                                // It starts as tall as the pill is, not smaller or taller.
+                                val flat = (pillHeightPixels / size.height.coerceAtLeast(1f)).coerceAtMost(1f)
+                                scaleY = flat + (1f - flat) * value
                             }
                             .then(own)
                             .swipeToRemove { remove(card) }
