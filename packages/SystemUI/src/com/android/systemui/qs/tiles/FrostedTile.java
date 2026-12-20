@@ -105,7 +105,7 @@ public class FrostedTile extends QSTileImpl<BooleanState> {
 
     @Override
     public Intent getLongClickIntent() {
-        return new Intent("com.android.settings.GRAPHIUM_GLASS_SETTINGS");
+        return new Intent(Settings.ACTION_DISPLAY_SETTINGS);
     }
 
     @Override
