@@ -299,7 +299,7 @@ public class KeyguardIndicationController {
     private final DeviceEntryBiometricSettingsInteractor mDeviceEntryBiometricSettingsInteractor;
     private AuthenticationFlags mAuthenticationFlags;
 
-    /** Told what the lock screen indication shows, for the Dynamic Bar. */
+    /** Told what the lock screen indication shows, for the Cocoon. */
     public interface IndicationListener {
         void onIndicationUpdated(int type, @Nullable CharSequence text);
     }

@@ -16,6 +16,8 @@
 
 package com.android.systemui.keyguard.ui.composable.elements
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.content.Context
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
@@ -49,6 +51,7 @@ class MediaElementProvider
 constructor(
     @param:ShadeDisplayAware private val context: Context,
     private val mediaViewModelFactory: KeyguardMediaViewModel.Factory,
+    private val cocoonState: CocoonLockscreenState? = null,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy { listOf(MediaCarouselElement()) }
     private var lastOrientation: Int = Configuration.ORIENTATION_UNDEFINED
@@ -75,7 +78,10 @@ constructor(
                 }
 
             AnimatedVisibility(
-                viewModel.isMediaVisible && !viewModel.isDozing,
+                // With Cocoon on, music is in the pill and nowhere else.
+                viewModel.isMediaVisible &&
+                    !viewModel.isDozing &&
+                    cocoonState?.enabled?.collectAsStateWithLifecycle()?.value != true,
                 enter =
                     if (!isOrientationChanged) {
                         expandVertically(expandFrom = Alignment.Top)

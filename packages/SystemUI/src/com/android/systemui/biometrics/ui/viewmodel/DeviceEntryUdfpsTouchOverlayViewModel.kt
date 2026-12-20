@@ -16,6 +16,7 @@
 
 package com.android.systemui.biometrics.ui.viewmodel
 
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.content.res.Resources
 import android.provider.Settings.Secure.SCREEN_OFF_UNLOCK_UDFPS_ENABLED
 import android.security.Flags.secureLockDevice
@@ -58,6 +59,7 @@ constructor(
     logger: DeviceEntryIconLogger,
     secureSettings: SecureSettingsRepository,
     @Main resources: Resources,
+    cocoonState: CocoonLockscreenState? = null,
 ) : UdfpsTouchOverlayViewModel {
     private val deviceEntryViewAlphaIsMostlyVisible: Flow<Boolean> =
         if (SceneContainerFlag.isEnabled) {
@@ -97,7 +99,7 @@ constructor(
                 .distinctUntilChanged()
         }
 
-    override val shouldHandleTouches: Flow<Boolean> =
+    private val handleTouchesWithoutCocoon: Flow<Boolean> =
         combine(
                 deviceEntryViewAlphaIsMostlyVisible,
                 alternateBouncerInteractor.isVisible,
@@ -137,6 +139,17 @@ constructor(
                 shouldHandleTouches
             }
             .distinctUntilChanged()
+
+    /** A finger on Cocoon's open cards must not unlock the phone. */
+    override val shouldHandleTouches: Flow<Boolean> =
+        if (cocoonState == null) {
+            handleTouchesWithoutCocoon
+        } else {
+            combine(handleTouchesWithoutCocoon, cocoonState.cardsOpen) { handle, cardsOpen ->
+                    handle && !cardsOpen
+                }
+                .distinctUntilChanged()
+        }
 
     companion object {
         // only allow touches if the view is still mostly visible

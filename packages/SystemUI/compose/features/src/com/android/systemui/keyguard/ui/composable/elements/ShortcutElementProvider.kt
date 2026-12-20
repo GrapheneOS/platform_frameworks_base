@@ -16,6 +16,8 @@
 
 package com.android.systemui.keyguard.ui.composable.elements
 
+import com.android.systemui.cocoon.ui.cocoonRipple
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.annotation.DrawableRes
 import android.content.Context
 import android.content.res.Resources
@@ -121,6 +123,7 @@ constructor(
     private val hapticsViewModelFactory: KeyguardQuickAffordanceHapticViewModel.Factory,
     private val windowRootViewBlurInteractor: WindowRootViewBlurInteractor,
     private val logger: KeyguardQuickAffordancesLogger,
+    private val cocoonState: CocoonLockscreenState? = null,
 ) : LockscreenElementProvider {
 
     override val elements: List<LockscreenElement> by lazy {
@@ -146,6 +149,8 @@ constructor(
                     viewModel = if (isStart) viewModel.startButton else viewModel.endButton,
                     currentAlphaForBlurFlow = viewModel.currentAlphaForBlur,
                     messageDisplayer = { indicationController.showTransientIndication(it) },
+                    // Cocoon's water reaches the shortcuts beside it.
+                    modifier = Modifier.cocoonRipple(cocoonState, if (isStart) -1 else 1),
                 )
             }
         }

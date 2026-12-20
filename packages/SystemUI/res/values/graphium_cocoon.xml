@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <integer name="config_currentInfoDivider" translatable="false">1000</integer>
+    <string name="cocoon_alarm">Alarm</string>
+    <string name="cocoon_alignment">Alignment</string>
+    <string name="cocoon_battery_saver">Battery Saver</string>
+    <string name="cocoon_biometric">Biometric</string>
+    <string name="cocoon_bluetooth_device">Bluetooth device</string>
+    <string name="cocoon_call">Call</string>
+    <string name="cocoon_charging">Charging</string>
+    <string name="cocoon_clear_all">Clear All</string>
+    <string name="cocoon_connected">Connected</string>
+    <string name="cocoon_connecting">Connecting\u2026</string>
+    <string name="cocoon_copied">Copied</string>
+    <string name="cocoon_count_running"><xliff:g id="count" example="3">%d</xliff:g> running</string>
+    <string name="cocoon_days_ago"><xliff:g id="count" example="3">%d</xliff:g>d ago</string>
+    <string name="cocoon_device_unlocked">Device Unlocked</string>
+    <string name="cocoon_devices_connected"><xliff:g id="count" example="3">%d</xliff:g> devices connected</string>
+    <string name="cocoon_disconnect">Disconnect</string>
+    <string name="cocoon_dismiss">Dismiss</string>
+    <string name="cocoon_earbuds_case">Case</string>
+    <string name="cocoon_flashlight">Flashlight</string>
+    <string name="cocoon_hotspot">Hotspot</string>
+    <string name="cocoon_hotspot_active">Hotspot Active</string>
+    <string name="cocoon_hotspot_devices"><xliff:g id="count" example="3">%d</xliff:g> devices</string>
+    <string name="cocoon_hours_ago"><xliff:g id="count" example="2">%d</xliff:g>h ago</string>
+    <string name="cocoon_image">Image</string>
+    <string name="cocoon_image_copied">Image copied</string>
+    <string name="cocoon_incoming_call">Incoming Call</string>
+    <string name="cocoon_just_now">Just now</string>
+    <string name="cocoon_kill_app">Kill app</string>
+    <string name="cocoon_left_earbud">Left earbud</string>
+    <string name="cocoon_mins_ago"><xliff:g id="count" example="5">%d</xliff:g>m ago</string>
+    <string name="cocoon_music">Music</string>
+    <string name="cocoon_next">Next</string>
+    <string name="cocoon_no_devices">No devices</string>
+    <string name="cocoon_notification">Notification</string>
+    <string name="cocoon_now_playing">Now Playing</string>
+    <string name="cocoon_on">ON</string>
+    <string name="cocoon_one_device">1 device</string>
+    <string name="cocoon_one_device_connected">1 device connected</string>
+    <string name="cocoon_open">Open</string>
+    <string name="cocoon_output">Output</string>
+    <string name="cocoon_pause">Pause</string>
+    <string name="cocoon_paused">Paused</string>
+    <string name="cocoon_play">Play</string>
+    <string name="cocoon_previous">Previous</string>
+    <string name="cocoon_progress">Progress</string>
+    <string name="cocoon_recent_apps">Recent Apps</string>
+    <string name="cocoon_recents">Recents</string>
+    <string name="cocoon_recording">Recording</string>
+    <string name="cocoon_reset">Reset</string>
+    <string name="cocoon_resume">Resume</string>
+    <string name="cocoon_right_earbud">Right earbud</string>
+    <string name="cocoon_ring">Ring</string>
+    <string name="cocoon_ringing">Ringing</string>
+    <string name="cocoon_running">Running</string>
+    <string name="cocoon_saved">Saved</string>
+    <string name="cocoon_saver">Saver</string>
+    <string name="cocoon_secured">Secured</string>
+    <string name="cocoon_sensitive_content">Sensitive content</string>
+    <string name="cocoon_show_less">Show less</string>
+    <string name="cocoon_show_more">Show more</string>
+    <string name="cocoon_shuffle">Shuffle</string>
+    <string name="cocoon_silent">Silent</string>
+    <string name="cocoon_sound_mode">Sound Mode</string>
+    <string name="cocoon_sports_final">Final</string>
+    <string name="cocoon_sports_halftime">Halftime</string>
+    <string name="cocoon_sports_live">LIVE</string>
+    <string name="cocoon_sports_upcoming">Upcoming</string>
+    <string name="cocoon_sports_vs">vs</string>
+    <string name="cocoon_stop">Stop</string>
+    <string name="cocoon_stopwatch">Stopwatch</string>
+    <string name="cocoon_timer">Timer</string>
+    <string name="cocoon_trust">Trust</string>
+    <string name="cocoon_unlocked">Unlocked</string>
+    <string name="cocoon_until_full">until full</string>
+    <string name="cocoon_vibrate">Vibrate</string>
+    <string name="cocoon_vpn_active">VPN Active</string>
+    <string name="cocoon_vpn_connected">VPN Connected</string>
+    <string name="cocoon_weeks_ago"><xliff:g id="count" example="1">%d</xliff:g>w ago</string>
+    <string name="cocoon_wireless">Wireless</string>
+    <string name="cocoon_wireless_charging">Wireless Charging</string>
+    <string name="dynamic_island_charging_current">Current</string>
+    <string name="dynamic_island_charging_power">Power</string>
+    <string name="dynamic_island_charging_temperature">Temperature</string>
+    <string name="dynamic_island_charging_voltage">Voltage</string>
+</resources>

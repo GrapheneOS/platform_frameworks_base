@@ -16,6 +16,22 @@
 
 package com.android.systemui.keyguard.ui.composable.elements
 
+import androidx.compose.ui.platform.LocalContext
+import com.android.internal.policy.SystemBarUtils
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Spring
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.content.Context
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -61,6 +77,9 @@ import com.android.systemui.shade.ShadeDisplayAware
 import dagger.Lazy
 import javax.inject.Inject
 
+/** How small the clock gets to make room for cards. */
+private const val SHRUNK_CLOCK = 0.3f
+
 @SysUISingleton
 /** Provides default clock regions, if not overridden by the clock itself */
 class ClockRegionElementProvider
@@ -71,6 +90,7 @@ constructor(
     private val keyguardSmartspaceViewModel: KeyguardSmartspaceViewModel,
     private val deviceEntryInteractor: Lazy<DeviceEntryInteractor>,
     private val depthWallpaperRepository: DepthWallpaperRepository,
+    private val cocoonState: CocoonLockscreenState? = null,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy {
         listOf(SmallClockRegionElement(), LargeClockRegionElement())
@@ -149,7 +169,54 @@ constructor(
                     .collectAsStateWithLifecycle()
 
             val depthMask by depthWallpaperRepository.mask.collectAsStateWithLifecycle()
-            val depthCutout = Modifier.depthCutout(depthMask)
+            // The clock makes room for Cocoon's cards. The depth effect would not line up with a
+            // clock that has moved, so it pauses meanwhile.
+            val room = cocoonState?.openProgress?.collectAsStateWithLifecycle()?.value ?: 0f
+            // Eased, so that the clock glides back when cards are taken away.
+            val cardsProgress by
+                animateFloatAsState(room, spring(stiffness = Spring.StiffnessMediumLow))
+            val depthCutout = Modifier.depthCutout(depthMask.takeIf { cardsProgress == 0f })
+            // With cards in its way the clock shrinks to 30% and goes where the small clock
+            // rests, and the date moves beside it.
+            var clockAt by remember { mutableStateOf(Offset.Zero) }
+            var clockSize by remember { mutableStateOf(IntSize.Zero) }
+            var dateAt by remember { mutableStateOf(Offset.Zero) }
+            var dateHeight by remember { mutableIntStateOf(0) }
+            val density = LocalDensity.current
+            val smallClockStart =
+                with(density) {
+                    dimensionResource(clocksR.dimen.clock_padding_start).toPx()
+                }
+            val smallClockTop =
+                SystemBarUtils.getStatusBarHeight(LocalContext.current) +
+                    with(density) { dimensionResource(R.dimen.keyguard_clock_top_margin).toPx() }
+            val dateGap =
+                with(density) { dimensionResource(R.dimen.smartspace_padding_horizontal).toPx() }
+            val shrink =
+                Modifier.onGloballyPositioned {
+                        clockAt = it.positionInRoot()
+                        clockSize = it.size
+                    }
+                    .graphicsLayer {
+                        val scale = 1f - (1f - SHRUNK_CLOCK) * cardsProgress
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = (smallClockStart - clockAt.x) * cardsProgress
+                        translationY = (smallClockTop - clockAt.y) * cardsProgress
+                    }
+            val moveDate =
+                Modifier.onGloballyPositioned {
+                        dateAt = it.positionInRoot()
+                        dateHeight = it.size.height
+                    }
+                    .graphicsLayer {
+                        val x = smallClockStart + clockSize.width * SHRUNK_CLOCK + dateGap
+                        val middle = (clockSize.height * SHRUNK_CLOCK - dateHeight) / 2f
+                        val y = smallClockTop + middle.coerceAtLeast(0f)
+                        translationX = (x - dateAt.x) * cardsProgress
+                        translationY = (y - dateAt.y) * cardsProgress
+                    }
 
             Column(
                 horizontalAlignment = Alignment.Start,
@@ -169,9 +236,10 @@ constructor(
                             // Aligns the date with the content of the smartspace cards below it,
                             // like the date that's below the small clock.
                             Modifier.padding(
-                                horizontal =
-                                    dimensionResource(R.dimen.smartspace_padding_horizontal)
-                            ),
+                                    horizontal =
+                                        dimensionResource(R.dimen.smartspace_padding_horizontal)
+                                )
+                                .then(moveDate),
                         )
                     }
 
@@ -200,6 +268,7 @@ constructor(
                             Clock.Large,
                             Modifier.widthIn(min = clockBounds.width.toDp())
                                 .heightIn(min = clockBounds.height.toDp())
+                                .then(shrink)
                                 .then(depthCutout)
                                 .pointerInput(deviceEntryInteractor) {
                                     awaitEachGesture {
@@ -225,7 +294,7 @@ constructor(
                         )
                     }
                     if (shouldDateWeatherBeBelowLargeClock) {
-                        LockscreenElement(Smartspace.DWA.LargeClock.Below)
+                        LockscreenElement(Smartspace.DWA.LargeClock.Below, moveDate)
                     }
                 }
             }

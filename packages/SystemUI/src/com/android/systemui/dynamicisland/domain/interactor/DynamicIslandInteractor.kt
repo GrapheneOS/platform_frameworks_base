@@ -16,6 +16,7 @@
 
 package com.android.systemui.dynamicisland.domain.interactor
 
+import com.android.systemui.cocoon.CocoonLockscreenState
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
@@ -69,6 +70,7 @@ constructor(
     private val powerInteractor: PowerInteractor,
     private val keyguardStateController: KeyguardStateController,
     @Background private val scope: CoroutineScope,
+    private val cocoonState: CocoonLockscreenState? = null,
 ) {
     private val level = MutableStateFlow(IslandLevel.Compact)
 
@@ -92,6 +94,21 @@ constructor(
             }
             .distinctUntilChanged()
 
+    /** Whether the lock screen is up. */
+    private val onKeyguard: Flow<Boolean> =
+        callbackFlow {
+                val callback =
+                    object : KeyguardStateController.Callback {
+                        override fun onKeyguardShowingChanged() {
+                            trySend(keyguardStateController.isShowing)
+                        }
+                    }
+                keyguardStateController.addCallback(callback)
+                trySend(keyguardStateController.isShowing)
+                awaitClose { keyguardStateController.removeCallback(callback) }
+            }
+            .distinctUntilChanged()
+
     private val allContents: StateFlow<List<IslandContent>> =
         settings.isEnabled
             .flatMapLatest { enabled ->
@@ -103,6 +120,16 @@ constructor(
             }
             .combine(sourceSwitches) { contents, allowed ->
                 contents.filter { it.ignoreSourceSwitch || it.source in allowed }.sortedByDescending { it.priority }
+            }
+            // With Cocoon on, the lock screen shows events in its pill only. The island keeps the
+            // recording and privacy indicators there.
+            .combine(
+                combine(onKeyguard, cocoonState?.enabled ?: flowOf(false)) { keyguard, cocoon ->
+                    keyguard && cocoon
+                }
+            ) { contents, inCocoon ->
+                if (inCocoon) contents.filter { it.source == IslandSourceType.PRIVACY_RECORDING }
+                else contents
             }
             // What a notification says can be private, so it stays off a locked lock screen
             .combine(onSecureKeyguard) { contents, locked ->

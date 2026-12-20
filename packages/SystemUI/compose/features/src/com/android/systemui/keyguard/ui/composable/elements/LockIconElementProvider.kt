@@ -16,6 +16,8 @@
 
 package com.android.systemui.keyguard.ui.composable.elements
 
+import androidx.compose.ui.graphics.graphicsLayer
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.content.Context
 import android.view.WindowManager
 import androidx.compose.runtime.Composable
@@ -93,6 +95,7 @@ constructor(
     private val msdlPlayer: Lazy<MSDLPlayer>,
     @param:LongPressTouchLog private val logBuffer: LogBuffer,
     private val deviceEntryIconLogger: DeviceEntryIconLogger,
+    private val cocoonState: CocoonLockscreenState? = null,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy { listOf(LockIconElement()) }
 
@@ -127,6 +130,16 @@ constructor(
                 .collect { alpha -> deviceEntryIconViewModel.get().currentAlpha.value = alpha }
         }
 
+        // Cocoon can hide the icon, so that nothing sits over the pill and the cards. An
+        // under-display sensor stays where it is.
+        val enabled = cocoonState?.enabled?.collectAsStateWithLifecycle()?.value == true
+        val showing = cocoonState?.showing?.collectAsStateWithLifecycle()?.value == true
+        val iconSetting = cocoonState?.options?.collectAsStateWithLifecycle()?.value?.fingerprintIcon
+        val hideIcon =
+            enabled &&
+                (iconSetting == CocoonLockscreenState.ICON_ALWAYS_HIDE ||
+                    (iconSetting == CocoonLockscreenState.ICON_HIDE_WHILE_SHOWING && showing))
+
         AndroidView(
             factory = { context ->
                 DeviceEntryIconView(
@@ -155,7 +168,7 @@ constructor(
                     }
             },
             modifier =
-                modifier.layout { measurable, _ ->
+                modifier.graphicsLayer { alpha = if (hideIcon) 0f else 1f }.layout { measurable, _ ->
                     val placeable =
                         measurable.measure(
                             Constraints.fixed(

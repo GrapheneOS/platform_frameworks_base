@@ -1,0 +1,219 @@
+package com.android.systemui.cocoon.data
+
+import com.android.systemui.cocoon.data.source.AospChipCocoonManager
+import android.util.Log
+import com.android.systemui.cocoon.data.source.AppTrackingCocoonManager
+import com.android.systemui.cocoon.data.source.BiometricCocoonManager
+import com.android.systemui.cocoon.data.source.ConnectivityCocoonManager
+import com.android.systemui.cocoon.data.source.MediaCocoonManager
+import com.android.systemui.cocoon.data.source.NotificationCocoonManager
+import com.android.systemui.cocoon.data.source.SmartspaceCocoonManager
+import com.android.systemui.cocoon.data.source.SystemCocoonManager
+import com.android.systemui.cocoon.data.source.TorchCocoonManager
+import com.android.systemui.cocoon.domain.CocoonSettings
+import com.android.systemui.cocoon.events.model.CocoonEvent
+import com.android.systemui.dagger.SysUISingleton
+import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+@SysUISingleton
+class CocoonEventRepository
+@Inject
+constructor(
+    val media: MediaCocoonManager,
+    val connectivity: ConnectivityCocoonManager,
+    val system: SystemCocoonManager,
+    val notification: NotificationCocoonManager,
+    val appTracking: AppTrackingCocoonManager,
+    val torch: TorchCocoonManager,
+    val biometric: BiometricCocoonManager,
+    val smartspace: SmartspaceCocoonManager,
+    val aospChip: AospChipCocoonManager,
+    private val settings: CocoonSettings,
+) {
+    companion object {
+        private const val TAG = "CocoonEventRepository"
+    }
+
+    @Volatile private var listenersStarted = false
+
+    private val _indicationEvents =
+        MutableStateFlow<Map<String, CocoonEvent.KeyguardIndication>>(emptyMap())
+
+    fun updateIndicationEvent(event: CocoonEvent.KeyguardIndication) {
+        _indicationEvents.update { it + (event.indicationType.name to event) }
+    }
+
+    fun clearIndicationEvent(type: CocoonEvent.KeyguardIndication.IndicationType) {
+        _indicationEvents.update { it - type.name }
+    }
+
+    fun clearAllIndicationEvents() {
+        _indicationEvents.value = emptyMap()
+    }
+
+    val events: Flow<List<CocoonEvent>> = buildEventsFlow()
+
+    private val disabled: Set<String>
+        get() = when {
+            settings.isEnabled.value && settings.isKeyguardEnabled.value ->
+                settings.disabledEventTypes.value intersect settings.keyguardDisabledEventTypes.value
+            settings.isKeyguardEnabled.value -> settings.keyguardDisabledEventTypes.value
+            else -> settings.disabledEventTypes.value
+        }
+
+    private fun isTypeEnabled(typeId: String): Boolean =
+        settings.isEventSourceNeeded(typeId)
+
+    private fun isMediaSourceNeeded(): Boolean =
+        isTypeEnabled("media") || settings.isKeyguardMusicPillEnabled.value
+
+    fun startListening() {
+        if (!listenersStarted) {
+            listenersStarted = true
+            Log.d(TAG, "Starting event listeners")
+        }
+        refreshListeners()
+    }
+
+    fun stopListening() {
+        if (!listenersStarted) return
+        listenersStarted = false
+        Log.d(TAG, "Stopping event listeners")
+        media.stopListening()
+        connectivity.stopListening()
+        system.stopListening()
+        notification.stopListening()
+        torch.stopListening()
+        appTracking.stopListening()
+        biometric.stopListening()
+        smartspace.stopListening()
+    }
+
+    fun refreshListeners() {
+        if (!listenersStarted) return
+        syncDisabledTypes()
+
+        if (isMediaSourceNeeded()) media.startListening()
+        else media.stopListening()
+
+        if (settings.isAnyBarEnabled()) notification.startListening()
+        else notification.stopListening()
+
+        if (isTypeEnabled("bluetooth")) connectivity.startBluetooth()
+        else connectivity.stopBluetooth()
+        if (isTypeEnabled("hotspot")) connectivity.startHotspot()
+        else connectivity.stopHotspot()
+        if (isTypeEnabled("vpn")) connectivity.startVpn()
+        else connectivity.stopVpn()
+
+        if (isTypeEnabled("charging")) system.startCharging()
+        else system.stopCharging()
+        if (isTypeEnabled("ringer")) system.startRinger()
+        else system.stopRinger()
+        if (isTypeEnabled("clipboard")) system.startClipboard()
+        else system.stopClipboard()
+
+        if (isTypeEnabled("app_switch")) appTracking.startListening()
+        else appTracking.stopListening()
+        if (isTypeEnabled("torch")) torch.startListening()
+        else torch.stopListening()
+        if (isTypeEnabled("biometric_unlock")) biometric.startListening()
+        else biometric.stopListening()
+
+        if (isTypeEnabled("media") || isTypeEnabled("sports")) smartspace.startListening()
+        else smartspace.stopListening()
+    }
+
+    private fun syncDisabledTypes() {
+        notification.disabledTypes = disabled
+    }
+
+    private fun buildEventsFlow(): Flow<List<CocoonEvent>> {
+
+        val sportsGroup = combine(
+            smartspace.sportsEvents,
+            notification.sportsEvents,
+        ) { qlSports, notifSports ->
+            qlSports + notifSports.filter { ns ->
+                qlSports.none { qs ->
+                    qs.team1Name.equals(ns.team1Name, ignoreCase = true) &&
+                        qs.team2Name.equals(ns.team2Name, ignoreCase = true)
+                }
+            }
+        }
+        val promotedGroup = combine(
+            notification.promotedOngoingEvents,
+            sportsGroup,
+        ) { promoted, sports ->
+            promoted + sports
+        }
+        val highGroup = combine(
+            notification.callEvents,
+            torch.torchEvent,
+            biometric.biometricEvent
+        ) { call, t, bio ->
+            call + listOfNotNull(t, bio)
+        }
+        val midGroup =
+            combine(
+                media.mediaEvent,
+                connectivity.bluetoothEvent,
+                connectivity.hotspotEvent,
+                system.chargingEvent,
+                notification.alarmEvent,
+            ) { m, bt, hotspot, charging, alarm ->
+                listOfNotNull(m, bt, hotspot, charging, alarm)
+            }
+        val lowGroupA =
+            combine(
+                notification.timerEvent,
+                notification.stopwatchEvent,
+                system.ringerEvent,
+                connectivity.vpnEvent,
+                system.clipboardEvent,
+            ) { timer, stopwatch, ringer, vpn, clipboard ->
+                listOfNotNull(timer, stopwatch, ringer, vpn, clipboard)
+            }
+        val lowGroup =
+            combine(
+                lowGroupA,
+                appTracking.appSwitchEvent,
+                notification.audioRecordingEvent,
+                smartspace.nowPlayingEvent,
+            ) { a, appSwitch, audioRec, nowPlaying ->
+                a + listOfNotNull(appSwitch, audioRec, nowPlaying)
+            }
+        val transientGroup = combine(midGroup, lowGroup) { mid, low -> mid + low }
+
+        val indicationGroup = combine(
+            _indicationEvents.map { it.values.toList() },
+            notification.notificationEvents,
+        ) { indications, notifications ->
+            indications + notifications
+        }
+
+        val allEvents = combine(
+            highGroup,
+            transientGroup,
+            promotedGroup,
+            indicationGroup,
+            aospChip.aospChipEvents,
+        ) { high, transient, promoted, indication, aosp ->
+            high + transient + promoted + indication + aosp
+        }
+
+        return allEvents.map { events ->
+            events.sorted()
+        }.distinctUntilChanged { old, new ->
+            old.size == new.size && old.indices.all { i ->
+                old[i].withoutDrawables() == new[i].withoutDrawables()
+            }
+        }
+    }
+}

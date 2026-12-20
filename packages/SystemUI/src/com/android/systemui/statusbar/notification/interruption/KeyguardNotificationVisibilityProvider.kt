@@ -173,6 +173,12 @@ constructor(
             UserHandle.USER_ALL,
         )
 
+        secureSettings.registerContentObserverForUserSync(
+            COCOON_ENABLED,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+
         // register (maybe) public mode changed callbacks:
         statusBarStateController.addCallback(
             object : StatusBarStateController.StateListener {
@@ -208,6 +214,8 @@ constructor(
                 SHOW
             // Keyguard state doesn't matter if the keyguard is not showing.
             !isLockedOrLocking -> SHOW
+            // Cocoon shows the lock screen's notifications, so the list does not repeat them.
+            secureSettings.getIntForUser(COCOON_ENABLED, 0, UserHandle.USER_CURRENT) == 1 -> HIDE
             // Notifications not allowed on the lockscreen, always hide.
             !lockscreenUserManager.shouldShowLockscreenNotifications() -> HIDE
             // secure lock device mode is enabled always disallow
@@ -298,3 +306,5 @@ private typealias VisState = Boolean
 
 private const val SHOW: VisState = false
 private const val HIDE: VisState = true
+
+private const val COCOON_ENABLED = "cocoon_lockscreen_enabled"

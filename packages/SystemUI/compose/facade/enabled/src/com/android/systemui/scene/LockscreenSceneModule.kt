@@ -16,9 +16,10 @@
 
 package com.android.systemui.scene
 
+import com.android.systemui.cocoon.domain.CocoonInteractor
+import com.android.systemui.cocoon.CocoonLockscreenState
 import android.view.View
 import com.android.internal.jank.InteractionJankMonitor
-import com.android.systemui.dynamicbar.ui.DynamicBarChipViewModel
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.keyguard.KeyguardViewConfigurator
 import com.android.systemui.keyguard.domain.interactor.KeyguardClockInteractor
@@ -59,7 +60,8 @@ interface LockscreenSceneModule {
             lockscreenElements: LockscreenElements,
             clockInteractor: KeyguardClockInteractor,
             interactionJankMonitor: InteractionJankMonitor,
-            dynamicBarViewModel: DynamicBarChipViewModel,
+            cocoonInteractor: CocoonInteractor,
+            cocoonState: CocoonLockscreenState,
         ): LockscreenContent {
             return LockscreenContent(
                 viewModelFactory,
@@ -68,7 +70,8 @@ interface LockscreenSceneModule {
                 lockscreenElements,
                 clockInteractor,
                 interactionJankMonitor,
-                dynamicBarViewModel = dynamicBarViewModel,
+                cocoonInteractor = cocoonInteractor,
+                cocoonState = cocoonState,
             )
         }
     }
