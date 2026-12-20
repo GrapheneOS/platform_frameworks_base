@@ -250,6 +250,10 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
     private final Paint mLegacyNavigationBarBackgroundPaint = new Paint();
     private Insets mBackgroundInsets = Insets.NONE;
     private Insets mLastBackgroundInsets = Insets.NONE;
+    /** Graphium Glass: blurs the backgrounds of system dialogs. Null when not applicable. */
+    private GraphiumGlassDialogBlurController mGraphiumGlassDialogBlur;
+    private boolean mIsDialogWindow;
+
     private boolean mDrawLegacyNavigationBarBackground;
     private boolean mDrawLegacyNavigationBarBackgroundHandled;
 
@@ -1606,6 +1610,11 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
         if (false)
             Log.v(mLogTag, "Selected default opacity: " + opacity);
 
+        if (mGraphiumGlassDialogBlur != null && mGraphiumGlassDialogBlur.hasBlurBackgrounds()) {
+            // Blurred glass is see-through, so the window must be translucent.
+            opacity = PixelFormat.TRANSLUCENT;
+        }
+
         mDefaultOpacity = opacity;
         if (mFeatureId < 0) {
             mWindow.setDefaultWindowFormat(opacity);
@@ -1629,6 +1638,22 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
         }
 
         mActionModeController.onWindowFocusChanged(hasWindowFocus);
+    }
+
+    void updateSystemDialogBlurOpacity() {
+        drawableChanged();
+    }
+
+    /** @hide */
+    public void prepareSystemDialogBlur(boolean isDialog) {
+        mIsDialogWindow |= isDialog;
+        if (mFeatureId < 0 && mGraphiumGlassDialogBlur == null) {
+            mGraphiumGlassDialogBlur = GraphiumGlassDialogBlurController.create(
+                    mWindow, this, mIsDialogWindow);
+        }
+        if (mGraphiumGlassDialogBlur != null) {
+            mGraphiumGlassDialogBlur.prepare();
+        }
     }
 
     @Override
@@ -1660,11 +1685,20 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
 
         updateBackgroundBlurRadius();
 
+        prepareSystemDialogBlur(false);
+        if (mGraphiumGlassDialogBlur != null) {
+            mGraphiumGlassDialogBlur.start();
+        }
+
         mWindow.onViewRootImplSet(getViewRootImpl());
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mGraphiumGlassDialogBlur != null) {
+            mGraphiumGlassDialogBlur.stop();
+            mGraphiumGlassDialogBlur = null;
+        }
         super.onDetachedFromWindow();
 
         final Window.Callback cb = mWindow.getCallback();
