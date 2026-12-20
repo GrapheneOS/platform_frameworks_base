@@ -27414,7 +27414,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
         return mBackground;
     }
 
-    /** @hide */
+    @Hide
     public void setGraphiumGlassDialogRenderer(
             @Nullable GraphiumGlassDialogBlurController.BackgroundRenderer renderer) {
         if (mGraphiumGlassDialogRenderer == renderer) return;
@@ -27426,7 +27426,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
         invalidate(true);
     }
 
-    /** @hide */
+    @Hide
     @Nullable
     public GraphiumGlassDialogBlurController.BackgroundRenderer getGraphiumGlassDialogRenderer() {
         return mGraphiumGlassDialogRenderer;
