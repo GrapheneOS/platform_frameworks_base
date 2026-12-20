@@ -6932,5 +6932,6 @@
   <java-symbol type="string" name="lockdown_mode_on_toast" />
   <java-symbol type="string" name="lockdown_mode_off_toast" />
   <java-symbol type="string" name="lockdown_mode_off_locked_toast" />
+  <java-symbol type="id" name="graphium_glass_dialog_blur_owned" />
 </resources>
 
