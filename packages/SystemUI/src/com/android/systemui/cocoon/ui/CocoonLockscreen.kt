@@ -159,7 +159,6 @@ fun CocoonLockscreen(
     val uiState by interactor.uiState.collectAsStateWithLifecycle()
     val onKeyguard by interactor.isOnKeyguard.collectAsStateWithLifecycle()
     val dozing by interactor.isDozing.collectAsStateWithLifecycle()
-    val bouncer by interactor.isBouncerShowing.collectAsStateWithLifecycle()
     val screenOffs by state.screenOffs.collectAsStateWithLifecycle()
     // Items swiped away that their app keeps posting, such as a running timer.
     var removed by remember { mutableStateOf(emptySet<String>()) }
@@ -168,22 +167,36 @@ fun CocoonLockscreen(
             cocoonItems(uiState.events).filterNot { it.id in removed }
         }
 
-    var currentId by remember { mutableStateOf<String?>(null) }
-    var lastIndex by remember { mutableIntStateOf(0) }
-    var cardId by remember { mutableStateOf<String?>(null) }
+    var currentId by remember { mutableStateOf(state.savedCurrentId) }
+    var lastIndex by remember { mutableIntStateOf(state.savedLastIndex) }
+    var cardId by remember { mutableStateOf(state.savedCardId) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val open = remember { Animatable(0f) }
+    val open = remember { Animatable(state.savedOpen) }
     val grow = remember { Animatable(0f) }
     val swipe = remember { Animatable(0f) }
     suspend fun reset() {
         cardId = null
         open.snapTo(0f)
         swipe.snapTo(0f)
+        state.forgetView()
     }
 
-    val visible = enabled && onKeyguard && !dozing && !bouncer && items.isNotEmpty()
-    // The lock screen always starts with everything in the pill.
-    LaunchedEffect(screenOffs) { reset() }
+    // The PIN or password screen comes over the cards: they stay, and are as they were after it.
+    val visible = enabled && onKeyguard && !dozing && items.isNotEmpty()
+    // What is open is remembered, also if the lock screen is rebuilt behind the PIN screen.
+    SideEffect {
+        state.savedCardId = cardId
+        state.savedOpen = open.value
+        state.savedCurrentId = currentId
+        state.savedLastIndex = lastIndex
+    }
+    // The lock screen starts with everything in the pill after the screen went off.
+    LaunchedEffect(screenOffs) {
+        if (screenOffs != state.handledScreenOffs) {
+            state.handledScreenOffs = screenOffs
+            reset()
+        }
+    }
     LaunchedEffect(onKeyguard) {
         if (!onKeyguard) {
             removed = emptySet()
