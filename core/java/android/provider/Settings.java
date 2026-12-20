@@ -8277,6 +8277,15 @@ public final class Settings {
         public static final String QS_PANEL_STYLE = "qs_panel_style";
 
         /**
+         * The user's colors, shape and text of the quick settings panel, as JSON. Empty or unset
+         * leaves the panel as designed.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String QS_LOOK = "qs_look";
+
+        /**
          * How see-through the quick settings background is, in percent. Default: 80.
          * @hide
          */

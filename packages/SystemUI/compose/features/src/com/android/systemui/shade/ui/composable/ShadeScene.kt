@@ -124,6 +124,7 @@ import com.android.systemui.qs.panels.shared.flags.QsLayoutMode
 import com.android.systemui.qs.panels.shared.model.QsShadeComponent
 import com.android.systemui.qs.panels.shared.model.QsShadeComponentOrdering
 import com.android.systemui.qs.panels.ui.compose.EditMode
+import com.android.systemui.qs.panels.ui.compose.QsLookTheme
 import com.android.systemui.qs.panels.ui.viewmodel.QsShadeComponentsViewModel
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.shared.ui.QuickSettings.Elements.SplitShadeQuickSettings
@@ -814,124 +815,126 @@ private fun ContentScope.SplitShade(
             Row(
                 modifier = Modifier.overscroll(verticalOverscrollEffect).fillMaxWidth().weight(1f)
             ) {
-                Box(
-                    modifier =
-                        Modifier.element(SplitShadeQuickSettings)
-                            .sysuiResTag("quick_settings_container")
-                            .weight(1f)
-                            // unfoldTranslationXForStartSide may be updated every frame, so only
-                            // read value in the draw phase.
-                            .graphicsLayer {
-                                translationX = viewModel.unfoldTranslationXForStartSide
-                            }
-                            .fillMaxSize()
-                            .padding(
-                                bottom = qsDimensions?.contentPaddingBottom ?: navBarBottomHeight
-                            )
-                ) {
-                    if (viewModel.isQsEnabled) {
-                        val sceneState =
-                            rememberMutableSceneTransitionLayoutState(
-                                initialScene =
-                                    remember { if (qsContainerViewModel.isEditing) Edit else QS },
-                                transitions = transitions,
-                            )
-
-                        val coroutineScope = rememberCoroutineScope()
-
-                        DisposableEffectWithLifecycle(
-                            key1 = qsContainerViewModel,
-                            key2 = sceneState,
-                        ) {
-                            onDispose {
-                                qsContainerViewModel.editModeViewModel.stopEditing()
-                                sceneState.snapTo(QS)
-                            }
-                        }
-
-                        LaunchedEffect(sceneState, qsContainerViewModel.isEditing, coroutineScope) {
-                            if (qsContainerViewModel.isEditing) {
-                                sceneState.setTargetScene(Edit, coroutineScope)
-                            } else {
-                                sceneState.setTargetScene(QS, coroutineScope)
-                            }
-                        }
-
-                        NestedSceneTransitionLayout(
-                            state = sceneState,
-                            debugName = "SplitShade",
-                            modifier = Modifier.fillMaxSize(),
-                        ) {
-                            scene(QS) {
-                                val tileSquishiness by
-                                    with(this@SplitShade) {
-                                        animateContentFloatAsState(
-                                            value = 1f,
-                                            key = QuickSettings.SharedValues.TilesSquishiness,
-                                            canOverflow = false,
-                                        )
-                                    }
-
-                                if (!TileRevealFlag.isEnabledInSingleShade) {
-                                    LaunchedEffectWithLifecycle(Unit) {
-                                        snapshotFlow { tileSquishiness }
-                                            .collect { viewModel.setTileSquishiness(it) }
-                                    }
+                QsLookTheme {
+                    Box(
+                        modifier =
+                            Modifier.element(SplitShadeQuickSettings)
+                                .sysuiResTag("quick_settings_container")
+                                .weight(1f)
+                                // unfoldTranslationXForStartSide may be updated every frame, so only
+                                // read value in the draw phase.
+                                .graphicsLayer {
+                                    translationX = viewModel.unfoldTranslationXForStartSide
                                 }
+                                .fillMaxSize()
+                                .padding(
+                                    bottom = qsDimensions?.contentPaddingBottom ?: navBarBottomHeight
+                                )
+                    ) {
+                        if (viewModel.isQsEnabled) {
+                            val sceneState =
+                                rememberMutableSceneTransitionLayoutState(
+                                    initialScene =
+                                        remember { if (qsContainerViewModel.isEditing) Edit else QS },
+                                    transitions = transitions,
+                                )
 
-                                Element(QS.rootElementKey, Modifier) {
-                                    Column {
-                                        Box(
-                                            Modifier.weight(1f)
-                                                .sysuiResTag("expanded_qs_scroll_view")
-                                                .verticalScroll(rememberScrollState())
-                                                .wrapContentHeight(
-                                                    align = Alignment.Top,
-                                                    unbounded = true,
-                                                )
-                                        ) {
-                                            QuickSettingsContent(
-                                                qsContainerViewModel,
-                                                mediaInRow = false,
-                                                mediaSquishiness =
-                                                    if (TileRevealFlag.isEnabledInSingleShade) {
-                                                        { 1f }
-                                                    } else {
-                                                        { tileSquishiness }
-                                                    },
-                                                // In Split Shade, the notification scrim does not
-                                                // slide down from the top of the screen.
-                                                enableRevealEffect = false,
+                            val coroutineScope = rememberCoroutineScope()
+
+                            DisposableEffectWithLifecycle(
+                                key1 = qsContainerViewModel,
+                                key2 = sceneState,
+                            ) {
+                                onDispose {
+                                    qsContainerViewModel.editModeViewModel.stopEditing()
+                                    sceneState.snapTo(QS)
+                                }
+                            }
+
+                            LaunchedEffect(sceneState, qsContainerViewModel.isEditing, coroutineScope) {
+                                if (qsContainerViewModel.isEditing) {
+                                    sceneState.setTargetScene(Edit, coroutineScope)
+                                } else {
+                                    sceneState.setTargetScene(QS, coroutineScope)
+                                }
+                            }
+
+                            NestedSceneTransitionLayout(
+                                state = sceneState,
+                                debugName = "SplitShade",
+                                modifier = Modifier.fillMaxSize(),
+                            ) {
+                                scene(QS) {
+                                    val tileSquishiness by
+                                        with(this@SplitShade) {
+                                            animateContentFloatAsState(
+                                                value = 1f,
+                                                key = QuickSettings.SharedValues.TilesSquishiness,
+                                                canOverflow = false,
                                             )
                                         }
-                                        FooterActionsWithAnimatedVisibility(
-                                            viewModel = footerActionsViewModel,
-                                            isCustomizing = false,
-                                            customizingAnimationDuration = 0,
-                                            modifier =
-                                                Modifier.align(Alignment.CenterHorizontally)
-                                                    .sysuiResTag("qs_footer_actions"),
-                                        )
+
+                                    if (!TileRevealFlag.isEnabledInSingleShade) {
+                                        LaunchedEffectWithLifecycle(Unit) {
+                                            snapshotFlow { tileSquishiness }
+                                                .collect { viewModel.setTileSquishiness(it) }
+                                        }
+                                    }
+
+                                    Element(QS.rootElementKey, Modifier) {
+                                        Column {
+                                            Box(
+                                                Modifier.weight(1f)
+                                                    .sysuiResTag("expanded_qs_scroll_view")
+                                                    .verticalScroll(rememberScrollState())
+                                                    .wrapContentHeight(
+                                                        align = Alignment.Top,
+                                                        unbounded = true,
+                                                    )
+                                            ) {
+                                                QuickSettingsContent(
+                                                    qsContainerViewModel,
+                                                    mediaInRow = false,
+                                                    mediaSquishiness =
+                                                        if (TileRevealFlag.isEnabledInSingleShade) {
+                                                            { 1f }
+                                                        } else {
+                                                            { tileSquishiness }
+                                                        },
+                                                    // In Split Shade, the notification scrim does not
+                                                    // slide down from the top of the screen.
+                                                    enableRevealEffect = false,
+                                                )
+                                            }
+                                            FooterActionsWithAnimatedVisibility(
+                                                viewModel = footerActionsViewModel,
+                                                isCustomizing = false,
+                                                customizingAnimationDuration = 0,
+                                                modifier =
+                                                    Modifier.align(Alignment.CenterHorizontally)
+                                                        .sysuiResTag("qs_footer_actions"),
+                                            )
+                                        }
                                     }
                                 }
-                            }
 
-                            scene(Edit) {
-                                Element(Edit.rootElementKey, Modifier) {
-                                    GridAnchor()
-                                    EditMode(
-                                        qsContainerViewModel.editModeViewModel,
-                                        Modifier.testTag("edit_mode_scene")
-                                            .padding(
-                                                horizontal =
-                                                    qsDimensions?.contentPaddingHorizontal
-                                                        ?: dimensionResource(
-                                                            id =
-                                                                R.dimen
-                                                                    .overlay_qs_layout_horizontal_padding
-                                                        )
-                                            ),
-                                    )
+                                scene(Edit) {
+                                    Element(Edit.rootElementKey, Modifier) {
+                                        GridAnchor()
+                                        EditMode(
+                                            qsContainerViewModel.editModeViewModel,
+                                            Modifier.testTag("edit_mode_scene")
+                                                .padding(
+                                                    horizontal =
+                                                        qsDimensions?.contentPaddingHorizontal
+                                                            ?: dimensionResource(
+                                                                id =
+                                                                    R.dimen
+                                                                        .overlay_qs_layout_horizontal_padding
+                                                            )
+                                                ),
+                                        )
+                                    }
                                 }
                             }
                         }

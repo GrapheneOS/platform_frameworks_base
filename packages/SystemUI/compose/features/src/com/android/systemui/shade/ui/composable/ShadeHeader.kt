@@ -123,6 +123,7 @@ import com.android.systemui.privacy.AbstractOngoingPrivacyChip
 import com.android.systemui.privacy.OngoingPrivacyChip
 import com.android.systemui.privacy.PrivacyItem
 import com.android.systemui.privacy.ui.view.ComposeOngoingPrivacyChip
+import com.android.systemui.qs.panels.ui.compose.LocalQsHeaderColor
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.rememberLiveSetting
 import com.android.systemui.res.R
 import com.android.systemui.scene.shared.model.DualShadeEducationElement
@@ -198,7 +199,9 @@ object ShadeHeader {
         val textColor: Color
             @Composable
             @ReadOnlyComposable
-            get() = if (isSystemInDarkTheme()) Color.White else Color.Black
+            get() =
+                LocalQsHeaderColor.current
+                    ?: if (isSystemInDarkTheme()) Color.White else Color.Black
 
         val inverseTextColor: Color
             @Composable

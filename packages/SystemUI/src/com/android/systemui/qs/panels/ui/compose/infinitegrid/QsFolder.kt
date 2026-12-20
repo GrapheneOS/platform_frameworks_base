@@ -64,6 +64,8 @@ import com.android.systemui.qs.panels.shared.model.QsFolderModel
 import com.android.systemui.qs.panels.ui.compose.Tooltip
 import com.android.systemui.qs.panels.ui.compose.glassRim
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
+import com.android.systemui.qs.panels.ui.compose.qsRadius
+import com.android.systemui.qs.panels.ui.compose.qsShadow
 import com.android.systemui.qs.panels.ui.viewmodel.BounceableTileViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TileViewModel
@@ -103,8 +105,9 @@ fun FolderFrame(
         verticalArrangement = spacedBy(PlaceGap),
         modifier =
             modifier
-                .clip(RoundedCornerShape(FolderCornerRadius))
-                .glassRim(RoundedCornerShape(FolderCornerRadius))
+                .qsShadow(RoundedCornerShape(qsRadius(FolderCornerRadius)))
+                .clip(RoundedCornerShape(qsRadius(FolderCornerRadius)))
+                .glassRim(RoundedCornerShape(qsRadius(FolderCornerRadius)))
                 .background(background)
                 .padding(FolderPadding),
     ) {

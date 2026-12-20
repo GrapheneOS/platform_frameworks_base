@@ -111,6 +111,8 @@ import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.TileHeight
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelMoreDetails
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.CommonTileDefaults.longPressLabelSettings
+import com.android.systemui.qs.panels.ui.compose.qsRadius
+import com.android.systemui.qs.panels.ui.compose.qsShadow
 import com.android.systemui.qs.panels.ui.viewmodel.AccessibilityUiState
 import com.android.systemui.qs.panels.ui.viewmodel.DetailsViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.IconProvider
@@ -438,6 +440,7 @@ fun TileExpandable(
         controller = rememberExpandableController(color = color, shape = shape),
         modifier =
             modifier
+                .qsShadow(shape)
                 .clip(shape)
                 .glassRim(shape)
                 .motionTestValues { squishiness() exportAs TileMotionTestKeys.Squishness }
@@ -730,7 +733,7 @@ internal object TileDefaults {
                 STATE_INACTIVE -> InactiveIconCornerRadius
                 else -> InactiveIconCornerRadius
             }
-        return radius * shapeScale()
+        return qsRadius(radius * shapeScale())
     }
 
     @Composable
@@ -741,7 +744,7 @@ internal object TileDefaults {
                 STATE_INACTIVE -> InactiveTileCornerRadius
                 else -> InactiveTileCornerRadius
             }
-        return radius * shapeScale()
+        return qsRadius(radius * shapeScale())
     }
 
     @Composable

@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -103,6 +104,7 @@ import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsForegroundServic
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsSecurityButtonViewModel
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsViewModel
 import com.android.systemui.qs.footer.ui.viewmodel.FooterTextButtonViewModel
+import com.android.systemui.qs.panels.ui.compose.LocalQsLook
 import com.android.systemui.qs.panels.ui.viewmodel.TextFeedbackViewModel
 import com.android.systemui.qs.shared.ui.QuickSettings
 import com.android.systemui.qs.ui.composable.QuickSettingsTheme
@@ -195,8 +197,10 @@ fun FooterActions(
         launch { viewModel.settings.collect { settings = it } }
     }
 
+    // A customized panel has its own background, which this would cover
     val backgroundColor =
-        if (!notificationShadeBlur()) colorAttr(R.attr.underSurface) else Color.Transparent
+        if (!notificationShadeBlur() && LocalQsLook.current == null) colorAttr(R.attr.underSurface)
+        else Color.Transparent
     val backgroundAlphaValue = if (!notificationShadeBlur()) backgroundAlpha::value else ({ 0f })
     val contentColor = MaterialTheme.colorScheme.onSurface
     val backgroundTopRadius = dimensionResource(R.dimen.qs_corner_radius)
@@ -490,7 +494,7 @@ private fun CircleExpandable(
         color = color,
         contentColor = contentColor,
         borderStroke = borderStroke,
-        shape = CircleShape,
+        shape = buttonShape(),
         onClick = onClick,
         interactionSource = interactionSource,
         modifier =
@@ -659,7 +663,8 @@ private fun numberButtonColors(): TextButtonColors {
 @Composable
 @ReadOnlyComposable
 private fun buttonColorsForModel(footerAction: FooterActionsButtonViewModel): ButtonColors {
-    return if (notificationShadeBlur()) {
+    val look = LocalQsLook.current
+    return if (notificationShadeBlur() || look != null) {
         when (footerAction) {
             is FooterActionsButtonViewModel.PowerActionViewModel ->
                 FooterActionsDefaults.activeButtonColors()
@@ -667,6 +672,13 @@ private fun buttonColorsForModel(footerAction: FooterActionsButtonViewModel): Bu
                 FooterActionsDefaults.inactiveButtonColors()
             is FooterActionsButtonViewModel.UserSwitcherViewModel ->
                 FooterActionsDefaults.userSwitcherButtonColors()
+        }.let { colors ->
+            colors.copy(
+                background = look?.button ?: colors.background,
+                // The user's picture keeps its own colors
+                icon = if (colors.icon == Color.Unspecified) colors.icon
+                else look?.buttonIcon ?: colors.icon,
+            )
         }
     } else {
         ButtonColors(
@@ -677,6 +689,11 @@ private fun buttonColorsForModel(footerAction: FooterActionsButtonViewModel): Bu
 }
 
 private data class ButtonColors(val icon: Color, val background: Color)
+
+/** A circle, unless another corner radius is chosen for buttons. */
+@Composable
+private fun buttonShape(): Shape =
+    LocalQsLook.current?.buttonRadius?.let { RoundedCornerShape(it.dp) } ?: CircleShape
 
 private data class TextButtonColors(
     val content: Color,

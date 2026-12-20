@@ -48,6 +48,11 @@ internal val OnSunnyColor = Color(0xFF4E2F00)
 /** Draws the rim of the glass theme around [shape], over the content. Nothing outside of it. */
 @Composable
 fun Modifier.glassRim(shape: Shape): Modifier {
+    val look = LocalQsLook.current
+    if (look?.border == true) {
+        val color = look.borderColor ?: MaterialTheme.colorScheme.onSurface.copy(alpha = .35f)
+        return border(look.borderWidth.dp, color, shape)
+    }
     val rim = LocalGlassRim.current ?: return this
     return border(GlassRimWidth, rim, shape)
 }

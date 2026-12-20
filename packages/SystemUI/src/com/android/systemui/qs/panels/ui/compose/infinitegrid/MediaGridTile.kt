@@ -37,6 +37,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -51,6 +53,10 @@ import com.android.systemui.media.remedia.ui.compose.MediaPresentationStyle
 import com.android.systemui.media.remedia.ui.compose.MediaUiBehavior
 import com.android.systemui.media.remedia.ui.viewmodel.MediaCarouselVisibility
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
+import com.android.systemui.qs.panels.ui.compose.LocalQsLook
+import com.android.systemui.qs.panels.ui.compose.glassRim
+import com.android.systemui.qs.panels.ui.compose.qsRadius
+import com.android.systemui.qs.panels.ui.compose.qsShadow
 import com.android.systemui.res.R
 
 /**
@@ -66,8 +72,8 @@ fun MediaGridTile(
     isSingleRow: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(Media.DEFAULT_CORNER_RADIUS)
-    Box(modifier = modifier.fillMaxWidth().height(height).clip(shape)) {
+    val shape = RoundedCornerShape(qsRadius(Media.DEFAULT_CORNER_RADIUS))
+    Box(modifier = modifier.fillMaxWidth().height(height).qsShadow(shape).clip(shape).glassRim(shape)) {
         if (!hasMedia) {
             EmptyMediaTile()
         } else if (MediaControlsInComposeFlag.isEnabled) {
@@ -88,8 +94,13 @@ fun MediaGridTile(
             )
             }
         } else {
+            val tint = LocalQsLook.current?.media
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier.fillMaxSize().drawWithContent {
+                        drawContent()
+                        if (tint != null) drawRect(tint, blendMode = BlendMode.Color)
+                    },
                 factory = {
                     mediaHost.hostView.apply {
                         // It may still be in another place: a view has one parent only

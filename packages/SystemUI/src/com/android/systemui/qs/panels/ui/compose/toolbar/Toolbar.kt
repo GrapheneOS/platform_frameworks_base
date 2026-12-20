@@ -71,6 +71,7 @@ import com.android.systemui.common.ui.compose.load
 import com.android.systemui.compose.modifiers.sysuiResTag
 import com.android.systemui.lifecycle.rememberViewModel
 import com.android.systemui.qs.footer.ui.viewmodel.FooterActionsButtonViewModel
+import com.android.systemui.qs.panels.ui.compose.LocalQsLook
 import com.android.systemui.qs.panels.ui.compose.toolbar.Toolbar.TransitionKeys.SecurityInfoKey
 import com.android.systemui.qs.panels.ui.viewmodel.TextFeedbackContentViewModel
 import com.android.systemui.qs.panels.ui.viewmodel.TextFeedbackViewModel
@@ -192,9 +193,11 @@ private fun IconButton(
         return
     }
     val interactionSource = remember { MutableInteractionSource() }
+    val look = LocalQsLook.current
+    val buttonShape = look?.buttonRadius?.let { RoundedCornerShape(it.dp) } ?: CircleShape
     Expandable(
         color = Color.Unspecified,
-        shape = CircleShape,
+        shape = buttonShape,
         onClick = model.onClick,
         modifier =
             modifier
@@ -205,12 +208,13 @@ private fun IconButton(
                 .semantics { role = Role.Button }
                 .aspectRatio(1.0F)
                 .wrapContentSize()
-                .clip(CircleShape),
+                .clip(buttonShape),
         useModifierBasedImplementation = true,
         interactionSource = interactionSource,
     ) {
         val protectionColor =
-            if (useIconColorProtection) {
+            look?.button
+                ?: if (useIconColorProtection) {
                 LocalAndroidColorScheme.current.surfaceEffect1
             } else {
                 Color.Transparent
@@ -218,7 +222,7 @@ private fun IconButton(
         Box(
             modifier =
                 Modifier.size(IconButtonDimensions.ColoredBackgroundSize)
-                    .background(color = protectionColor, shape = CircleShape)
+                    .background(color = protectionColor, shape = buttonShape)
                     .indication(
                         interactionSource,
                         ripple(
@@ -231,7 +235,9 @@ private fun IconButton(
             ToolbarIcon(
                 icon = model.icon,
                 modifier = Modifier.size(IconButtonDimensions.IconSize),
-                tint = iconColor,
+                tint =
+                    if (iconColor == Color.Unspecified) iconColor
+                    else look?.buttonIcon ?: iconColor,
             )
         }
     }

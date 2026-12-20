@@ -207,6 +207,7 @@ import com.android.systemui.media.remedia.ui.viewmodel.MediaPlayPauseActionViewM
 import com.android.systemui.media.remedia.ui.viewmodel.MediaSecondaryActionViewModel
 import com.android.systemui.media.remedia.ui.viewmodel.MediaSettingsButtonViewModel
 import com.android.systemui.media.remedia.ui.viewmodel.MediaViewModel
+import com.android.systemui.qs.panels.ui.compose.LocalQsLook
 import com.android.systemui.qs.panels.ui.compose.infinitegrid.verticalSquish
 import com.android.systemui.res.R
 import com.android.systemui.surfaceeffects.core.ripple.RippleAnimationConfig
@@ -761,9 +762,14 @@ private fun Card(
 
 @Composable
 private fun rememberAnimatedColorScheme(colorScheme: MediaColorScheme?): AnimatedColorScheme {
-    val primaryColor = colorScheme?.primary ?: MaterialTheme.colorScheme.primaryFixed
-    val onPrimaryColor = colorScheme?.onPrimary ?: MaterialTheme.colorScheme.onPrimaryFixed
-    val backgroundColor = colorScheme?.background ?: MaterialTheme.colorScheme.onSurface
+    // A player color chosen for quick settings replaces those taken from the album art
+    val chosen = LocalQsLook.current?.media
+    val primaryColor =
+        chosen?.let { MaterialTheme.colorScheme.onSurface }
+            ?: colorScheme?.primary
+            ?: MaterialTheme.colorScheme.primaryFixed
+    val onPrimaryColor = chosen ?: colorScheme?.onPrimary ?: MaterialTheme.colorScheme.onPrimaryFixed
+    val backgroundColor = chosen ?: colorScheme?.background ?: MaterialTheme.colorScheme.onSurface
     val animatedPrimary by animateColorAsState(targetValue = primaryColor)
     val animatedOnPrimary by animateColorAsState(targetValue = onPrimaryColor)
     val animatedBackground by animateColorAsState(targetValue = backgroundColor)
