@@ -18,8 +18,11 @@ class EolDeviceNotification {
     static void maybeShow(Context ctx) {
         String eolDate;
         switch (Build.DEVICE) {
-            case "placeholder":
-                eolDate = "placeholder";
+            case "oriole":
+                eolDate = "October 2026";
+                break;
+            case "raven":
+                eolDate = "October 2026";
                 break;
             default:
                 return;
