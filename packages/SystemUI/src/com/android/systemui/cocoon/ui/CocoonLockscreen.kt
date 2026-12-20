@@ -187,16 +187,30 @@ fun CocoonLockscreen(
     var pulling by remember { mutableStateOf(false) }
     // The PIN or password screen is see-through, so the cards go back into the pill at once.
     LaunchedEffect(bouncer) {
-        if (!bouncer) return@LaunchedEffect
-        coroutineScope {
-            launch { open.animateTo(0f, tween(160)) }
-            launch { swipe.animateTo(0f, tween(160)) }
-            if (cardId != null) {
-                launch { grow.animateTo(0f, tween(160)) }
+        if (bouncer) {
+            // Remember what was open, to bring it back if the PIN screen is cancelled.
+            if (cardId != null || open.value > 0f) {
+                state.restoreCardId = cardId
+                state.restoreOpen = open.value
             }
+            coroutineScope {
+                launch { open.animateTo(0f, tween(160)) }
+                launch { swipe.animateTo(0f, tween(160)) }
+                if (cardId != null) {
+                    launch { grow.animateTo(0f, tween(160)) }
+                }
+            }
+            cardId = null
+            pulling = false
+        } else if (state.restoreCardId != null || state.restoreOpen > 0f) {
+            // Back from the PIN screen without unlocking: the cards are as they were.
+            val id = state.restoreCardId
+            val amount = state.restoreOpen
+            state.restoreCardId = null
+            state.restoreOpen = 0f
+            cardId = id
+            if (id == null) open.animateTo(amount, tween(220))
         }
-        cardId = null
-        pulling = false
     }
     val visible = enabled && onKeyguard && !dozing && items.isNotEmpty()
     // What is open is remembered, also if the lock screen is rebuilt behind the PIN screen.

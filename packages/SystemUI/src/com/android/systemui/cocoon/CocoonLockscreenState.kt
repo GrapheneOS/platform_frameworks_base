@@ -78,7 +78,13 @@ constructor(
     /** The count of screen-offs that were already answered with a reset. */
     var handledScreenOffs: Int = 0
 
+    /** What was open when the PIN screen came, to bring back if it goes away again. */
+    var restoreCardId: String? = null
+    var restoreOpen: Float = 0f
+
     fun forgetView() {
+        restoreCardId = null
+        restoreOpen = 0f
         savedCardId = null
         savedOpen = 0f
         savedCurrentId = null
