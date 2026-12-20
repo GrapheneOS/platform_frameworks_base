@@ -110,6 +110,7 @@ import com.android.systemui.res.R
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.ceil
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -159,6 +160,7 @@ fun CocoonLockscreen(
     val uiState by interactor.uiState.collectAsStateWithLifecycle()
     val onKeyguard by interactor.isOnKeyguard.collectAsStateWithLifecycle()
     val dozing by interactor.isDozing.collectAsStateWithLifecycle()
+    val bouncer by interactor.isBouncerShowing.collectAsStateWithLifecycle()
     val screenOffs by state.screenOffs.collectAsStateWithLifecycle()
     // Items swiped away that their app keeps posting, such as a running timer.
     var removed by remember { mutableStateOf(emptySet<String>()) }
@@ -181,7 +183,21 @@ fun CocoonLockscreen(
         state.forgetView()
     }
 
-    // The PIN or password screen comes over the cards: they stay, and are as they were after it.
+    // Whether a finger is drawing the only item's card out of the pill.
+    var pulling by remember { mutableStateOf(false) }
+    // The PIN or password screen is see-through, so the cards go back into the pill at once.
+    LaunchedEffect(bouncer) {
+        if (!bouncer) return@LaunchedEffect
+        coroutineScope {
+            launch { open.animateTo(0f, tween(160)) }
+            launch { swipe.animateTo(0f, tween(160)) }
+            if (cardId != null) {
+                launch { grow.animateTo(0f, tween(160)) }
+            }
+        }
+        cardId = null
+        pulling = false
+    }
     val visible = enabled && onKeyguard && !dozing && items.isNotEmpty()
     // What is open is remembered, also if the lock screen is rebuilt behind the PIN screen.
     SideEffect {
@@ -218,8 +234,6 @@ fun CocoonLockscreen(
         if (visible && before != null && (ids - before).isNotEmpty()) state.disturb()
         known = ids
     }
-    // Whether a finger is drawing the only item's card out of the pill.
-    var pulling by remember { mutableStateOf(false) }
     val card = items.firstOrNull { it.id == cardId }
     LaunchedEffect(card?.id) {
         if (pulling) return@LaunchedEffect
