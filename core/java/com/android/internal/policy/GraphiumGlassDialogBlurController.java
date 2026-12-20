@@ -408,7 +408,6 @@ public final class GraphiumGlassDialogBlurController {
                 if (mBlur == null) {
                     mBlurRoot = root;
                     mBlur = root.createBackgroundBlurDrawable();
-                    mBlur.setApplyRenderNodeAlpha(true);
                     mBlur.setColor(Color.TRANSPARENT);
                     mActiveRenderers.add(this);
                 }
