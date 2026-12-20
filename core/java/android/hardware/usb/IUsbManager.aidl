@@ -263,7 +263,6 @@ interface IUsbManager
             "@android.annotation.RequiresPermission(android.Manifest.permission.MANAGE_USB)")
     void unregisterForDisplayPortEvents(IDisplayPortAltModeInfoListener listener);
 
-    void updatePortSecuritySetting(int newValue);
     /* Enable/disable PCI tunnels for USB4 and Thunderbolt connections. */
     @EnforcePermission("MANAGE_USB")
     void setPciTunnelingEnabled(boolean enable);
