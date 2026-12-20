@@ -3352,9 +3352,6 @@ public class KeyguardViewMediator implements CoreStartable,
             if (!com.android.systemui.Flags.moveKeyguardGoingAway()) {
                 mKeyguardViewControllerLazy.get().setKeyguardGoingAwayState(false);
             }
-            System.gc();
-            System.runFinalization();
-            System.gc();
             mShowKeyguardWakeLock.release();
         }
         mKeyguardDisplayManager.show();
