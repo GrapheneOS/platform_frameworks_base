@@ -182,7 +182,13 @@ class LockscreenContent(
             )
         }
         if (cocoonInteractor != null && cocoonState != null) {
-            CocoonLockscreen(cocoonInteractor, cocoonState)
+            // Fades out and in with the rest of the lock screen, such as the shortcuts, when the
+            // PIN or password screen comes and goes.
+            CocoonLockscreen(
+                cocoonInteractor,
+                cocoonState,
+                Modifier.graphicsLayer { alpha = min(viewModel.alpha, contentAlphaAnimatable.value) },
+            )
         }
         LockscreenFrontScrim(lockscreenFrontScrimViewModel)
     }
