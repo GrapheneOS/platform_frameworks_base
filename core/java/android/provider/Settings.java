@@ -7840,13 +7840,77 @@ public final class Settings {
         public static final String EDGE_LIGHT = "edge_light";
 
         /**
-         * Whether a ripple spreads over the screen when a charger is plugged in while the
-         * screen is on. Default: off.
+         * Whether an animation plays when a charger is plugged in while the screen is on.
+         * Default: on.
          * @hide
          */
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         @Hide
         public static final String CHARGING_ANIMATION = "charging_animation";
+
+        /**
+         * The chosen depth wallpaper, or 0 for none.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_DEPTH_SCENE = "lockscreen_depth_scene";
+
+        /**
+         * Id of the lock wallpaper that was set for the depth wallpaper.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_DEPTH_WALLPAPER_ID = "lockscreen_depth_wallpaper_id";
+
+        /**
+         * Which charging animation plays.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_STYLE = "charging_animation_style";
+
+        /**
+         * Color of the charging animation.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_COLOR = "charging_animation_color";
+
+        /**
+         * Length of the charging animation in milliseconds.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_DURATION = "charging_animation_duration";
+
+        /**
+         * Opacity of the charging animation in percent.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_OPACITY = "charging_animation_opacity";
+
+        /**
+         * Whether the charging animation shows the battery level.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_PERCENT = "charging_animation_percent";
+
+        /**
+         * Whether the screen dims behind the charging animation.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String CHARGING_ANIMATION_DIM = "charging_animation_dim";
 
         /**
          * Whether only calls, alarms, messages, conversations, reminders and events slide in as

@@ -338,8 +338,36 @@ public class ExtSettings {
     public static final BoolSetting HEADS_UP_ESSENTIAL_ONLY = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.HEADS_UP_ESSENTIAL_ONLY, false);
 
+    public static final IntSetting LOCKSCREEN_DEPTH_SCENE = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.LOCKSCREEN_DEPTH_SCENE, 0, 0, 1, 2, 3);
+
+    public static final IntSetting LOCKSCREEN_DEPTH_WALLPAPER_ID = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.LOCKSCREEN_DEPTH_WALLPAPER_ID, 0);
+
     public static final BoolSetting CHARGING_ANIMATION = new BoolSetting(
-            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION, false);
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION, true);
+
+    public static final IntSetting CHARGING_ANIMATION_STYLE = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_STYLE, 0,
+            0, 1, 2, 3, 4, 5);
+
+    public static final IntSetting CHARGING_ANIMATION_COLOR = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_COLOR, 0,
+            0, 1, 2, 3, 4, 5);
+
+    public static final IntSetting CHARGING_ANIMATION_DURATION = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_DURATION, 1500,
+            1000, 1500, 2500, 4000);
+
+    public static final IntSetting CHARGING_ANIMATION_OPACITY = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_OPACITY, 100,
+            40, 60, 80, 100);
+
+    public static final BoolSetting CHARGING_ANIMATION_PERCENT = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_PERCENT, true);
+
+    public static final BoolSetting CHARGING_ANIMATION_DIM = new BoolSetting(
+            Setting.Scope.PER_USER, Settings.Secure.CHARGING_ANIMATION_DIM, false);
 
     public static final BoolSetting EDGE_LIGHT = new BoolSetting(
             Setting.Scope.PER_USER, Settings.Secure.EDGE_LIGHT, false);

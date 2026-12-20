@@ -17,11 +17,14 @@
 package com.android.systemui.keyguard.ui.lockscreen.elementproviders
 
 import android.content.testableContext
+import android.os.fakeHandler
+import com.android.systemui.depthwallpaper.DepthWallpaperRepository
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
 import com.android.systemui.keyguard.ui.composable.elements.ClockRegionElementProvider
 import com.android.systemui.keyguard.ui.viewmodel.keyguardClockViewModelWithImpl
 import com.android.systemui.keyguard.ui.viewmodel.keyguardSmartspaceViewModel
 import com.android.systemui.kosmos.Kosmos
+import com.android.systemui.plugins.statusbar.statusBarStateController
 import dagger.Lazy
 
 val Kosmos.clockRegionElementProvider by Kosmos.Fixture {
@@ -30,5 +33,7 @@ val Kosmos.clockRegionElementProvider by Kosmos.Fixture {
         keyguardClockViewModel = keyguardClockViewModelWithImpl,
         keyguardSmartspaceViewModel = keyguardSmartspaceViewModel,
         deviceEntryInteractor = Lazy { deviceEntryInteractor },
+        depthWallpaperRepository =
+            DepthWallpaperRepository(testableContext, fakeHandler, statusBarStateController),
     )
 }

@@ -16,30 +16,30 @@
 
 package com.android.systemui.chargeanim
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.ext.settings.ExtSettings
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.os.BatteryManager
 import android.os.Handler
 import android.os.PowerManager
-import android.view.View
 import android.view.WindowManager
+import android.view.animation.LinearInterpolator
 import com.android.systemui.CoreStartable
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
 import com.android.systemui.dagger.qualifiers.Main
 import javax.inject.Inject
-import kotlin.math.hypot
 
 /**
- * Charging animation: when a charger is plugged in while the screen is on, a ripple spreads from
- * the bottom of the screen and fades out. The layer ignores touches.
+ * Charging animation: plays when a charger is plugged in while the screen is on. Style, color,
+ * length and the rest are chosen in Graphium > Battery. The layer ignores touches.
  */
 @SysUISingleton
 class ChargingAnimationController
@@ -51,16 +51,25 @@ constructor(
 
     private val windowManager = context.getSystemService(WindowManager::class.java)
     private val powerManager = context.getSystemService(PowerManager::class.java)
-    private var current: RippleView? = null
+    private var current: ChargingAnimationView? = null
+    private var animator: ValueAnimator? = null
+
+    private val playOnPlug = Runnable {
+        val enabled =
+            ExtSettings.CHARGING_ANIMATION.get(context, ActivityManager.getCurrentUser())
+        // Wireless charging has its own animation.
+        if (enabled && powerManager?.isInteractive == true && !isWireless()) {
+            play()
+        }
+    }
 
     override fun start() {
         context.registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(c: Context, intent: Intent) {
-                    if (ExtSettings.CHARGING_ANIMATION.get(context) &&
-                        powerManager?.isInteractive == true) {
-                        play()
-                    }
+                    // Wait for the battery state to say what was plugged in.
+                    handler.removeCallbacks(playOnPlug)
+                    handler.postDelayed(playOnPlug, PLUG_DELAY_MS)
                 }
             },
             IntentFilter(Intent.ACTION_POWER_CONNECTED),
@@ -68,11 +77,44 @@ constructor(
             handler,
             Context.RECEIVER_NOT_EXPORTED,
         )
+        // The preview button in Settings. The permission keeps other apps from drawing with it.
+        context.registerReceiver(
+            object : BroadcastReceiver() {
+                override fun onReceive(c: Context, intent: Intent) {
+                    play()
+                }
+            },
+            IntentFilter(ACTION_PREVIEW),
+            android.Manifest.permission.STATUS_BAR_SERVICE,
+            handler,
+            Context.RECEIVER_EXPORTED,
+        )
+    }
+
+    private fun isWireless(): Boolean {
+        val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        return battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ==
+            BatteryManager.BATTERY_PLUGGED_WIRELESS
     }
 
     private fun play() {
-        current?.let { runCatching { windowManager.removeView(it) } }
-        val view = RippleView(context)
+        stop()
+        val user = ActivityManager.getCurrentUser()
+        val level =
+            context
+                .getSystemService(BatteryManager::class.java)
+                ?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                ?.coerceIn(0, 100) ?: 0
+        val view =
+            ChargingAnimationView(
+                context,
+                animationStyle = ExtSettings.CHARGING_ANIMATION_STYLE.get(context, user),
+                colorMode = ExtSettings.CHARGING_ANIMATION_COLOR.get(context, user),
+                opacity = ExtSettings.CHARGING_ANIMATION_OPACITY.get(context, user) / 100f,
+                showPercent = ExtSettings.CHARGING_ANIMATION_PERCENT.get(context, user),
+                dim = ExtSettings.CHARGING_ANIMATION_DIM.get(context, user),
+                level = level,
+            )
         val params =
             WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
@@ -94,44 +136,36 @@ constructor(
             return
         }
         current = view
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = DURATION_MS
-            addUpdateListener { view.progress = it.animatedValue as Float }
-            addListener(
-                object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: android.animation.Animator) {
-                        runCatching { windowManager.removeView(view) }
-                        if (current === view) current = null
+        animator =
+            ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = ExtSettings.CHARGING_ANIMATION_DURATION.get(context, user).toLong()
+                interpolator = LinearInterpolator()
+                addUpdateListener { view.progress = it.animatedValue as Float }
+                addListener(
+                    object : AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: Animator) {
+                            remove(view)
+                        }
                     }
-                }
-            )
-            start()
-        }
+                )
+                start()
+            }
     }
 
-    private class RippleView(context: Context) : View(context) {
-        private val paint =
-            Paint().apply {
-                style = Paint.Style.STROKE
-                isAntiAlias = true
-                strokeWidth = STROKE_DP * context.resources.displayMetrics.density
-            }
+    private fun stop() {
+        animator?.cancel()
+        animator = null
+        current?.let { remove(it) }
+    }
 
-        var progress = 0f
-            set(value) {
-                field = value
-                invalidate()
-            }
-
-        override fun onDraw(canvas: Canvas) {
-            val reach = hypot(width.toFloat(), height.toFloat())
-            paint.color = Color.argb(((1f - progress) * 200).toInt(), 120, 230, 150)
-            canvas.drawCircle(width / 2f, height.toFloat(), reach * progress, paint)
-        }
+    private fun remove(view: ChargingAnimationView) {
+        if (current !== view) return
+        current = null
+        runCatching { windowManager.removeView(view) }
     }
 
     private companion object {
-        const val DURATION_MS = 1100L
-        const val STROKE_DP = 6
+        const val ACTION_PREVIEW = "com.android.systemui.action.PREVIEW_CHARGING_ANIMATION"
+        const val PLUG_DELAY_MS = 300L
     }
 }

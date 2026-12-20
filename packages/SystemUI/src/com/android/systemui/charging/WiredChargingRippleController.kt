@@ -16,7 +16,9 @@
 
 package com.android.systemui.charging
 
+import android.app.ActivityManager
 import android.content.Context
+import android.ext.settings.ExtSettings
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Handler
@@ -193,6 +195,10 @@ constructor(
             // Skip if ripple is still playing, or not playing but already added the parent
             // (which might happen just before the animation starts or right after
             // the animation ends.)
+            return
+        }
+        // GraphiumOS: the charging animation replaces this ripple.
+        if (ExtSettings.CHARGING_ANIMATION.get(context, ActivityManager.getCurrentUser())) {
             return
         }
         windowLayoutParams.packageName = context.opPackageName

@@ -55,6 +55,10 @@ private fun nameRes(style: GraphiumClockStyle) =
         GraphiumClockStyle.OUTLINE -> R.string.graphium_clock_outline
         GraphiumClockStyle.WORDS -> R.string.graphium_clock_words
         GraphiumClockStyle.ANALOG -> R.string.graphium_clock_analog
+        GraphiumClockStyle.DATE -> R.string.graphium_clock_date
+        GraphiumClockStyle.DOTS -> R.string.graphium_clock_dots
+        GraphiumClockStyle.SEGMENTS -> R.string.graphium_clock_segments
+        GraphiumClockStyle.RINGS -> R.string.graphium_clock_rings
     }
 
 /** What Wallpaper & style shows for a design. The thumbnail is the clock itself at 10:08. */

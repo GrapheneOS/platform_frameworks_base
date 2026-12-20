@@ -29,4 +29,8 @@
     <string name="graphium_clock_outline">Outline</string>
     <string name="graphium_clock_words">Words</string>
     <string name="graphium_clock_analog">Analog</string>
+    <string name="graphium_clock_date">Time and date</string>
+    <string name="graphium_clock_dots">Dot matrix</string>
+    <string name="graphium_clock_segments">Segments</string>
+    <string name="graphium_clock_rings">Rings</string>
 </resources>

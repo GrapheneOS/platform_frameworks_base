@@ -16,6 +16,7 @@
 
 package com.android.systemui.charging
 
+import android.ext.settings.ExtSettings
 import android.graphics.Rect
 import android.os.Handler
 import android.os.fakeHandler
@@ -79,6 +80,8 @@ class WiredChargingRippleControllerTest(flags: FlagsParameterization) : SysuiTes
     @Before
     fun setUp() {
         MockitoAnnotations.initMocks(this)
+        // The GraphiumOS charging animation, on by default, replaces this ripple.
+        ExtSettings.CHARGING_ANIMATION.put(context, false)
         `when`(featureFlags.isEnabled(Flags.CHARGING_RIPPLE)).thenReturn(true)
         uiHandler = kosmos.fakeHandler
         controller =

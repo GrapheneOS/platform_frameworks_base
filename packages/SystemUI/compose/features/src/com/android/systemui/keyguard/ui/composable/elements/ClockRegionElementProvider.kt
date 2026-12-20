@@ -42,7 +42,9 @@ import com.android.compose.animation.scene.ElementContentScope
 import com.android.systemui.Flags
 import com.android.systemui.customization.clocks.R as clocksR
 import com.android.systemui.dagger.SysUISingleton
+import com.android.systemui.depthwallpaper.DepthWallpaperRepository
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+import com.android.systemui.keyguard.ui.composable.modifier.depthCutout
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardClockViewModel
 import com.android.systemui.keyguard.ui.viewmodel.KeyguardSmartspaceViewModel
 import com.android.systemui.plugins.keyguard.VRectF
@@ -68,6 +70,7 @@ constructor(
     private val keyguardClockViewModel: KeyguardClockViewModel,
     private val keyguardSmartspaceViewModel: KeyguardSmartspaceViewModel,
     private val deviceEntryInteractor: Lazy<DeviceEntryInteractor>,
+    private val depthWallpaperRepository: DepthWallpaperRepository,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy {
         listOf(SmallClockRegionElement(), LargeClockRegionElement())
@@ -145,6 +148,9 @@ constructor(
                 keyguardClockViewModel.clockEventController.largeClockBounds
                     .collectAsStateWithLifecycle()
 
+            val depthMask by depthWallpaperRepository.mask.collectAsStateWithLifecycle()
+            val depthCutout = Modifier.depthCutout(depthMask)
+
             Column(
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.Top,
@@ -194,6 +200,7 @@ constructor(
                             Clock.Large,
                             Modifier.widthIn(min = clockBounds.width.toDp())
                                 .heightIn(min = clockBounds.height.toDp())
+                                .then(depthCutout)
                                 .pointerInput(deviceEntryInteractor) {
                                     awaitEachGesture {
                                         val down = awaitFirstDown(pass = PointerEventPass.Initial)
