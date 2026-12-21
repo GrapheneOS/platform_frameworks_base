@@ -1,5 +1,6 @@
 package com.android.internal.ext;
 
+import android.annotation.Hide;
 import android.content.Context;
 import android.os.PowerManager;
 import android.os.Process;
@@ -7,7 +8,7 @@ import android.os.Process;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
-/** @hide */
+@Hide
 public final class KeyguardGc {
     private static final Executor EXECUTOR = Executors.newSingleThreadExecutor(
             r -> new Thread(r, "KeyguardGc"));
