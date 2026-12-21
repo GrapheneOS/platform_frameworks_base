@@ -7085,6 +7085,7 @@ public final class Settings {
             PRIVATE_SETTINGS.add(PREFERRED_REGION);
             PRIVATE_SETTINGS.add(MOUSE_SCROLLING_ACCELERATION);
             PRIVATE_SETTINGS.add(MOUSE_SCROLLING_SPEED);
+            PRIVATE_SETTINGS.add(DIALOG_BLUR_ENABLED);
         }
 
         /**
@@ -8015,6 +8016,14 @@ public final class Settings {
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         @Hide
         public static final String QS_PANEL_ALPHA = "qs_panel_alpha";
+
+        /**
+         * Whether system dialogs and toasts should use background blur.
+         *   0 = disabled
+         *   1 = enabled (default)
+         * @hide
+         */
+        public static final String DIALOG_BLUR_ENABLED = "dialog_blur_enabled";
 
         /**
          * Whether notification icons in the status bar show the app icon in color instead of the white silhouette. Default: off.

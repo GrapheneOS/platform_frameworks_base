@@ -488,6 +488,13 @@ public class NotificationChildrenContainer extends ViewGroup
         invalidate();
     }
 
+    public void setTransientBlurFraction(float fraction) {
+        final int count = mAttachedChildren.size();
+        for (int i = 0; i < count; i++) {
+            mAttachedChildren.get(i).setTransientBlurFraction(fraction);
+        }
+    }
+
     private void initBundleDimens() {
         Resources res = getResources();
         mCollapsedHeaderMargin = getHeaderHeight();

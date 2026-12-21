@@ -1393,6 +1393,20 @@ public class ExpandableNotificationRow extends ActivatableNotificationView
     }
 
     @Override
+    protected boolean shouldUseAxBlurBackground() {
+        return super.shouldUseAxBlurBackground()
+                && !(mEntryAdapter != null && mEntryAdapter.isColorized());
+    }
+
+    @Override
+    public void setTransientBlurFraction(float fraction) {
+        super.setTransientBlurFraction(fraction);
+        if (mChildrenContainer != null) {
+            mChildrenContainer.setTransientBlurFraction(fraction);
+        }
+    }
+
+    @Override
     public boolean isChildInGroup() {
         return mNotificationParent != null;
     }

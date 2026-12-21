@@ -66,6 +66,13 @@ public final class BackgroundBlurDrawable extends Drawable {
 
     private boolean mVisible = true;
 
+    // Graphium Glass: tint control used by the glass library.
+    private boolean mUseDrawableAlphaForTint;
+    private int mOriginalColor = Color.TRANSPARENT;
+    private boolean mTintOverridden;
+    private int mOverrideTint;
+    private boolean mApplyRenderNodeAlpha;
+
     // Confined to UiThread. The values are copied into a BlurRegion, which lives on
     // RenderThread to avoid interference with UiThread updates.
     private int mBlurRadius;
@@ -111,7 +118,17 @@ public final class BackgroundBlurDrawable extends Drawable {
             return;
         }
 
-        canvas.drawPath(mRectPath, mPaint);
+        if (mUseDrawableAlphaForTint) {
+            final int tintAlpha = mPaint.getAlpha();
+            mPaint.setAlpha(Math.round(tintAlpha * getAlpha() / 255f));
+            try {
+                canvas.drawPath(mRectPath, mPaint);
+            } finally {
+                mPaint.setAlpha(tintAlpha);
+            }
+        } else {
+            canvas.drawPath(mRectPath, mPaint);
+        }
         if (canvas.isHardwareAccelerated()) {
             canvas.drawRenderNode(mRenderNode);
         }
@@ -121,7 +138,55 @@ public final class BackgroundBlurDrawable extends Drawable {
      * Color that will be alpha blended on top of the blur.
      */
     public void setColor(@ColorInt int color) {
+        mOriginalColor = color;
+        updateColor();
+    }
+
+    /** The color that is drawn, which is the override while one is set. */
+    public int getColor() {
+        return mPaint.getColor();
+    }
+
+    /** The color that was set, whether or not an override is in use. */
+    public int getOriginalColor() {
+        return mOriginalColor;
+    }
+
+    public int getBlurRadius() {
+        return mBlurRadius;
+    }
+
+    /** This tree does not carry the render node alpha into the blur. */
+    public static boolean supportsRenderNodeAlpha() {
+        return false;
+    }
+
+    /** Has no effect here, see {@link #supportsRenderNodeAlpha()}. */
+    public void setApplyRenderNodeAlpha(boolean apply) {
+        mApplyRenderNodeAlpha = apply;
+    }
+
+    public void setTintOverride(boolean enabled, @ColorInt int color) {
+        mTintOverridden = enabled;
+        mOverrideTint = color;
+        updateColor();
+    }
+
+    private void updateColor() {
+        final int color = mTintOverridden ? mOverrideTint : mOriginalColor;
+        if (mPaint.getColor() == color) return;
         mPaint.setColor(color);
+        invalidateSelf();
+    }
+
+    public boolean isUsingDrawableAlphaForTint() {
+        return mUseDrawableAlphaForTint;
+    }
+
+    public void setUseDrawableAlphaForTint(boolean useDrawableAlpha) {
+        if (mUseDrawableAlphaForTint == useDrawableAlpha) return;
+        mUseDrawableAlphaForTint = useDrawableAlpha;
+        invalidateSelf();
     }
 
     @Override

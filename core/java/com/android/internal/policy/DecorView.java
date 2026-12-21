@@ -250,6 +250,10 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
     private final Paint mLegacyNavigationBarBackgroundPaint = new Paint();
     private Insets mBackgroundInsets = Insets.NONE;
     private Insets mLastBackgroundInsets = Insets.NONE;
+    /** Lunaris blur: blurs the backgrounds of system dialogs. Null when not applicable. */
+    private AxDialogBlurController mAxDialogBlurController;
+    private boolean mIsDialogWindow;
+
     private boolean mDrawLegacyNavigationBarBackground;
     private boolean mDrawLegacyNavigationBarBackgroundHandled;
 
@@ -1606,6 +1610,11 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
         if (false)
             Log.v(mLogTag, "Selected default opacity: " + opacity);
 
+        if (mAxDialogBlurController != null && mAxDialogBlurController.hasBlurBackgrounds()) {
+            // Blurred glass is see-through, so the window must be translucent.
+            opacity = PixelFormat.TRANSLUCENT;
+        }
+
         mDefaultOpacity = opacity;
         if (mFeatureId < 0) {
             mWindow.setDefaultWindowFormat(opacity);
@@ -1629,6 +1638,22 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
         }
 
         mActionModeController.onWindowFocusChanged(hasWindowFocus);
+    }
+
+    void updateSystemDialogBlurOpacity() {
+        drawableChanged();
+    }
+
+    /** @hide */
+    public void prepareSystemDialogBlur(boolean isDialog) {
+        mIsDialogWindow |= isDialog;
+        if (mFeatureId < 0 && mAxDialogBlurController == null) {
+            mAxDialogBlurController = AxDialogBlurController.create(
+                    mWindow, this, mIsDialogWindow);
+        }
+        if (mAxDialogBlurController != null) {
+            mAxDialogBlurController.prepare();
+        }
     }
 
     @Override
@@ -1660,11 +1685,20 @@ public class DecorView extends FrameLayout implements RootViewSurfaceTaker, Wind
 
         updateBackgroundBlurRadius();
 
+        prepareSystemDialogBlur(false);
+        if (mAxDialogBlurController != null) {
+            mAxDialogBlurController.start();
+        }
+
         mWindow.onViewRootImplSet(getViewRootImpl());
     }
 
     @Override
     protected void onDetachedFromWindow() {
+        if (mAxDialogBlurController != null) {
+            mAxDialogBlurController.stop();
+            mAxDialogBlurController = null;
+        }
         super.onDetachedFromWindow();
 
         final Window.Callback cb = mWindow.getCallback();

@@ -234,6 +234,7 @@ import android.window.OnBackInvokedDispatcher;
 import com.android.internal.R;
 import com.android.internal.annotations.VisibleForTesting;
 import com.android.internal.dev.perfetto.sdk.PerfettoTrace;
+import com.android.internal.policy.AxDialogBlurController;
 import com.android.internal.util.ArrayUtils;
 import com.android.internal.util.FrameworkStatsLog;
 import com.android.internal.util.Preconditions;
@@ -5234,6 +5235,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
      */
     @Hide
     RenderNode mBackgroundRenderNode;
+
+    /** Lunaris blur: draws this view's background as blurred glass. Null means the normal look. */
+    private AxDialogBlurController.BackgroundRenderer mAxDialogBlurRenderer;
 
     @UnsupportedAppUsage
     private int mBackgroundResource;
@@ -22022,7 +22026,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
         //   - Background is opaque
         //   - Doesn't have scrollbars or scrollbars overlay
 
-        if (mBackground != null && mBackground.getOpacity() == PixelFormat.OPAQUE) {
+        if (mBackground != null && mAxDialogBlurRenderer == null
+                && mBackground.getOpacity() == PixelFormat.OPAQUE) {
             mPrivateFlags |= PFLAG_OPAQUE_BACKGROUND;
         } else {
             mPrivateFlags &= ~PFLAG_OPAQUE_BACKGROUND;
@@ -26194,7 +26199,11 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
         canvas.translate(-bounds.left, -bounds.top);
 
         try {
-            drawable.draw(canvas);
+            if (mAxDialogBlurRenderer != null) {
+                mAxDialogBlurRenderer.draw(canvas, drawable);
+            } else {
+                drawable.draw(canvas);
+            }
         } finally {
             renderNode.endRecording();
         }
@@ -27403,6 +27412,24 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
     @InspectableProperty
     public Drawable getBackground() {
         return mBackground;
+    }
+
+    @Hide
+    public void setAxDialogBlurRenderer(
+            @Nullable AxDialogBlurController.BackgroundRenderer renderer) {
+        if (mAxDialogBlurRenderer == renderer) return;
+        if (mAxDialogBlurRenderer != null) {
+            mAxDialogBlurRenderer.clear();
+        }
+        mAxDialogBlurRenderer = renderer;
+        computeOpaqueFlags();
+        invalidate(true);
+    }
+
+    @Hide
+    @Nullable
+    public AxDialogBlurController.BackgroundRenderer getAxDialogBlurRenderer() {
+        return mAxDialogBlurRenderer;
     }
 
     /**

@@ -1012,8 +1012,14 @@ public class NotificationShelf extends ActivatableNotificationView {
     private void setHideBackground(boolean hideBackground) {
         if (mHideBackground != hideBackground) {
             mHideBackground = hideBackground;
+            updateBackgroundEffects();
             updateOutline();
         }
+    }
+
+    @Override
+    protected boolean shouldUseAxBlurBackground() {
+        return super.shouldUseAxBlurBackground() && !mHideBackground;
     }
 
     @Override
