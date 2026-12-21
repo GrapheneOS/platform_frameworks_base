@@ -81,6 +81,8 @@ public final class BackgroundBlurDrawable extends Drawable {
     // Do not update from UiThread. This holds the latest position for this drawable. It is used
     // by the Aggregator from RenderThread to get the final position of the blur region sent to SF
     private final Rect mRect = new Rect();
+    // Accumulated alpha of the ancestor RenderNodes, written on RenderThread with mRect.
+    private float mRenderNodeAlpha = 1f;
     // This is called from a thread pool. The callbacks might come out of order w.r.t. the frame
     // number, so we send a Runnable holding the actual update to the Aggregator. The Aggregator
     // can apply the update on RenderThread when processing that same frame.
@@ -92,6 +94,22 @@ public final class BackgroundBlurDrawable extends Drawable {
                     int bottom) {
                 mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
                     mRect.set(left, top, right, bottom);
+                    mRenderNodeAlpha = 1f;
+                });
+            }
+
+            @Override
+            public boolean needsRenderState() {
+                return true;
+            }
+
+            @Override
+            public void positionChangedWithRenderState(long frameNumber, int left, int top,
+                    int right, int bottom, float alpha) {
+                mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
+                    mRect.set(left, top, right, bottom);
+                    mRenderNodeAlpha = Float.isFinite(alpha)
+                            ? Math.max(0f, Math.min(1f, alpha)) : 0f;
                 });
             }
 
@@ -99,6 +117,7 @@ public final class BackgroundBlurDrawable extends Drawable {
             public void positionLost(long frameNumber) {
                 mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
                     mRect.setEmpty();
+                    mRenderNodeAlpha = 0f;
                 });
             }
         };
@@ -156,14 +175,20 @@ public final class BackgroundBlurDrawable extends Drawable {
         return mBlurRadius;
     }
 
-    /** This tree does not carry the render node alpha into the blur. */
     public static boolean supportsRenderNodeAlpha() {
-        return false;
+        return true;
     }
 
-    /** Has no effect here, see {@link #supportsRenderNodeAlpha()}. */
+    /**
+     * Include the animated alpha of ancestor RenderNodes when compositing this blur region.
+     * Callers enabling this must pass a local drawable alpha, without ancestor View alpha.
+     */
     public void setApplyRenderNodeAlpha(boolean apply) {
-        mApplyRenderNodeAlpha = apply;
+        if (mApplyRenderNodeAlpha != apply) {
+            mApplyRenderNodeAlpha = apply;
+            mAggregator.onBlurDrawableUpdated(this);
+            invalidateSelf();
+        }
     }
 
     public void setTintOverride(boolean enabled, @ColorInt int color) {
@@ -561,6 +586,10 @@ public final class BackgroundBlurDrawable extends Drawable {
                     // now on RenderThread, update its bounds with the latest mRect position.
                     RoundedRectBlurRegion roundedRectRegion = (RoundedRectBlurRegion) blurRegion;
                     roundedRectRegion.setBounds(new RectF(drawable.mRect));
+                    if (drawable.mApplyRenderNodeAlpha) {
+                        roundedRectRegion.setAlpha(Math.max(0f, Math.min(1f,
+                                (drawable.mAlpha / 255f) * drawable.mRenderNodeAlpha)));
+                    }
                     filteredBlurRegions.add(roundedRectRegion);
                     if (DEBUG) {
                         Log.d(TAG, "Region: bounds=" + roundedRectRegion.getBounds()
