@@ -6781,6 +6781,14 @@ public final class Settings {
                 "mouse_pointer_acceleration_enabled";
 
         /**
+         * Whether system dialogs and toasts should use background blur.
+         *   0 = disabled
+         *   1 = enabled (default)
+         */
+        @Hide
+        public static final String DIALOG_BLUR_ENABLED = "dialog_blur_enabled";
+
+        /**
          * Mouse scrolling speed setting.
          *
          * This is an integer value in a range between -7 and +7, so there are 15 possible values.
@@ -8016,15 +8024,6 @@ public final class Settings {
         @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
         @Hide
         public static final String QS_PANEL_ALPHA = "qs_panel_alpha";
-
-        /**
-         * Whether system dialogs and toasts should use background blur.
-         *   0 = disabled
-         *   1 = enabled (default)
-         */
-        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
-        @Hide
-        public static final String DIALOG_BLUR_ENABLED = "dialog_blur_enabled";
 
         /**
          * Whether notification icons in the status bar show the app icon in color instead of the white silhouette. Default: off.
