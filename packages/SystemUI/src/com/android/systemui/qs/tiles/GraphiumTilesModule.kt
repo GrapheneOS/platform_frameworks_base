@@ -98,6 +98,16 @@ interface GraphiumTilesModule {
     @StringKey(VolumeSliderTile.TILE_SPEC)
     fun bindVolumeSliderTile(tile: VolumeSliderTile): QSTileImpl<*>
 
+    @Binds
+    @IntoMap
+    @StringKey(FrostedTile.TILE_SPEC)
+    fun bindFrostedTile(tile: FrostedTile): QSTileImpl<*>
+
+    @Binds
+    @IntoMap
+    @StringKey(ClearTile.TILE_SPEC)
+    fun bindClearTile(tile: ClearTile): QSTileImpl<*>
+
     companion object {
         private fun config(
             spec: String,
@@ -266,6 +276,30 @@ interface GraphiumTilesModule {
                 R.drawable.ic_volume_media,
                 R.string.quick_settings_volume_slider_label,
                 TileCategory.UTILITIES,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(FrostedTile.TILE_SPEC)
+        fun provideFrostedTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                FrostedTile.TILE_SPEC,
+                R.drawable.ic_qs_glass_frosted,
+                R.string.quick_settings_glass_frosted_label,
+                TileCategory.DISPLAY,
+                uiEventLogger,
+            )
+
+        @Provides
+        @IntoMap
+        @StringKey(ClearTile.TILE_SPEC)
+        fun provideClearTileConfig(uiEventLogger: QsEventLogger): QSTileConfig =
+            config(
+                ClearTile.TILE_SPEC,
+                R.drawable.ic_qs_glass_clear,
+                R.string.quick_settings_glass_clear_label,
+                TileCategory.DISPLAY,
                 uiEventLogger,
             )
     }

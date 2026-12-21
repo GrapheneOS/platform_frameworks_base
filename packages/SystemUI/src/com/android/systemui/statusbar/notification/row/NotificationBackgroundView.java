@@ -100,8 +100,18 @@ public class NotificationBackgroundView extends View implements Dumpable,
         if (drawable == null || mExpandAnimationRunning) {
             return;
         }
-        final int percent = Math.max(0, Math.min(100,
+        int percent = Math.max(0, Math.min(100,
                 android.ext.settings.ExtSettings.NOTIFICATION_ROW_ALPHA.get(getContext())));
+        // Graphium Glass: the rows let the blurred shade show through, Clear more than Frosted.
+        final int glass = android.provider.Settings.Global.getInt(
+                getContext().getContentResolver(), "graphium_glass_rows_enabled", 1) != 0
+                ? android.provider.Settings.Global.getInt(
+                        getContext().getContentResolver(), "graphium_glass_style", 2) : 0;
+        if (glass == 2) {
+            percent = Math.min(percent, 72);
+        } else if (glass == 1) {
+            percent = Math.min(percent, 50);
+        }
         drawable.setAlpha(mDrawableAlpha * percent / 100);
     }
 
