@@ -76,7 +76,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
-import com.graphium.glass.ui.compose.graphiumGlassBlurBackground
+import com.graphium.glass.graphiumGlassBlurBackground
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
