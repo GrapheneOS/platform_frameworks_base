@@ -300,5 +300,4 @@
 
   <!-- View tag associating a view with the creator's/target application info. -->
   <item type="id" name="remote_views_application_info" />
-  <item type="id" name="ax_dialog_blur_owned" />
 </resources>

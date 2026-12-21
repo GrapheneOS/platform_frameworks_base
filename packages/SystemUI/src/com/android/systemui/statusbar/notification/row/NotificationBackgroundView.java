@@ -36,9 +36,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
-import com.android.axion.blur.AxBlurBackgroundRenderer;
-import com.android.axion.blur.AxBlurColors;
-import com.android.axion.blur.model.AxBackdropBlurSettingsSpec;
 import com.android.internal.graphics.drawable.BackgroundBlurDrawable;
 import com.android.internal.util.ContrastColorUtil;
 import com.android.systemui.Dumpable;
@@ -68,11 +65,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
     private int mClipBottomAmount;
     private int mTintColor;
     @Nullable private Integer mRippleColor;
-    private final AxBlurBackgroundRenderer mAxBlurRenderer;
-    private final Object mAxBlurKey = new Object();
-    private boolean mAxBlurEnabled;
-    private int mAxBlurOverlayColor;
-    private float mTransientBlurFraction = 1f;
     private final float[] mCornerRadii = new float[8];
     private final float[] mFocusOverlayCornerRadii = new float[8];
     private boolean mBottomIsRounded;
@@ -193,9 +185,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
 
     public NotificationBackgroundView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        mAxBlurRenderer = new AxBlurBackgroundRenderer(this, AxBackdropBlurSettingsSpec.system(),
-                false);
-        mAxBlurOverlayColor = AxBlurColors.surfaceBrightTint(getContext());
         mDontModifyCorners = getResources().getBoolean(R.bool.config_clipNotificationsToOutline);
         mLightColoredStatefulColors = getResources().getColorStateList(
                 R.color.notification_state_color_light);
@@ -209,8 +198,6 @@ public class NotificationBackgroundView extends View implements Dumpable,
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        updateAxBlurOverlayColor();
-        mAxBlurRenderer.onAttachedToWindow();
 
         createBlurDrawableIfNull();
         updateBlurDrawableVisibility();
@@ -225,20 +212,7 @@ public class NotificationBackgroundView extends View implements Dumpable,
         }
         mBlurDrawable = null;
 
-        mAxBlurRenderer.onDetachedFromWindow();
         super.onDetachedFromWindow();
-    }
-
-    @Override
-    public void onVisibilityAggregated(boolean isVisible) {
-        super.onVisibilityAggregated(isVisible);
-        mAxBlurRenderer.onVisibilityAggregated(isVisible);
-    }
-
-    @Override
-    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        updateAxBlurOverlayColor();
     }
 
     @Override
@@ -267,20 +241,17 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (!NotificationAddXOnHoverToDismiss.isEnabled()) {
                 if (mBackground != null) {
                     Rect bounds = calculateBackgroundBoundsInLegacyMode();
-                    final boolean drewAxBlur = drawAxBlurBackground(canvas, bounds);
-                    if (!mAxBlurEnabled && isLockscreenBlurForNotificationsEnabled()
-                            && mBlurDrawable != null && mShouldBlurBehind) {
+                    if (isLockscreenBlurForNotificationsEnabled() && mBlurDrawable != null
+                            && mShouldBlurBehind) {
                         mBlurDrawable.setBounds(bounds.left, bounds.top, bounds.right,
                                 bounds.bottom);
                         updateBlurDrawableCornerRadii();
                         mBlurDrawable.draw(canvas);
                     }
 
-                    if (shouldDrawFallbackBackground(drewAxBlur)) {
-                        mBackground.setBounds(bounds);
-                        applyRowAlpha(mBackground);
-                        mBackground.draw(canvas);
-                    }
+                    mBackground.setBounds(bounds);
+                    applyRowAlpha(mBackground);
+                    mBackground.draw(canvas);
                     drawAccentTint(canvas, bounds);
                     drawOutline(canvas, bounds);
                 }
@@ -296,20 +267,16 @@ public class NotificationBackgroundView extends View implements Dumpable,
             if (mDrawDismissButtonCutout) {
                 canvas.clipPath(calculateDismissButtonCutoutPath(backgroundBounds));
             }
-            final boolean drewAxBlur = mBackground != null
-                    && drawAxBlurBackground(canvas, backgroundBounds);
-            if (!mAxBlurEnabled && isLockscreenBlurForNotificationsEnabled()
-                    && mBlurDrawable != null && mShouldBlurBehind) {
+            if (isLockscreenBlurForNotificationsEnabled() && mBlurDrawable != null
+                    && mShouldBlurBehind) {
                 mBlurDrawable.setBounds(backgroundBounds);
                 updateBlurDrawableCornerRadii();
                 mBlurDrawable.draw(canvas);
             }
             if (mBackground != null) {
-                if (shouldDrawFallbackBackground(drewAxBlur)) {
-                    mBackground.setBounds(backgroundBounds);
-                    applyRowAlpha(mBackground);
-                    mBackground.draw(canvas);
-                }
+                mBackground.setBounds(backgroundBounds);
+                applyRowAlpha(mBackground);
+                mBackground.draw(canvas);
                 drawAccentTint(canvas, backgroundBounds);
                 drawOutline(canvas, backgroundBounds);
             }
@@ -412,96 +379,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
         return new Rect(left, top, right, bottom);
     }
 
-    protected boolean drawAxBlurBackground(Canvas canvas, Rect bounds) {
-        return drawAxBlurBackground(canvas, bounds, mAxBlurKey, mCornerRadii);
-    }
-
-    /** Draw a separately bounded blur surface, such as an individual compact shelf icon. */
-    protected boolean drawAxBlurBackground(Canvas canvas, Rect bounds, Object key,
-            float[] cornerRadii) {
-        if (!mAxBlurEnabled
-                || !(mBackground instanceof LayerDrawable)
-                || bounds == null
-                || bounds.isEmpty()) {
-            return false;
-        }
-
-        final int baseAlpha = mBackground.getAlpha();
-        final int effectiveAlpha = mTransientBlurFraction < 1f
-                ? Math.round(baseAlpha * mTransientBlurFraction)
-                : baseAlpha;
-        if (mTransientBlurFraction < 1f) {
-            mAxBlurRenderer.setSurfaceAlpha(effectiveAlpha);
-            if (effectiveAlpha <= 1) {
-                mAxBlurRenderer.clear();
-                return false;
-            }
-        }
-        mBackground.setBounds(bounds);
-        return mAxBlurRenderer.draw(
-                canvas,
-                key,
-                bounds.left,
-                bounds.top,
-                bounds.right,
-                bounds.bottom,
-                cornerRadii,
-                mAxBlurOverlayColor,
-                effectiveAlpha);
-    }
-
-    private boolean shouldDrawFallbackBackground(boolean drewAxBlur) {
-        return !drewAxBlur && (!mAxBlurEnabled || !mAxBlurRenderer.isCrossWindowBlurActive());
-    }
-
-    public void setAxBlurEnabled(boolean enabled) {
-        if (mAxBlurEnabled == enabled) {
-            return;
-        }
-        mAxBlurEnabled = enabled;
-        mAxBlurRenderer.setEnabled(enabled);
-        if (!enabled) {
-            mAxBlurRenderer.clear();
-        } else {
-            final int baseAlpha = mBackground != null ? mBackground.getAlpha() : mDrawableAlpha;
-            final int effectiveAlpha = mTransientBlurFraction < 1f
-                    ? Math.round(baseAlpha * mTransientBlurFraction)
-                    : 255;
-            mAxBlurRenderer.setSurfaceAlpha(effectiveAlpha);
-            if (mTransientBlurFraction < 1f && effectiveAlpha <= 1) {
-                mAxBlurRenderer.clear();
-            }
-        }
-        invalidate();
-    }
-
-    public void setTransientBlurFraction(float fraction) {
-        final float clamped = Math.max(0f, Math.min(1f, fraction));
-        if (Math.abs(mTransientBlurFraction - clamped) < 0.005f
-                && !((clamped == 0f || clamped == 1f) && mTransientBlurFraction != clamped)) {
-            return;
-        }
-        mTransientBlurFraction = clamped;
-        final int baseAlpha = mBackground != null ? mBackground.getAlpha() : mDrawableAlpha;
-        final int effectiveAlpha = clamped < 1f ? Math.round(baseAlpha * clamped) : 255;
-        mAxBlurRenderer.setSurfaceAlpha(effectiveAlpha);
-        if (clamped < 1f && effectiveAlpha <= 1) {
-            mAxBlurRenderer.clear();
-        }
-        if (mAxBlurEnabled) {
-            invalidate();
-        }
-    }
-
-    private void updateAxBlurOverlayColor() {
-        mAxBlurOverlayColor = AxBlurColors.surfaceBrightTint(getContext());
-        invalidate();
-    }
-
     @Override
     protected boolean verifyDrawable(Drawable who) {
-        return super.verifyDrawable(who) || who == mBackground
-                || mAxBlurRenderer.verifyDrawable(who);
+        return super.verifyDrawable(who) || who == mBackground;
     }
 
     @Override

@@ -368,30 +368,6 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
 
     protected void setShouldBlurBehind() {
         mBackgroundNormal.setShouldBlurBehind(shouldBlurBehind());
-        updateBackgroundEffects();
-    }
-
-    protected void updateBackgroundEffects() {
-        if (mBackgroundNormal != null) {
-            mBackgroundNormal.setAxBlurEnabled(shouldUseAxBlurBackground());
-        }
-    }
-
-    public void setTransientBlurFraction(float fraction) {
-        if (mBackgroundNormal != null) {
-            mBackgroundNormal.setTransientBlurFraction(fraction);
-        }
-    }
-
-    protected boolean shouldUseAxBlurBackground() {
-        return mBackgroundNormal != null
-                && shouldBlurBehind()
-                && mBackgroundNormal.getVisibility() == VISIBLE
-                && !hasBackgroundTint();
-    }
-
-    protected boolean hasBackgroundTint() {
-        return mBgTint != NO_COLOR || (mOverrideTint != NO_COLOR && mOverrideAmount != 0f);
     }
 
     protected boolean usesTransparentBackground() {

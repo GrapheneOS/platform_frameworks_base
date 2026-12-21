@@ -66,13 +66,6 @@ public final class BackgroundBlurDrawable extends Drawable {
 
     private boolean mVisible = true;
 
-    // Graphium Glass: tint control used by the glass library.
-    private boolean mUseDrawableAlphaForTint;
-    private int mOriginalColor = Color.TRANSPARENT;
-    private boolean mTintOverridden;
-    private int mOverrideTint;
-    private boolean mApplyRenderNodeAlpha;
-
     // Confined to UiThread. The values are copied into a BlurRegion, which lives on
     // RenderThread to avoid interference with UiThread updates.
     private int mBlurRadius;
@@ -81,8 +74,6 @@ public final class BackgroundBlurDrawable extends Drawable {
     // Do not update from UiThread. This holds the latest position for this drawable. It is used
     // by the Aggregator from RenderThread to get the final position of the blur region sent to SF
     private final Rect mRect = new Rect();
-    // Accumulated alpha of the ancestor RenderNodes, written on RenderThread with mRect.
-    private float mRenderNodeAlpha = 1f;
     // This is called from a thread pool. The callbacks might come out of order w.r.t. the frame
     // number, so we send a Runnable holding the actual update to the Aggregator. The Aggregator
     // can apply the update on RenderThread when processing that same frame.
@@ -94,22 +85,6 @@ public final class BackgroundBlurDrawable extends Drawable {
                     int bottom) {
                 mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
                     mRect.set(left, top, right, bottom);
-                    mRenderNodeAlpha = 1f;
-                });
-            }
-
-            @Override
-            public boolean needsRenderState() {
-                return true;
-            }
-
-            @Override
-            public void positionChangedWithRenderState(long frameNumber, int left, int top,
-                    int right, int bottom, float alpha) {
-                mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
-                    mRect.set(left, top, right, bottom);
-                    mRenderNodeAlpha = Float.isFinite(alpha)
-                            ? Math.max(0f, Math.min(1f, alpha)) : 0f;
                 });
             }
 
@@ -117,7 +92,6 @@ public final class BackgroundBlurDrawable extends Drawable {
             public void positionLost(long frameNumber) {
                 mAggregator.onRenderNodePositionChanged(frameNumber, () -> {
                     mRect.setEmpty();
-                    mRenderNodeAlpha = 0f;
                 });
             }
         };
@@ -137,17 +111,7 @@ public final class BackgroundBlurDrawable extends Drawable {
             return;
         }
 
-        if (mUseDrawableAlphaForTint) {
-            final int tintAlpha = mPaint.getAlpha();
-            mPaint.setAlpha(Math.round(tintAlpha * getAlpha() / 255f));
-            try {
-                canvas.drawPath(mRectPath, mPaint);
-            } finally {
-                mPaint.setAlpha(tintAlpha);
-            }
-        } else {
-            canvas.drawPath(mRectPath, mPaint);
-        }
+        canvas.drawPath(mRectPath, mPaint);
         if (canvas.isHardwareAccelerated()) {
             canvas.drawRenderNode(mRenderNode);
         }
@@ -157,61 +121,7 @@ public final class BackgroundBlurDrawable extends Drawable {
      * Color that will be alpha blended on top of the blur.
      */
     public void setColor(@ColorInt int color) {
-        mOriginalColor = color;
-        updateColor();
-    }
-
-    /** The color that is drawn, which is the override while one is set. */
-    public int getColor() {
-        return mPaint.getColor();
-    }
-
-    /** The color that was set, whether or not an override is in use. */
-    public int getOriginalColor() {
-        return mOriginalColor;
-    }
-
-    public int getBlurRadius() {
-        return mBlurRadius;
-    }
-
-    public static boolean supportsRenderNodeAlpha() {
-        return true;
-    }
-
-    /**
-     * Include the animated alpha of ancestor RenderNodes when compositing this blur region.
-     * Callers enabling this must pass a local drawable alpha, without ancestor View alpha.
-     */
-    public void setApplyRenderNodeAlpha(boolean apply) {
-        if (mApplyRenderNodeAlpha != apply) {
-            mApplyRenderNodeAlpha = apply;
-            mAggregator.onBlurDrawableUpdated(this);
-            invalidateSelf();
-        }
-    }
-
-    public void setTintOverride(boolean enabled, @ColorInt int color) {
-        mTintOverridden = enabled;
-        mOverrideTint = color;
-        updateColor();
-    }
-
-    private void updateColor() {
-        final int color = mTintOverridden ? mOverrideTint : mOriginalColor;
-        if (mPaint.getColor() == color) return;
         mPaint.setColor(color);
-        invalidateSelf();
-    }
-
-    public boolean isUsingDrawableAlphaForTint() {
-        return mUseDrawableAlphaForTint;
-    }
-
-    public void setUseDrawableAlphaForTint(boolean useDrawableAlpha) {
-        if (mUseDrawableAlphaForTint == useDrawableAlpha) return;
-        mUseDrawableAlphaForTint = useDrawableAlpha;
-        invalidateSelf();
     }
 
     @Override
@@ -586,10 +496,6 @@ public final class BackgroundBlurDrawable extends Drawable {
                     // now on RenderThread, update its bounds with the latest mRect position.
                     RoundedRectBlurRegion roundedRectRegion = (RoundedRectBlurRegion) blurRegion;
                     roundedRectRegion.setBounds(new RectF(drawable.mRect));
-                    if (drawable.mApplyRenderNodeAlpha) {
-                        roundedRectRegion.setAlpha(Math.max(0f, Math.min(1f,
-                                (drawable.mAlpha / 255f) * drawable.mRenderNodeAlpha)));
-                    }
                     filteredBlurRegions.add(roundedRectRegion);
                     if (DEBUG) {
                         Log.d(TAG, "Region: bounds=" + roundedRectRegion.getBounds()
