@@ -131,7 +131,12 @@ public final class GraphiumGlassCustomization {
         if (mListeners.isEmpty()) {
             for (String key : KEYS) {
                 mResolver.registerContentObserver(Settings.Global.getUriFor(key), false, mObserver);
+                mResolver.registerContentObserver(
+                        Settings.Global.getUriFor(key.replaceFirst("^graphium_glass_", CLEAR_PREFIX)),
+                        false, mObserver);
             }
+            mResolver.registerContentObserver(
+                    Settings.Global.getUriFor(STYLE_KEY), false, mObserver);
             mContext.registerComponentCallbacks(mConfigurationListener);
             mState = readState();
             mResolvedTint = mState.resolveTint(mContext, 0);
@@ -169,31 +174,43 @@ public final class GraphiumGlassCustomization {
         }
     }
 
+    private static final String STYLE_KEY = "graphium_glass_style";
+    private static final String CLEAR_PREFIX = "graphium_glass_clear_";
+
+    private boolean clear() {
+        return Settings.Global.getInt(mResolver, STYLE_KEY, 2) == 1;
+    }
+
+    /** Frosted and Clear each keep their own values: Clear's keys have the extra word. */
+    private String k(String key) {
+        return clear() ? key.replaceFirst("^graphium_glass_", CLEAR_PREFIX) : key;
+    }
+
     private State readState() {
-        final boolean tintEnabled = Settings.Global.getInt(mResolver, TINT_ENABLED, 0) != 0;
-        final boolean radiusEnabled = Settings.Global.getInt(mResolver, RADIUS_ENABLED, 0) != 0;
+        final boolean tintEnabled = Settings.Global.getInt(mResolver, k(TINT_ENABLED), 0) != 0;
+        final boolean radiusEnabled = Settings.Global.getInt(mResolver, k(RADIUS_ENABLED), 0) != 0;
         final int mode = tintEnabled
                 ? Math.max(TINT_ACCENT, Math.min(TINT_CUSTOM,
-                        Settings.Global.getInt(mResolver, TINT_MODE, TINT_ACCENT))) : TINT_ACCENT;
+                        Settings.Global.getInt(mResolver, k(TINT_MODE), TINT_ACCENT))) : TINT_ACCENT;
         final int color = tintEnabled && mode == TINT_CUSTOM
-                ? Settings.Global.getInt(mResolver, TINT_COLOR, 0xff448aff) & 0x00ffffff : 0;
+                ? Settings.Global.getInt(mResolver, k(TINT_COLOR), 0xff448aff) & 0x00ffffff : 0;
         final int alpha = tintEnabled
-                ? Math.max(0, Math.min(100, Settings.Global.getInt(mResolver, TINT_ALPHA, 50))) : 0;
+                ? Math.max(0, Math.min(100, Settings.Global.getInt(mResolver, k(TINT_ALPHA), clear() ? 30 : 50))) : 0;
         final float radius = radiusEnabled
-                ? Settings.Global.getFloat(mResolver, RADIUS_DP, 34f) : 0f;
+                ? Settings.Global.getFloat(mResolver, k(RADIUS_DP), 34f) : 0f;
         return new State(tintEnabled, mode, color, alpha, radiusEnabled,
                 Float.isFinite(radius) ? Math.max(0f, Math.min(60f, radius)) : 34f,
                 readRim());
     }
 
     private Rim readRim() {
-        if (Settings.Global.getInt(mResolver, RIM_ENABLED, 0) == 0) return Rim.NONE;
+        if (Settings.Global.getInt(mResolver, k(RIM_ENABLED), 0) == 0) return Rim.NONE;
         final int style = Math.max(RIM_STYLE_CLASSIC, Math.min(RIM_STYLE_DIRECTIONAL_GLASS,
-                Settings.Global.getInt(mResolver, RIM_STYLE, DEFAULT_RIM_STYLE)));
+                Settings.Global.getInt(mResolver, k(RIM_STYLE), DEFAULT_RIM_STYLE)));
         final int rawAngle = Settings.Global.getInt(
-                mResolver, RIM_LIGHT_ANGLE, DEFAULT_RIM_LIGHT_ANGLE);
+                mResolver, k(RIM_LIGHT_ANGLE), DEFAULT_RIM_LIGHT_ANGLE);
         final float lightAngleDeg = ((rawAngle % 360) + 360) % 360;
-        return new Rim(true, Settings.Global.getInt(mResolver, RIM_COLOR, DEFAULT_RIM_COLOR),
+        return new Rim(true, Settings.Global.getInt(mResolver, k(RIM_COLOR), DEFAULT_RIM_COLOR),
                 percent(RIM_STRENGTH, DEFAULT_RIM_STRENGTH),
                 percent(RIM_TOP_ALPHA, DEFAULT_RIM_TOP_ALPHA),
                 percent(RIM_BOTTOM_ALPHA, DEFAULT_RIM_BOTTOM_ALPHA),
@@ -218,12 +235,12 @@ public final class GraphiumGlassCustomization {
     }
 
     private float percentRange(String key, int fallback, int min, int max) {
-        return Math.max(min, Math.min(max, Settings.Global.getInt(mResolver, key, fallback)))
+        return Math.max(min, Math.min(max, Settings.Global.getInt(mResolver, k(key), fallback)))
                 / 100f;
     }
 
     private float tenths(String key, int fallback, int min, int max) {
-        return Math.max(min, Math.min(max, Settings.Global.getInt(mResolver, key, fallback))) / 10f;
+        return Math.max(min, Math.min(max, Settings.Global.getInt(mResolver, k(key), fallback))) / 10f;
     }
 
     public static final class Rim {

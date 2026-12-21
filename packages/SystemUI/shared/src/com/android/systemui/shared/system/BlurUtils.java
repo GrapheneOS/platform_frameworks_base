@@ -24,8 +24,11 @@ import static com.android.systemui.Flags.enableLockscreenBlur;
 import static com.android.systemui.Flags.lockscreenBlurForNotifications;
 
 import android.app.ActivityManager;
+import android.app.ActivityThread;
+import android.app.Application;
 import android.content.res.Resources;
 import android.os.SystemProperties;
+import android.provider.Settings;
 
 public abstract class BlurUtils {
 
@@ -42,17 +45,28 @@ public abstract class BlurUtils {
                 && !SystemProperties.getBoolean("persist.sysui.disableBlur", false);
     }
 
+    /**
+     * Graphium Glass: Frosted or Clear on turns the blur of the volume panel, power menu, lock
+     * screen and its notifications on, also where the device or the build flags leave it off.
+     */
+    public static boolean isGlassOn() {
+        final Application app = ActivityThread.currentApplication();
+        return app != null && supportsBlursOnWindows()
+                && Settings.Global.getInt(app.getContentResolver(), "graphium_glass_style", 2)
+                        != 0;
+    }
+
     public static boolean isVolumeAndPowerBlurEnabled() {
-        return blurOnMoreSurfaces() && sIsBlurExpansionEnabledOnDevice;
+        return (blurOnMoreSurfaces() && sIsBlurExpansionEnabledOnDevice) || isGlassOn();
     }
 
     public static boolean isLockscreenBlurEnabled() {
-        return enableLockscreenBlur() && sIsBlurExpansionEnabledOnDevice;
+        return (enableLockscreenBlur() && sIsBlurExpansionEnabledOnDevice) || isGlassOn();
     }
 
     public static boolean isLockscreenBlurForNotificationsEnabled() {
-        return lockscreenBlurForNotifications()
-                && sIsBlurExpansionEnabledOnDevice
+        return ((lockscreenBlurForNotifications() && sIsBlurExpansionEnabledOnDevice)
+                    || isGlassOn())
                 // TODO(b/556213857): we're disabling notification blur for dual shade
                 // until we fix the bugs with mKeyguard state when that
                 // flag is enabled
