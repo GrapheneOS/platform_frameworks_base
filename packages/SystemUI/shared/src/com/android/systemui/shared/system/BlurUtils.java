@@ -53,7 +53,9 @@ public abstract class BlurUtils {
         final Application app = ActivityThread.currentApplication();
         return app != null && supportsBlursOnWindows()
                 && Settings.Global.getInt(app.getContentResolver(), "graphium_glass_style", 2)
-                        != 0;
+                        != 0
+                && Settings.Global.getInt(app.getContentResolver(),
+                        "graphium_glass_system_surfaces", 1) != 0;
     }
 
     public static boolean isVolumeAndPowerBlurEnabled() {

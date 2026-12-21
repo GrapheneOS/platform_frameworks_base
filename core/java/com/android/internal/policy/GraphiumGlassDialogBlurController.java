@@ -50,7 +50,6 @@ public final class GraphiumGlassDialogBlurController {
     private static final float MAX_BLUR_RADIUS_DP = 34f;
     private static final int SURFACE_ALPHA = 0x8A;
     private static final String[] BLUR_EXCLUDED_PACKAGES = {
-            "com.android.systemui",
             "com.google.android.inputmethod.latin",
 	    "com.google.android.projection.gearhead",
             "com.google.android.youtube",
@@ -114,6 +113,12 @@ public final class GraphiumGlassDialogBlurController {
 
     private static boolean isSupported(Context context) {
         final ApplicationInfo app = context.getApplicationInfo();
+        // SystemUI has its own blur on its dialogs: glass is added there only on request.
+        if ("com.android.systemui".equals(app.packageName)
+                && Settings.Global.getInt(context.getContentResolver(),
+                        "graphium_glass_sysui_dialogs", 0) == 0) {
+            return false;
+        }
         return (app.isSystemApp() || app.isUpdatedSystemApp())
                 && !ArrayUtils.contains(BLUR_EXCLUDED_PACKAGES, app.packageName)
                 && CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED

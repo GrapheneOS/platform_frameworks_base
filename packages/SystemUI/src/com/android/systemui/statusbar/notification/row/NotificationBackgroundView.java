@@ -96,7 +96,9 @@ public class NotificationBackgroundView extends View implements Dumpable,
                 android.ext.settings.ExtSettings.NOTIFICATION_ROW_ALPHA.get(getContext())));
         // Graphium Glass: the rows let the blurred shade show through, Clear more than Frosted.
         final int glass = android.provider.Settings.Global.getInt(
-                getContext().getContentResolver(), "graphium_glass_style", 2);
+                getContext().getContentResolver(), "graphium_glass_rows_enabled", 1) != 0
+                ? android.provider.Settings.Global.getInt(
+                        getContext().getContentResolver(), "graphium_glass_style", 2) : 0;
         if (glass == 2) {
             percent = Math.min(percent, 72);
         } else if (glass == 1) {
