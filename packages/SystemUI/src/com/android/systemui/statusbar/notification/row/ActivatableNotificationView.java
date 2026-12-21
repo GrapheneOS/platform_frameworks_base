@@ -399,13 +399,8 @@ public abstract class ActivatableNotificationView extends ExpandableOutlineView 
     }
 
     protected boolean shouldBlurBehind() {
-        // Graphium Glass: with "Blur behind notification rows" on, the rows in the shade blur too.
-        final boolean shadeRowBlur = android.provider.Settings.Global.getInt(
-                getContext().getContentResolver(), "graphium_glass_rows_blur", 0) != 0
-                && android.provider.Settings.Global.getInt(
-                getContext().getContentResolver(), "graphium_glass_style", 2) != 0;
-        return usesTransparentBackground() && (mOnKeyguard || shadeRowBlur)
-                && mIsStackLayoutVisible && !mDrawingAppearAnimation;
+        return usesTransparentBackground() && mOnKeyguard && mIsStackLayoutVisible
+                && !mDrawingAppearAnimation;
     }
 
     @Override

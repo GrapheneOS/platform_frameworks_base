@@ -75,8 +75,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.DisposableEffect
-import com.graphium.glass.graphiumGlassBlurBackground
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,43 +124,6 @@ private val PillMaxWidth = 280.dp
 private val ShortcutSpace = 98.dp
 private val BlurRoom = 14.dp
 private val CardShape = RoundedCornerShape(28.dp)
-
-/** Graphium Glass: Frosted or Clear on makes the card glass, off leaves it the plain color. */
-@Composable
-private fun rememberGlassOn(): Boolean {
-    val context = LocalContext.current
-    val resolver = context.contentResolver
-    var on by remember {
-        mutableStateOf(Settings.Global.getInt(resolver, "graphium_glass_style", 2) != 0)
-    }
-    DisposableEffect(resolver) {
-        val observer =
-            object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
-                override fun onChange(selfChange: Boolean) {
-                    on = Settings.Global.getInt(resolver, "graphium_glass_style", 2) != 0
-                }
-            }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor("graphium_glass_style"),
-            false,
-            observer,
-        )
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
-    return on
-}
-
-@Composable
-private fun Modifier.glassCard(): Modifier {
-    val color = CardColor
-    return graphiumGlassBlurBackground(
-        enabled = rememberGlassOn(),
-        fallbackColor = color,
-        tintColor = color.copy(alpha = 0.55f),
-        cornerRadius = 28.dp,
-        shape = CardShape,
-    )
-}
 // The colors are the system theme's: light or dark, and tinted after the wallpaper.
 private val CardColor: Color
     @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -684,7 +645,7 @@ fun CocoonLockscreen(
                             .pullDownToCollapse { collapse() }
                             .swipeToRemove { remove(card) }
                             .clip(CardShape)
-                            .glassCard()
+                            .background(CardColor)
                             .pointerInput(Unit) { detectTapGestures {} }
                             .verticalScroll(rememberScrollState())
                     ) {
@@ -956,7 +917,7 @@ private fun StackCard(
                     )
                 }
                 .clip(CardShape)
-                .glassCard()
+                .background(CardColor)
                 .clickable { click() }
                 .padding(horizontal = 14.dp),
     ) {

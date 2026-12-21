@@ -127,13 +127,4 @@
     <string name="qs_slider_manual_letter" translatable="false">M</string>
     <string name="qs_tile_change_height">Change height</string>
     <string name="qs_tile_change_width">Change width</string>
-
-    <!-- Graphium Glass tiles -->
-    <string name="quick_settings_glass_frosted_label">Frosted</string>
-    <string name="quick_settings_glass_clear_label">Clear</string>
-    <string name="quick_settings_glass_on">On</string>
-    <string name="quick_settings_glass_off">Off</string>
-    <string name="graphium_glass_guard_channel">Graphium Glass</string>
-    <string name="graphium_glass_guard_title">Glass is off</string>
-    <string name="graphium_glass_guard_text">The system restarted several times in a row, so glass was switched off. You can turn it on again in Quick Settings or Settings.</string>
 </resources>

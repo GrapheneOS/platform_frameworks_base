@@ -51,7 +51,6 @@ import com.android.systemui.datadisabled.DataDisabledIndicatorModule;
 import com.android.systemui.wifistandard.WifiStandardModule;
 import com.android.systemui.mediaart.LockscreenMediaArtModule;
 import com.android.systemui.edgelight.EdgeLightModule;
-import com.android.systemui.graphiumglass.GraphiumGlassModule;
 import com.android.systemui.graphiumlogo.StatusBarLogoModule;
 import com.android.systemui.pocket.PocketModeModule;
 import com.android.systemui.smartpixels.SmartPixelsModule;
@@ -174,7 +173,6 @@ import javax.inject.Provider;
         WifiStandardModule.class,
         LockscreenMediaArtModule.class,
         EdgeLightModule.class,
-        GraphiumGlassModule.class,
         StatusBarLogoModule.class,
         PocketModeModule.class,
         SmartPixelsModule.class,
