@@ -87,10 +87,11 @@ public final class GraphiumGlassDialogBlurController {
     /** How see-through the view is by its own alpha and that of the views around it. */
     private static float viewAlpha(View view) {
         float alpha = 1f;
-        android.view.ViewParent parent = view;
-        while (parent instanceof View) {
-            alpha *= ((View) parent).getAlpha();
-            parent = parent.getParent();
+        View current = view;
+        while (current != null) {
+            alpha *= current.getAlpha();
+            final android.view.ViewParent parent = current.getParent();
+            current = parent instanceof View ? (View) parent : null;
         }
         return alpha;
     }
