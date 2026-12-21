@@ -65,6 +65,12 @@ public class PackageExtInit implements ParsingPackageUtils.PackageExtInitIface {
     private int getExtFlags(int packageId) {
         int flags = 0;
 
+        if (packageId == MOTO_CAMERA && Resources.getSystem().getBoolean(
+                R.bool.config_allow_moto_camera_hidden_apis)) {
+            // this does not weaken the app sandbox since hidden API checks run inside app's process
+            flags |= 1 << AppInfoExtFlag.ALLOW_HIDDEN_APIS;
+        }
+
         Bundle metadata = pkg.getMetaData();
         if (metadata != null) {
             if (metadata.containsKey("com.google.android.gms.version")) {
