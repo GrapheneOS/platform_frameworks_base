@@ -140,16 +140,8 @@ constructor(
             }
             .distinctUntilChanged()
 
-    /** A finger on Cocoon's open cards must not unlock the phone. */
-    override val shouldHandleTouches: Flow<Boolean> =
-        if (cocoonState == null) {
-            handleTouchesWithoutCocoon
-        } else {
-            combine(handleTouchesWithoutCocoon, cocoonState.cardsOpen) { handle, cardsOpen ->
-                    handle && !cardsOpen
-                }
-                .distinctUntilChanged()
-        }
+    /** The sensor works also while Cocoon's cards are out, which leave it free. */
+    override val shouldHandleTouches: Flow<Boolean> = handleTouchesWithoutCocoon
 
     companion object {
         // only allow touches if the view is still mostly visible

@@ -66,11 +66,33 @@ constructor(
     /** Counts the times the screen went off. */
     val screenOffs = MutableStateFlow(0)
 
+    /**
+     * What the lock screen shows is kept here, so it is still the same after the PIN or password
+     * screen has come and gone. Only the screen going off, or leaving the lock screen, resets it.
+     */
+    var savedCardId: String? = null
+    var savedOpen: Float = 0f
+    var savedCurrentId: String? = null
+    var savedLastIndex: Int = 0
+
+    /** The count of screen-offs that were already answered with a reset. */
+    var handledScreenOffs: Int = 0
+
+    fun forgetView() {
+        savedCardId = null
+        savedOpen = 0f
+        savedCurrentId = null
+        savedLastIndex = 0
+    }
+
     /** Whether the pill is on the lock screen. */
     val showing = MutableStateFlow(false)
 
     /** 0 while the cards are closed, 1 when they are fully open. */
     val openProgress = MutableStateFlow(0f)
+
+    /** Where the fingerprint sensor or lock icon is, in window pixels, once the lock screen knows. */
+    val sensorBounds = MutableStateFlow<android.graphics.Rect?>(null)
 
     /** Whether cards are showing, over which the fingerprint sensor must not react. */
     val cardsOpen = MutableStateFlow(false)
