@@ -24,6 +24,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.SharedLibraryInfo;
 import android.content.pm.VersionedPackage;
+import android.ext.AppInfoExtFlag;
 import android.util.Slog;
 
 import com.android.internal.content.NativeLibraryHelper;
@@ -37,6 +38,7 @@ import com.android.internal.pm.pkg.parsing.ParsingPackageHidden;
 import com.android.internal.util.ArrayUtils;
 import com.android.server.SystemConfig;
 import com.android.server.pm.PackageVerityExt;
+import com.android.server.pm.ext.PackageExt;
 import com.android.server.pm.pkg.AndroidPackage;
 import com.android.server.pm.pkg.PackageState;
 import com.android.server.pm.pkg.PackageStateInternal;
@@ -195,7 +197,8 @@ public class AndroidPackageUtils {
         boolean isAllowedToUseHiddenApis;
         if (pkg == null) {
             isAllowedToUseHiddenApis = false;
-        } else if (pkg.isSignedWithPlatformKey()) {
+        } else if (pkg.isSignedWithPlatformKey()
+                || PackageExt.get(pkg).hasFlag(AppInfoExtFlag.ALLOW_HIDDEN_APIS)) {
             isAllowedToUseHiddenApis = true;
         } else if (packageState.isSystem()) {
             isAllowedToUseHiddenApis = pkg.isNonSdkApiRequested()

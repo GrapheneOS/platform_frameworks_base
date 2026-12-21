@@ -36,6 +36,7 @@ import android.content.Context;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.content.res.Resources;
 import android.ext.AppInfoExt;
+import android.ext.AppInfoExtFlag;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Environment;
@@ -2631,7 +2632,7 @@ public class ApplicationInfo extends PackageItemInfo implements Parcelable {
     }
 
     private boolean isAllowedToUseHiddenApis() {
-        if (isSignedWithPlatformKey()) {
+        if (isSignedWithPlatformKey() || ext().hasFlag(AppInfoExtFlag.ALLOW_HIDDEN_APIS)) {
             return true;
         } else if (isSystemApp() || isUpdatedSystemApp()) {
             return usesNonSdkApi() || isPackageWhitelistedForHiddenApis();
