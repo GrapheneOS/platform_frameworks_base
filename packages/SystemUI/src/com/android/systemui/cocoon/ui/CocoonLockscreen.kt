@@ -621,8 +621,10 @@ fun CocoonLockscreen(
 
             if (card != null) {
                 val value = grow.value
-                // With nothing left behind, the card takes the pill's own place.
-                val lift = if (pillItems.isEmpty()) 0.dp else PillHeight + CardGap
+                // The card is wider than the pill, so it would cover the shortcuts beside it: it
+                // stands above their line, over the pill's place when nothing is left behind.
+                val aboveShortcuts = (PillHeight - 48.dp) / 2 + 48.dp + CardGap
+                val lift = if (pillItems.isEmpty()) aboveShortcuts else PillHeight + CardGap
                 key(card.id) {
                     Box(
                         Modifier.align(Alignment.BottomCenter)
