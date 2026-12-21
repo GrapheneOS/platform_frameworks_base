@@ -3789,6 +3789,13 @@ public class UserManagerService extends IUserManager.Stub {
             return UserManager.LOGOUTABILITY_STATUS_CANNOT_LOGOUT_SYSTEM_USER;
         }
 
+        synchronized (mUsersLock) {
+            final UserInfo userInfo = getUserInfoLU(userId);
+            if (userInfo != null && userInfo.isSystemClone()) {
+                return UserManager.LOGOUTABILITY_STATUS_CANNOT_LOGOUT_SYSTEM_USER;
+            }
+        }
+
         if (getUserSwitchability(userId) != UserManager.SWITCHABILITY_STATUS_OK) {
             return UserManager.LOGOUTABILITY_STATUS_CANNOT_SWITCH;
         }

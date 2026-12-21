@@ -230,6 +230,7 @@ constructor(
             .map { selectedUser ->
                 when {
                     selectedUser.selectionStatus != SelectionStatus.SELECTION_COMPLETE -> false
+                    selectedUser.userInfo.isSystemClone -> false
 
                     else ->
                         withContext(backgroundDispatcher) {

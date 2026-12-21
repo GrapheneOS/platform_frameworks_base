@@ -25,7 +25,7 @@ import android.os.UserHandle;
  * unlock the target space immediately once user switching finishes.
  */
 public final class SystemClonerSwitchCoordinator {
-    private static final long TTL_MS = 15_000L;
+    private static final long TTL_MS = 60_000L;
 
     private static final Object LOCK = new Object();
     private static int sTargetUserId = UserHandle.USER_NULL;

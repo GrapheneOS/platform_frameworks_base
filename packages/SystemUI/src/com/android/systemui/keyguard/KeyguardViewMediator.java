@@ -690,8 +690,7 @@ public class KeyguardViewMediator implements CoreStartable,
     void handleBeforeUserSwitching(int userId, Runnable resultCallback) {
         Log.d(TAG, String.format("onBeforeUserSwitching %d", userId));
         synchronized (KeyguardViewMediator.this) {
-            // Still the old user at this point.
-            mUserIdBeforeSwitch = mUserTracker.getUserId();
+            mUserIdBeforeSwitch = mLastUserId;
             mHandler.removeCallbacksAndMessages(mDismissToken);
             mHandler.removeMessages(START_KEYGUARD_EXIT_ANIM);
             mHandler.removeMessages(DISMISS);
@@ -724,6 +723,7 @@ public class KeyguardViewMediator implements CoreStartable,
         }
     }
 
+    private int mLastUserId = UserHandle.USER_SYSTEM;
     private int mUserIdBeforeSwitch = UserHandle.USER_NULL;
 
     /** Whether this switch goes into the System Cloner space, or from it back to the owner. */
@@ -818,11 +818,17 @@ public class KeyguardViewMediator implements CoreStartable,
     @VisibleForTesting
     void handleUserSwitchComplete(int userId) {
         Log.d(TAG, String.format("onUserSwitchComplete %d", userId));
+        mLastUserId = userId;
         android.os.UserManager um = mContext.getSystemService(android.os.UserManager.class);
         final boolean targetCeUnlocked = StorageManager.isCeStorageUnlocked(userId)
                 || (um != null && um.isUserUnlocked(userId));
-        if (SystemClonerSwitchCoordinator.consumePendingUnlock(userId) && targetCeUnlocked) {
+        if (targetCeUnlocked && SystemClonerSwitchCoordinator.consumePendingUnlock(userId)) {
             Log.d(TAG, "System Cloner authenticated space switch complete for user " + userId);
+            synchronized (KeyguardViewMediator.this) {
+                mHideAnimationRun = false;
+                mHideAnimationRunning = false;
+                resetKeyguardDonePendingLocked();
+            }
             tryKeyguardDone(userId);
             adjustStatusBarLocked();
             return;
@@ -1928,6 +1934,7 @@ public class KeyguardViewMediator implements CoreStartable,
                 com.android.internal.R.anim.lock_screen_behind_enter);
 
         mWorkLockController = new WorkLockActivityController(mContext, mUserTracker);
+        mLastUserId = mUserTracker.getUserId();
         mUserTracker.addCallback(mUserChangedCallback, mContext.getMainExecutor());
         // start() can be invoked in the middle of user switching, so check for this state and issue
         // the call manually as that important event was missed.

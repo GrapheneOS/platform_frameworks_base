@@ -2856,13 +2856,15 @@ public class LockSettingsService extends ILockSettings.Stub {
         }
         Slogf.i(TAG, "System Cloner credential matched alternate user %d; switching from %d",
                 otherUserId, currentUserId);
-        mHandler.post(() -> {
+        // Delay slightly so SystemUI's onChecked callback can mark the pending unlock before
+        // UserTracker dispatches onBeforeUserSwitching.
+        mHandler.postDelayed(() -> {
             try {
                 mActivityManager.switchUser(otherUserId);
             } catch (RemoteException e) {
                 Slog.e(TAG, "Failed to switch to System Cloner user " + otherUserId, e);
             }
-        });
+        }, 50L);
         return new VerifyCredentialResponse.Builder()
                 .setGatekeeperHAT(otherRes.getGatekeeperHAT())
                 .setGatekeeperPasswordHandle(otherRes.getGatekeeperPasswordHandle())
