@@ -50,6 +50,7 @@ public final class GraphiumGlassDialogBlurController {
     private static final float MAX_BLUR_RADIUS_DP = 34f;
     private static final int SURFACE_ALPHA = 0x8A;
     private static final String[] BLUR_EXCLUDED_PACKAGES = {
+            "com.android.systemui",
             "com.google.android.inputmethod.latin",
 	    "com.google.android.projection.gearhead",
             "com.google.android.youtube",
