@@ -109,7 +109,9 @@ public class UsbPortSecurityHooks {
                 Slog.d(TAG, "PortChangeReceiver: " + intent + ", extras " + intent.getExtras().deepCopy());
                 UsbPortStatus portStatus = intent.getParcelableExtra(UsbManager.EXTRA_PORT_STATUS,
                         UsbPortStatus.class);
-                if (portStatus.isConnected()) {
+                // the status is null when the port is removed, e.g. while the Type-C controller
+                // firmware restarts
+                if (portStatus != null && portStatus.isConnected()) {
                     ++usbConnectEventCount;
                     Slog.d(TAG, "usbConnectEventCount: " + usbConnectEventCount);
                 } else {
