@@ -392,6 +392,10 @@ int DumpBriefPackageInfo::Action(const std::vector<std::string>& args) {
     bpi.set_package_name(attr->value);
   }
   {
+    xml::Attribute* attr = manifest_el->FindAttribute({}, "split");
+    bpi.set_is_split(attr != nullptr && !attr->value.empty());
+  }
+  {
     xml::Attribute* ver_code_major_attr = manifest_el->FindAttribute(xml::kSchemaAndroid, "versionCodeMajor");
     int32_t ver_code_major = 0;
     if (ver_code_major_attr != nullptr) {
