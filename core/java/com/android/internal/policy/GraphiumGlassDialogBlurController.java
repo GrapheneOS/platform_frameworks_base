@@ -72,8 +72,28 @@ public final class GraphiumGlassDialogBlurController {
     private GraphiumGlassCustomization.State mCustomizationState;
     private final ViewTreeObserver.OnPreDrawListener mPreDrawListener = () -> {
         updateBackgrounds();
+        // A view that fades takes its blur with it: draw the background again when it changes.
+        for (int i = mActiveRenderers.size() - 1; i >= 0; i--) {
+            final BackgroundRenderer renderer = mActiveRenderers.valueAt(i);
+            final float alpha = viewAlpha(renderer.mView);
+            if (alpha != renderer.mLastViewAlpha) {
+                renderer.mLastViewAlpha = alpha;
+                renderer.mView.invalidate();
+            }
+        }
         return true;
     };
+
+    /** How see-through the view is by its own alpha and that of the views around it. */
+    private static float viewAlpha(View view) {
+        float alpha = 1f;
+        android.view.ViewParent parent = view;
+        while (parent instanceof View) {
+            alpha *= ((View) parent).getAlpha();
+            parent = parent.getParent();
+        }
+        return alpha;
+    }
     private final View.OnAttachStateChangeListener mAttachListener =
             new View.OnAttachStateChangeListener() {
                 @Override
@@ -366,6 +386,7 @@ public final class GraphiumGlassDialogBlurController {
         private ViewRootImpl mBlurRoot;
         private GraphiumGlassRimPainter mRimPainter;
         private int mGeneration;
+        private float mLastViewAlpha = 1f;
 
         private BackgroundRenderer(View view, Drawable background) {
             mView = view;
@@ -424,9 +445,11 @@ public final class GraphiumGlassDialogBlurController {
                         | (Math.round(Color.alpha(tint) * background.getAlpha() / 255f) << 24));
                 final float windowAlpha =
                         mWindow != null ? mWindow.getAttributes().alpha : mToastParams.alpha;
+                final float fade = Math.max(0f, Math.min(1f, viewAlpha(mView)));
+                mLastViewAlpha = fade;
                 mBlur.setAlpha(Float.isFinite(windowAlpha)
                         ? Math.round(background.getAlpha()
-                                * Math.max(0f, Math.min(1f, windowAlpha))) : 0);
+                                * Math.max(0f, Math.min(1f, windowAlpha)) * fade) : 0);
                 if (cornerRadii != null) {
                     mBlur.setCornerRadius((cornerRadii[0] + cornerRadii[1]) * 0.5f,
                             (cornerRadii[2] + cornerRadii[3]) * 0.5f,
