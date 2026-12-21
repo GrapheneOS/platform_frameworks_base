@@ -4,11 +4,13 @@ import android.annotation.Nullable;
 import android.content.pm.SigningDetails;
 import android.content.pm.parsing.result.ParseInput;
 import android.content.pm.parsing.result.ParseResult;
+import android.content.res.Resources;
 import android.ext.AppInfoExtFlag;
 import android.ext.PackageId;
 import android.os.Bundle;
 import android.util.Slog;
 
+import com.android.internal.R;
 import com.android.internal.pm.parsing.pkg.PackageImpl;
 import com.android.internal.pm.pkg.parsing.ParsingPackage;
 import com.android.internal.pm.pkg.parsing.ParsingPackageUtils;
@@ -55,12 +57,12 @@ public class PackageExtInit implements ParsingPackageUtils.PackageExtInitIface {
             Slog.d(TAG, "set packageId of " + packageName + " to " + packageId);
         }
 
-        var ext = new PackageExt(packageId, getExtFlags());
+        var ext = new PackageExt(packageId, getExtFlags(packageId));
 
         parsingPackage.setPackageExt(ext);
     }
 
-    private int getExtFlags() {
+    private int getExtFlags(int packageId) {
         int flags = 0;
 
         Bundle metadata = pkg.getMetaData();
@@ -97,6 +99,8 @@ public class PackageExtInit implements ParsingPackageUtils.PackageExtInitIface {
                     "295499d8d0e93b7ed64f90e8cddffc12e3be23d8806f54e05d1abf415c37f5ba");
             case BUGLE_NAME -> validate(BUGLE, 273168063L,
                     "f7e73d4edc2b7f55eecd3f898d3cca7da9cbbf51694eba14f816e2eccf015035");
+            case MOTO_CAMERA_NAME -> validate(MOTO_CAMERA, 10_01_10_42L,
+                    "be8804a55e9045a580d204979f6efb15c058731aa1021b78c046feab8ae76a26");
 
             default -> PackageId.UNKNOWN;
         };
