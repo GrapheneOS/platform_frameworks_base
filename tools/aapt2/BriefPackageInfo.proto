@@ -16,4 +16,6 @@ message BriefPackageInfo {
   repeated string uses_library = 8;
   repeated string optional_uses_library = 9;
   repeated string library = 10;
+  // set when the manifest has a non-empty "split" attribute
+  bool is_split = 11;
 }
