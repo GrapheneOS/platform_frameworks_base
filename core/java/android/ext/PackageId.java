@@ -61,4 +61,7 @@ public interface PackageId {
     @Hide int GMSCOMPAT_TEST_PACKAGE_1 = 15;
     @Hide int GMSCOMPAT_TEST_PACKAGE_2 = 16;
     @Hide int GMSCOMPAT_TEST_PACKAGE_3 = 17;
+
+    @Hide String MOTO_CAMERA_NAME = "com.motorola.camera5";
+    @Hide int MOTO_CAMERA = 18;
 }
