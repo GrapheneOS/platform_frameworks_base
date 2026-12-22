@@ -984,25 +984,40 @@ private fun NotificationRow(
     var expanded by remember { mutableStateOf(startExpanded) }
     val tap = LocalCocoonTap.current
     val rowColor = TextColor.copy(alpha = 0.08f)
+    // A card of its own holds the notification directly: no row with its own background inside.
+    // Only a notification among others (not used now) keeps the row look.
+    val tapped = {
+        tap()
+        if (expanded) interactor.launchNotificationDismissingKeyguard(notification)
+        else expanded = true
+    }
+    val modifier =
+        if (startExpanded) {
+            Modifier.fillMaxWidth()
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { tapped() }
+                .animateContentSize()
+                .padding(4.dp)
+        } else {
+            Modifier.fillMaxWidth()
+                .padding(top = dimensionResource(R.dimen.graphium_ls_gap))
+                .swipeToRemove {
+                    tap()
+                    interactor.dismissEvent(notification)
+                }
+                .clip(RoundedCornerShape(dimensionResource(R.dimen.graphium_ls_radius_small)))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { tapped() }
+                .background(rowColor)
+                .animateContentSize()
+                .padding(12.dp)
+        }
     Column(
-        Modifier.fillMaxWidth()
-            .padding(top = dimensionResource(R.dimen.graphium_ls_gap))
-            .swipeToRemove {
-                tap()
-                interactor.dismissEvent(notification)
-            }
-            .clip(RoundedCornerShape(dimensionResource(R.dimen.graphium_ls_radius_small)))
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            ) {
-                tap()
-                if (expanded) interactor.launchNotificationDismissingKeyguard(notification)
-                else expanded = true
-            }
-            .background(rowColor)
-            .animateContentSize()
-            .padding(12.dp)
+        modifier
     ) {
         Row(verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically) {
             EventIcon(notification.senderIcon ?: notification.appIcon, 36.dp)
