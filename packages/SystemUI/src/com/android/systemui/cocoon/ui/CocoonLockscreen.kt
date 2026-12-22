@@ -347,13 +347,14 @@ fun CocoonLockscreen(
             // How many cards have come out of the pill, the fraction being the one on its way.
             val out = if (card == null) open.value * shown.size else 0f
             // Fully out, with more than a few cards: the last ones lie over each other
-            val tucked = out >= shown.size && shown.size > TUCKED
-            val extent =
+            val tucked = shown.size > TUCKED
+            val finalExtent =
                 if (tucked) {
                     (CardHeight + CardGap) * (shown.size - TUCKED) + CardHeight + CardPeek * (TUCKED - 1)
                 } else {
-                    (CardHeight + CardGap) * out
+                    (CardHeight + CardGap) * shown.size
                 }
+            val extent = minOf((CardHeight + CardGap) * out, finalExtent)
 
             // The clock makes only as much room as the cards take, and comes back as they go.
             var cardHeight by remember { mutableStateOf(0.dp) }
@@ -585,7 +586,9 @@ fun CocoonLockscreen(
                 val places = arrayOfNulls<Dp>(shown.size)
                 val firstTucked = shown.size - TUCKED
                 for (row in shown.indices.reversed()) {
-                    val part = (out - row).coerceIn(0f, 1f)
+                    // The cards come out from the one next to the pill up, so that the stack only ever grows
+                    // upwards and never reaches higher than it will end up
+                    val part = (out - (shown.size - 1 - row)).coerceIn(0f, 1f)
                     if (part == 0f) continue
                     val lift = PillHeight + CardGap
                     val place =
@@ -602,7 +605,9 @@ fun CocoonLockscreen(
                 }
                 shown.forEachIndexed { row, item ->
                     val place = places[row] ?: return@forEachIndexed
-                    val part = (out - row).coerceIn(0f, 1f)
+                    // The cards come out from the one next to the pill up, so that the stack only ever grows
+                    // upwards and never reaches higher than it will end up
+                    val part = (out - (shown.size - 1 - row)).coerceIn(0f, 1f)
                     key(item.id) {
                         StackCard(
                             content = cocoonContent(item, interactor, now),
