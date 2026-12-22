@@ -234,6 +234,10 @@ public class ExtSettings {
     public static final IntSetting LOCKSCREEN_MEDIA_ART_ALPHA = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.LOCKSCREEN_MEDIA_ART_ALPHA, 100);
 
+    /** The size of the large lock screen clock, in percent. */
+    public static final IntSetting LOCKSCREEN_CLOCK_SIZE = new IntSetting(
+            Setting.Scope.PER_USER, Settings.Secure.LOCKSCREEN_CLOCK_SIZE, 100);
+
     public static final IntSetting LOCKSCREEN_MEDIA_ART_BLUR = new IntSetting(
             Setting.Scope.PER_USER, Settings.Secure.LOCKSCREEN_MEDIA_ART_BLUR, 25);
 

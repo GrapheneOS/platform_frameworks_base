@@ -8316,6 +8316,14 @@ public final class Settings {
         public static final String LOCKSCREEN_MEDIA_ART_ALPHA = "lockscreen_media_art_alpha";
 
         /**
+         * The size of the large lock screen clock, as a percentage from 70 to 130. Default: 100.
+         * @hide
+         */
+        @Protected(read = KnownSystemPackage.SYSTEM_UI, readWrite = KnownSystemPackage.SETTINGS)
+        @Hide
+        public static final String LOCKSCREEN_CLOCK_SIZE = "lockscreen_clock_size";
+
+        /**
          * The blur radius of the lock screen album art in dp, when the filter blurs. Default: 25.
          * @hide
          */

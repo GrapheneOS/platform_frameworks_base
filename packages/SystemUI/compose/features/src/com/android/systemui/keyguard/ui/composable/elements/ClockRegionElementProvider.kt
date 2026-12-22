@@ -33,6 +33,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import com.android.systemui.cocoon.CocoonLockscreenState
 import android.content.Context
+import android.database.ContentObserver
+import android.ext.settings.ExtSettings
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -171,6 +177,24 @@ constructor(
             val depthMask by depthWallpaperRepository.mask.collectAsStateWithLifecycle()
             // The clock makes room for Cocoon's cards. The depth effect would not line up with a
             // clock that has moved, so it pauses meanwhile.
+            // The clock size from Settings, in percent.
+            val sizeContext = LocalContext.current
+            var sizePercent by remember { mutableIntStateOf(ExtSettings.LOCKSCREEN_CLOCK_SIZE.get(sizeContext)) }
+            DisposableEffect(sizeContext) {
+                val observer =
+                    object : ContentObserver(Handler(Looper.getMainLooper())) {
+                        override fun onChange(selfChange: Boolean) {
+                            sizePercent = ExtSettings.LOCKSCREEN_CLOCK_SIZE.get(sizeContext)
+                        }
+                    }
+                sizeContext.contentResolver.registerContentObserver(
+                    Settings.Secure.getUriFor(Settings.Secure.LOCKSCREEN_CLOCK_SIZE),
+                    false,
+                    observer,
+                )
+                onDispose { sizeContext.contentResolver.unregisterContentObserver(observer) }
+            }
+            val baseScale = sizePercent.coerceIn(70, 130) / 100f
             var clockAt by remember { mutableStateOf(Offset.Zero) }
             var clockSize by remember { mutableStateOf(IntSize.Zero) }
             var dateAt by remember { mutableStateOf(Offset.Zero) }
@@ -189,7 +213,7 @@ constructor(
             val room =
                 run {
                     val gap = with(density) { 12.dp.toPx() }
-                    val fullBottom = clockAt.y + clockSize.height
+                    val fullBottom = clockAt.y + clockSize.height * baseScale
                     val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
                     val target = cardsTop - gap
                     if (clockSize.height == 0 || target >= fullBottom) 0f
@@ -210,7 +234,7 @@ constructor(
                         clockSize = it.size
                     }
                     .graphicsLayer {
-                        val scale = 1f - (1f - SHRUNK_CLOCK) * cardsProgress
+                        val scale = baseScale + (SHRUNK_CLOCK - baseScale) * cardsProgress
                         scaleX = scale
                         scaleY = scale
                         transformOrigin = TransformOrigin(0f, 0f)

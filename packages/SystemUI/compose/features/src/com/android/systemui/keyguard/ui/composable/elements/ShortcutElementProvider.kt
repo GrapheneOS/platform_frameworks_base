@@ -545,7 +545,7 @@ constructor(
     companion object {
         private const val DIM_ALPHA = 0.3f
         private const val SCALE_SELECTED_BUTTON = 1.23f
-        private const val PRESSED_SCALE = 1.5f
+        private const val PRESSED_SCALE = 0.9f
 
         private fun isAnimatedVectorDrawable(@DrawableRes res: Int, resources: Resources): Boolean {
             /**
