@@ -398,6 +398,7 @@ constructor(
         setUpUdfps(previewContext, keyguardRootView)
 
         setupShortcuts(keyguardRootView)
+        setupCocoon(previewContext, keyguardRootView)
 
         if (!clockViewModel.shouldHideClock) {
             setUpClock(previewContext, rootView)
@@ -415,6 +416,43 @@ constructor(
                 previewViewModel.buildPreviewConfig(),
             )
         }
+    }
+
+    /** Cocoon's pill between the shortcuts, when Cocoon is on, so the preview matches the lock screen. */
+    private fun setupCocoon(previewContext: Context, keyguardRootView: ConstraintLayout) {
+        val enabled =
+            android.provider.Settings.Secure.getIntForUser(
+                previewContext.contentResolver,
+                "cocoon_lockscreen_enabled",
+                1,
+                android.os.UserHandle.USER_CURRENT,
+            ) == 1
+        if (!enabled) return
+        val density = previewContext.resources.displayMetrics.density
+        val pill =
+            android.widget.TextView(previewContext).apply {
+                id = View.generateViewId()
+                text = previewContext.getString(R.string.cocoon_timer)
+                gravity = android.view.Gravity.CENTER
+                setTextColor(android.graphics.Color.WHITE)
+                textSize = 14f
+                background =
+                    GradientDrawable().apply {
+                        cornerRadius = 28f * density
+                        setColor(android.graphics.Color.argb(220, 0, 28, 48))
+                    }
+            }
+        keyguardRootView.addView(pill, ConstraintLayout.LayoutParams(0, (56 * density).toInt()))
+        val cs = ConstraintSet()
+        cs.clone(keyguardRootView)
+        val bottom =
+            previewContext.resources.getDimensionPixelSize(R.dimen.keyguard_affordance_vertical_offset) -
+                ((56 - 48) / 2 * density).toInt()
+        cs.connect(pill.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM, bottom)
+        // Between the two shortcuts, which are 48dp wide with their margins
+        cs.connect(pill.id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START, (96 * density).toInt())
+        cs.connect(pill.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END, (96 * density).toInt())
+        cs.applyTo(keyguardRootView)
     }
 
     private fun setupShortcuts(keyguardRootView: ConstraintLayout) {
