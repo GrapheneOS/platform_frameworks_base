@@ -140,7 +140,7 @@ private val CardOverlap = 10.dp
 /** How much narrower each card is than the one above. */
 private val CardStep = 20.dp
 /** How much of a card shows beneath the one over it, at the end of a long stack. */
-private val CardPeek = 26.dp
+private val CardPeek = 44.dp
 /** At the end of a long stack this many cards lie over each other. */
 private const val TUCKED = 3
 private val CardGap = 3.dp

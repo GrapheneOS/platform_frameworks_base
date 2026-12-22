@@ -59,7 +59,7 @@ constructor(
                     deviceEntryInteractor.isUnlocked,
                     communalInteractor.isCommunalAvailable,
                     shadeModeInteractor.shadeModeFlow,
-                ) { isDeviceUnlocked, isCommunalAvailable, shadeMode ->
+                ) { isDeviceUnlocked, isCommunalAvailable, _ ->
                     buildList {
                             if (isCommunalAvailable) {
                                 add(Swipe.Start to Scenes.Communal)
@@ -71,13 +71,9 @@ constructor(
                                 add(Swipe.Up to Overlays.Bouncer)
                             }
 
-                            addAll(
-                                when (shadeMode) {
-                                    ShadeMode.Single -> singleShadeActions()
-                                    ShadeMode.Split -> splitShadeActions()
-                                    ShadeMode.Dual -> dualShadeActions()
-                                }
-                            )
+                            // Graphium: a swipe down on the lock screen does not open the
+                            // notification centre or the quick settings. Cocoon has the
+                            // notifications, and they are seen after unlocking.
                         }
                         .associate { it }
                 }
