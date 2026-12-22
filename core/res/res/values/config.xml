@@ -1763,6 +1763,19 @@
          adapt to the environment.  This mode may be better suited for watches. -->
     <bool name="config_autoBrightnessResetAmbientLuxAfterWarmUp">true</bool>
 
+    <!-- Type of an ambient light sensor on the back of the device, or 0. If there is one,
+         automatic brightness uses the higher value of the two sensors: a sensor behind the display
+         measures the light of the display too, and what is left when an estimate of that light is
+         subtracted can be far too low. -->
+    <integer name="config_autoBrightnessRearLightSensorType">0</integer>
+
+    <!-- Factor that the values of the ambient light sensor on the back are multiplied by. -->
+    <item name="config_autoBrightnessRearLightSensorScale" format="float" type="dimen">1.0</item>
+
+    <!-- The highest scaled value of the ambient light sensor on the back that is used, higher ones
+         are lowered to it. No limit if it isn't above 0. -->
+    <item name="config_autoBrightnessRearLightSensorMaxLux" format="float" type="dimen">0.0</item>
+
     <!-- Screen brightness used to dim the screen when the user activity
          timeout expires.  May be less than the minimum allowed brightness setting
          that can be set by the user. -->

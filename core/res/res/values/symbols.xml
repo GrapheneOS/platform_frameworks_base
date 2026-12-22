@@ -2190,6 +2190,9 @@
   <java-symbol type="bool" name="config_automatic_brightness_available" />
   <java-symbol type="bool" name="config_smart_battery_available" />
   <java-symbol type="bool" name="config_autoBrightnessResetAmbientLuxAfterWarmUp" />
+  <java-symbol type="integer" name="config_autoBrightnessRearLightSensorType" />
+  <java-symbol type="dimen" name="config_autoBrightnessRearLightSensorScale" />
+  <java-symbol type="dimen" name="config_autoBrightnessRearLightSensorMaxLux" />
   <java-symbol type="bool" name="config_notificationHeaderClickableForExpand" />
   <java-symbol type="bool" name="config_enableNightMode" />
   <java-symbol type="bool" name="config_tintNotificationActionButtons" />
