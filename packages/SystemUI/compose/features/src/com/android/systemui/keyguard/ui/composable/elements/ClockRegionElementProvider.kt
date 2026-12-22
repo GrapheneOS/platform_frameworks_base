@@ -222,6 +222,15 @@ constructor(
                     else ((fullBottom - target) / (fullBottom - smallBottom).coerceAtLeast(1f))
                         .coerceIn(0f, 1f)
                 }
+            // With the cards reaching up past the small clock, the clock is gone altogether
+            val clockAlpha =
+                run {
+                    val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
+                    val over = smallBottom + with(density) { 12.dp.toPx() } - cardsTop
+                    if (clockSize.height == 0) 1f
+                    else (1f - over / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f)
+                }
+            val shownAlpha by animateFloatAsState(clockAlpha, spring(stiffness = Spring.StiffnessMedium))
             // Eased, so that the clock glides back when cards are taken away.
             val cardsProgress by
                 animateFloatAsState(room, spring(stiffness = Spring.StiffnessMediumLow))
@@ -236,6 +245,7 @@ constructor(
                         clockSize = it.size
                     }
                     .graphicsLayer {
+                        alpha = shownAlpha
                         val scale = baseScale + (SHRUNK_CLOCK - baseScale) * cardsProgress
                         scaleX = scale
                         scaleY = scale
@@ -256,6 +266,7 @@ constructor(
                         dateHeight = it.size.height
                     }
                     .graphicsLayer {
+                        alpha = shownAlpha
                         // Beside the clock as it is now, which is partly shrunk on the way
                         val now = baseScale + (SHRUNK_CLOCK - baseScale) * cardsProgress
                         val x = smallClockStart + clockSize.width * now + dateGap

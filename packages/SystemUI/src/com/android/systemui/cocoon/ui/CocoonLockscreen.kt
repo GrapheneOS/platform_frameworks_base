@@ -134,14 +134,18 @@ private val TextColor: Color
 private val SubtleTextColor: Color
     @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
 /** Every card of the stack is this high. */
-private val CardHeight = 92.dp
+private val CardHeight = 64.dp
 /** How far a card lies over the one below. */
 private val CardOverlap = 10.dp
 /** How much narrower each card is than the one above. */
-private val CardStep = 10.dp
+private val CardStep = 14.dp
+/** How much of a card shows beneath the one over it, at the end of a long stack. */
+private val CardPeek = 14.dp
+/** At the end of a long stack this many cards lie over each other. */
+private const val TUCKED = 3
 private val CardGap = 3.dp
 /** How much of the screen, from the bottom, the stack may take. */
-private const val STACK_HEIGHT = 0.8f
+private const val STACK_HEIGHT = 0.93f
 /** How far a finger has to move for the stack to open or close. */
 private val SnapDistance = 60.dp
 /** How far a finger moves up to draw the only item's card out of the pill. */
@@ -245,7 +249,10 @@ fun CocoonLockscreen(
         }
     }
     LaunchedEffect(open.value, card == null, visible) {
-        if (!visible) state.cardsTop.value = Float.MAX_VALUE
+        if (!visible) {
+            state.cardsTop.value = Float.MAX_VALUE
+            state.backdrop.value = null
+        }
         state.cardsOpen.value = visible && (card != null || open.value > 0f)
     }
     if (!visible) return
@@ -325,24 +332,48 @@ fun CocoonLockscreen(
             // The cards of the stack, from the current item on, as many as have room.
             val ordered = items.drop(index) + items.take(index)
             val room = maxHeight * STACK_HEIGHT - pillBottom - PillHeight
-            val fit = ((room + CardGap) / (CardHeight + CardGap)).toInt().coerceAtLeast(1)
+            val fitFlat = ((room + CardGap) / (CardHeight + CardGap)).toInt().coerceAtLeast(1)
+            // The last cards lie over each other, so a few more fit than if all were laid out flat
+            val fit =
+                if (ordered.size > fitFlat) {
+                    (((room - CardHeight - CardPeek * (TUCKED - 1) + CardGap) / (CardHeight + CardGap))
+                        .toInt() + TUCKED).coerceAtLeast(fitFlat)
+                } else {
+                    fitFlat
+                }
             val shown = ordered.take(fit)
             val hidden = ordered.drop(shown.size)
             val travel = with(density) { ((CardHeight + CardGap) * shown.size).toPx() }
             // How many cards have come out of the pill, the fraction being the one on its way.
             val out = if (card == null) open.value * shown.size else 0f
+            // Fully out, with more than a few cards: the last ones lie over each other
+            val tucked = out >= shown.size && shown.size > TUCKED
+            val extent =
+                if (tucked) {
+                    (CardHeight + CardGap) * (shown.size - TUCKED) + CardHeight + CardPeek * (TUCKED - 1)
+                } else {
+                    (CardHeight + CardGap) * out
+                }
 
             // The clock makes only as much room as the cards take, and comes back as they go.
             var cardHeight by remember { mutableStateOf(0.dp) }
             val reach =
                 when {
                     card != null -> pillBottom + (cardHeight + PillHeight + CardGap) * grow.value
-                    out > 0f -> pillBottom + PillHeight + CardGap + (CardHeight + CardGap) * out
+                    out > 0f -> pillBottom + PillHeight + CardGap + extent
                     else -> 0.dp
                 }
             // The clock is told where the top card is, and shrinks only as far as that needs.
             val cardsTop = with(density) { (maxHeight - reach).toPx() }
             SideEffect { state.cardsTop.value = if (reach > 0.dp) cardsTop else Float.MAX_VALUE }
+
+            // A music card showing, in the stack or open: its album art is the screen's background
+            val mediaShown =
+                (card?.let { listOf(it) } ?: if (out > 0f) shown else emptyList())
+                    .map { it.first }
+                    .filterIsInstance<CocoonEvent.Media>()
+                    .firstOrNull()
+            SideEffect { state.backdrop.value = mediaShown?.albumArt }
 
             val cardsOut = ceil(out).toInt()
             var cardsBefore by remember { mutableIntStateOf(0) }
@@ -552,16 +583,22 @@ fun CocoonLockscreen(
                 // Drawn after the pill, so that a card starts out as the pill and rises from it.
                 var below = 0.dp
                 val places = arrayOfNulls<Dp>(shown.size)
+                val firstTucked = shown.size - TUCKED
                 for (row in shown.indices.reversed()) {
                     val part = (out - row).coerceIn(0f, 1f)
                     if (part == 0f) continue
                     val lift = PillHeight + CardGap
                     val place =
-                        if (below == 0.dp) lift * part
-                        else maxOf(lift, below)
+                        when {
+                            below == 0.dp -> lift * part
+                            // The tucked ones lie a little higher each, behind the one above
+                            tucked && row >= firstTucked -> below + CardPeek
+                            else -> maxOf(lift, below)
+                        }
                     places[row] = place
-                    // The card above overlaps this one while it leaves the pill, then moves clear.
-                    below = place + lerp(PillHeight, CardHeight, part) + lerp(-CardOverlap, CardGap, part)
+                    below =
+                        if (tucked && row > firstTucked) place
+                        else place + lerp(PillHeight, CardHeight, part) + lerp(-CardOverlap, CardGap, part)
                 }
                 shown.forEachIndexed { row, item ->
                     val place = places[row] ?: return@forEachIndexed
@@ -576,7 +613,16 @@ fun CocoonLockscreen(
                                     .padding(bottom = pillBottom)
                                     .offset(y = -place)
                                     .size(
-                                        lerp(pillWidth, fullWidth - CardStep * row, part),
+                                        lerp(
+                                            pillWidth,
+                                            // Only the cards lying over each other get narrower
+                                            if (tucked && row > firstTucked) {
+                                                fullWidth - CardStep * (row - firstTucked)
+                                            } else {
+                                                fullWidth
+                                            },
+                                            part,
+                                        ),
                                         lerp(PillHeight, CardHeight, part),
                                     )
                                     .then(own),
@@ -900,11 +946,11 @@ private fun StackCard(
                 .clip(CardShape)
                 .background(CardColor)
                 .clickable { click() }
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 12.dp),
     ) {
         Row(Modifier.weight(1f).alpha(contentAlpha), verticalAlignment = Alignment.CenterVertically) {
-            EventIcon(content.icon, 40.dp)
-            Spacer(Modifier.width(12.dp))
+            EventIcon(content.icon, 36.dp)
+            Spacer(Modifier.width(10.dp))
             Titles(content, Modifier.weight(1f), showTime = true)
             // Only buttons with an icon fit here; the rest are on the card a tap opens.
             content.actions.filter { it.icon != null }.forEach { ActionButton(it) }
@@ -916,7 +962,7 @@ private fun StackCard(
 @Composable
 private fun FullCard(item: CocoonItem, interactor: CocoonInteractor, now: Long) {
     val content = cocoonContent(item, interactor, now)
-    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Column(Modifier.fillMaxWidth().padding(12.dp)) {
         val event = item.first
         // A single notification needs no heading: its row says who and what.
         val alone = event is CocoonEvent.Notification && item.events.size == 1
@@ -999,7 +1045,6 @@ private fun NotificationRow(
                     indication = null,
                 ) { tapped() }
                 .animateContentSize()
-                .padding(4.dp)
         } else {
             Modifier.fillMaxWidth()
                 .padding(top = dimensionResource(R.dimen.graphium_ls_gap))

@@ -28,6 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
@@ -166,6 +171,38 @@ class LockscreenContent(
             lockscreenBehindScrimViewModel,
             Modifier.element(LockscreenElementKeys.BehindScrim),
         )
+        // With a music card showing, its album art is the background of the whole screen.
+        if (cocoonState != null) {
+            val art by
+                cocoonState.backdrop.collectAsStateWithLifecycle()
+            val artBitmap =
+                androidx.compose.runtime.remember(art) {
+                    art?.toBitmap(540, 1170)
+                        ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+                }
+            val artAlpha by
+                androidx.compose.animation.core.animateFloatAsState(
+                    if (artBitmap != null) 1f else 0f,
+                    label = "cocoonBackdrop",
+                )
+            if (artBitmap != null || artAlpha > 0f) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = artAlpha }) {
+                    artBitmap?.let {
+                        androidx.compose.foundation.Image(
+                            bitmap = it,
+                            contentDescription = null,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    // Darkens it, so that the clock and the cards stay readable
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.4f))
+                    )
+                }
+            }
+        }
         with(lockscreenElements) {
             LockscreenElement(
                 LockscreenElementKeys.Root,

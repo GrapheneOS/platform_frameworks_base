@@ -91,6 +91,9 @@ constructor(
     /** Where the top card is, in pixels from the top of the screen; very large with no cards. */
     val cardsTop = MutableStateFlow(Float.MAX_VALUE)
 
+    /** The album art to show behind the whole lock screen while a music card is showing. */
+    val backdrop = MutableStateFlow<android.graphics.drawable.Drawable?>(null)
+
     /** Whether cards are showing, over which the fingerprint sensor must not react. */
     val cardsOpen = MutableStateFlow(false)
 
