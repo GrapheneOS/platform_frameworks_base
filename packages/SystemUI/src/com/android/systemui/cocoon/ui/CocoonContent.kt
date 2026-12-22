@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.systemui.cocoon.domain.CocoonInteractor
 import com.android.systemui.cocoon.events.model.CocoonEvent
 
-/** One stop of the pill: a single event, or all the notifications of one app. */
+/** One stop of the pill: a single event or notification. */
 internal data class CocoonItem(val id: String, val events: List<CocoonEvent>) {
     val first: CocoonEvent
         get() = events.first()
@@ -71,22 +71,9 @@ internal fun cocoonItems(events: List<CocoonEvent>): List<CocoonItem> {
                 it is CocoonEvent.AppSwitch ||
                 it is CocoonEvent.Charging
         }
+    // Every notification is a card of its own, not a row inside a card of its app.
     val result = mutableListOf<CocoonItem>()
-    val apps = mutableSetOf<String>()
-    for (event in shown) {
-        if (event is CocoonEvent.Notification) {
-            val app = "${event.sbn.userId}:${event.sbn.packageName}"
-            if (apps.add(app)) {
-                val all =
-                    shown.filterIsInstance<CocoonEvent.Notification>()
-                        .filter { "${it.sbn.userId}:${it.sbn.packageName}" == app }
-                        .sortedByDescending { it.createdAt }
-                result.add(CocoonItem("app:$app", all))
-            }
-        } else {
-            result.add(CocoonItem(event.id, listOf(event)))
-        }
-    }
+    for (event in shown) result.add(CocoonItem(event.id, listOf(event)))
     return result
 }
 
