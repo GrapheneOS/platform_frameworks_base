@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.core.graphics.drawable.toBitmap
@@ -178,7 +179,7 @@ class LockscreenContent(
             val artBitmap =
                 androidx.compose.runtime.remember(art) {
                     art?.toBitmap(540, 1170)
-                        ?.let { androidx.compose.ui.graphics.asImageBitmap(it) }
+                        ?.asImageBitmap()
                 }
             val artAlpha by
                 androidx.compose.animation.core.animateFloatAsState(
