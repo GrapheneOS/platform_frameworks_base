@@ -611,7 +611,8 @@ fun CocoonLockscreen(
                     key(item.id) {
                         StackCard(
                             content = cocoonContent(item, interactor, now),
-                            contentAlpha = part,
+                            // The cards lying behind another show their shape only
+                            contentAlpha = if (tucked && row > firstTucked) 0f else part,
                             modifier =
                                 Modifier.align(Alignment.BottomCenter)
                                     .zIndex((shown.size - row).toFloat())

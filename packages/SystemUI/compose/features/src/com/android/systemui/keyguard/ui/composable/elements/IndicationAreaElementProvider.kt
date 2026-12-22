@@ -65,9 +65,10 @@ constructor(
 
     @Composable
     fun IndicationArea(modifier: Modifier = Modifier) {
-        // With Cocoon's cards out, the text between the shortcuts would show through the pill
+        // With Cocoon's pill or cards there, the text between the shortcuts would show through them
         val cardsOut =
-            cocoonState?.cardsOpen?.collectAsStateWithLifecycle()?.value == true
+            cocoonState?.cardsOpen?.collectAsStateWithLifecycle()?.value == true ||
+                cocoonState?.showing?.collectAsStateWithLifecycle()?.value == true
         val (disposable, setDisposable) = remember { mutableStateOf<DisposableHandle?>(null) }
 
         AndroidView(
