@@ -213,7 +213,8 @@ constructor(
             val cardsTop = cocoonState?.cardsTop?.collectAsStateWithLifecycle()?.value ?: Float.MAX_VALUE
             val room =
                 run {
-                    val gap = with(density) { 12.dp.toPx() }
+                    // The date and weather chip follows the clock, so it is kept clear too.
+                    val gap = with(density) { (12 + 64).dp.toPx() }
                     val fullBottom = clockAt.y + clockSize.height * baseScale
                     val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
                     val target = cardsTop - gap
