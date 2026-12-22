@@ -256,8 +256,10 @@ constructor(
                         dateHeight = it.size.height
                     }
                     .graphicsLayer {
-                        val x = smallClockStart + clockSize.width * SHRUNK_CLOCK + dateGap
-                        val middle = (clockSize.height * SHRUNK_CLOCK - dateHeight) / 2f
+                        // Beside the clock as it is now, which is partly shrunk on the way
+                        val now = baseScale + (SHRUNK_CLOCK - baseScale) * cardsProgress
+                        val x = smallClockStart + clockSize.width * now + dateGap
+                        val middle = (clockSize.height * now - dateHeight) / 2f
                         val y = smallClockTop + middle.coerceAtLeast(0f)
                         translationX = (x - dateAt.x) * cardsProgress
                         translationY = (y - dateAt.y) * cardsProgress
