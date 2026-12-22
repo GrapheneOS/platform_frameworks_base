@@ -215,7 +215,7 @@ constructor(
                 run {
                     // The date and weather chip follows the clock, so it is kept clear too.
                     val gap = with(density) { (12 + 64).dp.toPx() }
-                    val fullBottom = clockAt.y + clockSize.height * baseScale
+                    val fullBottom = clockAt.y + clockSize.height
                     val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
                     val target = cardsTop - gap
                     if (clockSize.height == 0 || target >= fullBottom) 0f
@@ -240,8 +240,15 @@ constructor(
                         scaleX = scale
                         scaleY = scale
                         transformOrigin = TransformOrigin(0f, 0f)
-                        translationX = (smallClockStart - clockAt.x) * cardsProgress
-                        translationY = (smallClockTop - clockAt.y) * cardsProgress
+                        // The size setting keeps the clock centred and its bottom edge where it
+                        // was, so the date chip below it is never covered.
+                        val rest = 1f - cardsProgress
+                        translationX =
+                            (smallClockStart - clockAt.x) * cardsProgress +
+                                (1f - baseScale) * clockSize.width / 2f * rest
+                        translationY =
+                            (smallClockTop - clockAt.y) * cardsProgress +
+                                (1f - baseScale) * clockSize.height * rest
                     }
             val moveDate =
                 Modifier.onGloballyPositioned {
