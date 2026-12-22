@@ -21,6 +21,7 @@ import com.android.internal.policy.SystemBarUtils
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
