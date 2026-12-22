@@ -335,15 +335,16 @@ fun CocoonLockscreen(
             val fullWidth = minOf(420.dp, maxWidth - 24.dp)
 
             // The cards of the stack, from the current item on, as many as have room.
-            val ordered = items.drop(index) + items.take(index)
+            // The window of cards from the current one on: no going round, scrolling stops at the ends
+            val ordered = items.drop(index)
             val room = maxHeight * STACK_HEIGHT - pillBottom - PillHeight
             val fitFlat = ((room + CardGap) / (CardHeight + CardGap)).toInt().coerceAtLeast(1)
             // Only a long stack has its last cards lie over each other
-            val tuckWanted = items.size > TUCK_FROM && ordered.size > TUCKED
+            val tuckWanted = items.size > TUCK_FROM && items.size > TUCKED
             val tuckBase by animateFloatAsState(if (tuckWanted) 1f else 0f, label = "cocoonTuck")
             // The last cards lie over each other, so a few more fit than if all were laid out flat
             val fit =
-                if (tuckWanted && ordered.size > fitFlat) {
+                if (tuckWanted && items.size > fitFlat) {
                     (((room - CardHeight - CardPeek * (TUCKED - 1) + CardGap) / (CardHeight + CardGap))
                         .toInt() + TUCKED).coerceAtLeast(fitFlat)
                 } else {
@@ -593,9 +594,11 @@ fun CocoonLockscreen(
 
             // Pulling through a stack that has more cards than fit
             var scrollAcc by remember { mutableFloatStateOf(0f) }
+            // The first card of the window can go on until the last card is out and the pill is empty
+            val lastStart = (items.size - shown.size).coerceAtLeast(0)
             fun moveBy(step: Int) {
-                if (latest.size < 2) return
-                val target = (currentIndex + step).mod(latest.size)
+                val target = (currentIndex + step).coerceIn(0, lastStart)
+                if (target == currentIndex || latest.getOrNull(target) == null) return
                 tick()
                 lastIndex = target
                 currentId = latest[target].id
@@ -657,16 +660,21 @@ fun CocoonLockscreen(
                                     .then(own),
                             onRemove = { remove(item) },
                             onPull = { down ->
-                                if (down < 0f && hidden.isNotEmpty()) {
-                                    // More cards than fit: dragging up goes on to the next card,
-                                    // and round to the first again after the last
+                                val stepPixels = with(density) { 56.dp.toPx() }
+                                if (lastStart > 0 && (down < 0f || currentIndex > 0)) {
+                                    // More cards than fit. Dragging up brings out the next card,
+                                    // until the pill is empty; dragging down goes back, until the
+                                    // first card is at the top again.
                                     scrollAcc -= down
-                                    if (scrollAcc >= with(density) { 56.dp.toPx() }) {
+                                    if (scrollAcc >= stepPixels) {
                                         scrollAcc = 0f
                                         moveBy(1)
+                                    } else if (scrollAcc <= -stepPixels) {
+                                        scrollAcc = 0f
+                                        moveBy(-1)
                                     }
-                                } else {
-                                    // Dragging down puts the cards back into the pill
+                                } else if (down > 0f) {
+                                    // At the top, dragging down puts all the cards into the pill
                                     scope.launch {
                                         open.snapTo((open.value - down / latestTravel).coerceIn(0f, 1f))
                                     }
@@ -675,7 +683,7 @@ fun CocoonLockscreen(
                             onPullEnd = { down ->
                                 val far = with(density) { SnapDistance.toPx() }
                                 scrollAcc = 0f
-                                scope.launch { settle(open, if (down > far) 0f else 1f) }
+                                scope.launch { settle(open, if (currentIndex == 0 && down > far) 0f else 1f) }
                             },
                             onClick = {
                                 tick()
