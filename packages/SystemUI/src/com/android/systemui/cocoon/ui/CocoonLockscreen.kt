@@ -25,6 +25,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -145,6 +146,8 @@ private val CardStep = 20.dp
 private val CardPeek = 44.dp
 /** At the end of a long stack this many cards lie over each other. */
 private const val TUCKED = 3
+/** With this many cards or fewer the stack is flat: no overlap and no narrowing. */
+private const val TUCK_FROM = 6
 private val CardGap = 3.dp
 /** How much of the screen, from the bottom, the stack may take. */
 private const val STACK_HEIGHT = 0.93f
@@ -335,9 +338,12 @@ fun CocoonLockscreen(
             val ordered = items.drop(index) + items.take(index)
             val room = maxHeight * STACK_HEIGHT - pillBottom - PillHeight
             val fitFlat = ((room + CardGap) / (CardHeight + CardGap)).toInt().coerceAtLeast(1)
+            // Only a long stack has its last cards lie over each other
+            val tuckWanted = items.size > TUCK_FROM && ordered.size > TUCKED
+            val tuckBase by animateFloatAsState(if (tuckWanted) 1f else 0f, label = "cocoonTuck")
             // The last cards lie over each other, so a few more fit than if all were laid out flat
             val fit =
-                if (ordered.size > fitFlat) {
+                if (tuckWanted && ordered.size > fitFlat) {
                     (((room - CardHeight - CardPeek * (TUCKED - 1) + CardGap) / (CardHeight + CardGap))
                         .toInt() + TUCKED).coerceAtLeast(fitFlat)
                 } else {
@@ -349,7 +355,10 @@ fun CocoonLockscreen(
             // How many cards have come out of the pill, the fraction being the one on its way.
             val out = if (card == null) open.value * shown.size else 0f
             // Fully out, with more than a few cards: the last ones lie over each other
-            val tucked = shown.size > TUCKED
+            val tucked = tuckWanted && shown.size > TUCKED
+            // How much the last cards lie over each other and narrow: it comes in as the cards
+            // come out of the pill and goes as they go back, and comes and goes with the count
+            val tuck = tuckBase * (out / shown.size.coerceAtLeast(1)).coerceIn(0f, 1f)
             val finalExtent =
                 if (tucked) {
                     (CardHeight + CardGap) * (shown.size - TUCKED) + CardHeight + CardPeek * (TUCKED - 1)
@@ -595,6 +604,7 @@ fun CocoonLockscreen(
             if (out > 0f) {
                 // Drawn after the pill, so that a card starts out as the pill and rises from it.
                 var below = 0.dp
+                var prevPlace = 0.dp
                 val places = arrayOfNulls<Dp>(shown.size)
                 val firstTucked = shown.size - TUCKED
                 for (row in shown.indices.reversed()) {
@@ -606,14 +616,14 @@ fun CocoonLockscreen(
                     val place =
                         when {
                             below == 0.dp -> lift * part
-                            // The tucked ones lie a little higher each, behind the one above
-                            tucked && row >= firstTucked -> below + CardPeek
+                            // The last cards lie nearer each other the more the effect is in
+                            tucked && row >= firstTucked ->
+                                prevPlace + lerp(CardHeight + CardGap, CardPeek, tuck)
                             else -> maxOf(lift, below)
                         }
+                    prevPlace = place
                     places[row] = place
-                    below =
-                        if (tucked && row > firstTucked) place
-                        else place + lerp(PillHeight, CardHeight, part) + lerp(-CardOverlap, CardGap, part)
+                    below = place + lerp(PillHeight, CardHeight, part) + lerp(-CardOverlap, CardGap, part)
                 }
                 shown.forEachIndexed { row, item ->
                     val place = places[row] ?: return@forEachIndexed
@@ -625,7 +635,7 @@ fun CocoonLockscreen(
                             content = cocoonContent(item, interactor, now),
                             contentAlpha = part,
                             // The ones lying behind another show their lower part, which is out
-                            behind = tucked && row > firstTucked,
+                            behind = tucked && row > firstTucked && tuck > 0.5f,
                             modifier =
                                 Modifier.align(Alignment.BottomCenter)
                                     .zIndex((shown.size - row).toFloat())
@@ -636,7 +646,7 @@ fun CocoonLockscreen(
                                             pillWidth,
                                             // Only the cards lying over each other get narrower
                                             if (tucked && row > firstTucked) {
-                                                fullWidth - CardStep * (row - firstTucked)
+                                                fullWidth - CardStep * (row - firstTucked) * tuck
                                             } else {
                                                 fullWidth
                                             },
