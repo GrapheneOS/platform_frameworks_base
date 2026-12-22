@@ -1327,6 +1327,11 @@
     <!-- Whether to show a scrollbar in the dual shade Quick Settings edit mode. -->
     <bool name="config_enableScrollbarInDualShadeQSEditMode">false</bool>
 
+    <!-- Whether to leave the screen decorations (rounded corners, cutout) to the hardware composer
+         if it reports that it supports them. Some composers report that but then have the GPU
+         compose the layer, which covers the whole screen, in each frame. -->
+    <bool name="config_useHwcScreenDecorations">true</bool>
+
     <!-- Whether to show the bug report button in power menu on keyguard. -->
     <bool name="config_showGlobalActionsDialogBugReportButtonOnKeyguard">true</bool>
 

@@ -1283,6 +1283,30 @@ public class ScreenDecorationsTest extends SysuiTestCase {
     }
 
     @Test
+    public void testHwcLayerNotUsed_supportedButDisabledByConfig() {
+        setupResources(0 /* radius */, 10 /* radiusTop */, 20 /* radiusBottom */,
+                null /* roundedTopDrawable */, null /* roundedBottomDrawable */,
+                0 /* roundedPadding */, false /* privacyDot */, false /* faceScanning */);
+        mContext.getOrCreateTestableResources().addOverride(
+                R.bool.config_useHwcScreenDecorations, false);
+        final DisplayDecorationSupport decorationSupport = new DisplayDecorationSupport();
+        decorationSupport.format = PixelFormat.R_8;
+        doReturn(decorationSupport).when(mDisplay).getDisplayDecorationSupport();
+
+        // top cutout
+        mMockCutoutList.add(new CutoutDecorProviderImpl(BOUNDS_POSITION_TOP));
+
+        mScreenDecorations.start();
+        assertNull(mScreenDecorations.mScreenDecorHwcWindow);
+        verifyOverlaysExistAndAdded(false, true, false, true, View.VISIBLE);
+
+        mScreenDecorations.mDisplayUniqueId = "test";
+        mScreenDecorations.mDisplayListener.onDisplayChanged(1);
+        assertNull(mScreenDecorations.mScreenDecorHwcWindow);
+        verifyOverlaysExistAndAdded(false, true, false, true, View.VISIBLE);
+    }
+
+    @Test
     public void testNotSupportHwcLayer_SwitchFrom_Support() {
         setupResources(0 /* radius */, 10 /* radiusTop */, 20 /* radiusBottom */,
                 null /* roundedTopDrawable */, null /* roundedBottomDrawable */,
