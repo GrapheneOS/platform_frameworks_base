@@ -514,7 +514,7 @@ public class ScreenDecorations implements
         mDebugRoundedCornerFactory =
                 new RoundedCornerDecorProviderFactory(mDebugRoundedCornerDelegate);
         mCutoutFactory = getCutoutFactory();
-        mHwcScreenDecorationSupport = mContext.getDisplay().getDisplayDecorationSupport();
+        mHwcScreenDecorationSupport = getDisplayDecorationSupport();
         updateHwLayerRoundedCornerDrawable();
         setupDecorations();
         setupCameraListener();
@@ -572,7 +572,7 @@ public class ScreenDecorations implements
                 if (!Objects.equals(newUniqueId, mDisplayUniqueId)) {
                     mDisplayUniqueId = newUniqueId;
                     final DisplayDecorationSupport newScreenDecorationSupport =
-                            mContext.getDisplay().getDisplayDecorationSupport();
+                            getDisplayDecorationSupport();
 
                     mRoundedCornerResDelegate.updateDisplayUniqueId(newUniqueId, null);
 
@@ -659,6 +659,14 @@ public class ScreenDecorations implements
         Trace.beginSection("ScreenDecorations#setupDecorations");
         setupDecorationsInner();
         Trace.endSection();
+    }
+
+    @Nullable
+    private DisplayDecorationSupport getDisplayDecorationSupport() {
+        if (!mContext.getResources().getBoolean(R.bool.config_useHwcScreenDecorations)) {
+            return null;
+        }
+        return mContext.getDisplay().getDisplayDecorationSupport();
     }
 
     private void setupDecorationsInner() {
