@@ -429,18 +429,47 @@ constructor(
             ) == 1
         if (!enabled) return
         val density = previewContext.resources.displayMetrics.density
-        val pill =
+        // Demo content, like a running timer: a round icon, the time and name, and a pause bar
+        fun px(value: Int) = (value * density).toInt()
+        fun label(value: String, size: Float, alpha: Float) =
             android.widget.TextView(previewContext).apply {
-                id = View.generateViewId()
-                text = previewContext.getString(R.string.cocoon_timer)
-                gravity = android.view.Gravity.CENTER
+                text = value
+                textSize = size
                 setTextColor(android.graphics.Color.WHITE)
-                textSize = 14f
+                this.alpha = alpha
+            }
+        val pill =
+            android.widget.LinearLayout(previewContext).apply {
+                id = View.generateViewId()
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(px(8), 0, px(18), 0)
                 background =
                     GradientDrawable().apply {
                         cornerRadius = 28f * density
-                        setColor(android.graphics.Color.argb(220, 0, 28, 48))
+                        setColor(android.graphics.Color.argb(230, 0, 28, 48))
                     }
+                addView(
+                    android.view.View(previewContext).apply {
+                        background =
+                            GradientDrawable().apply {
+                                shape = GradientDrawable.OVAL
+                                setColor(android.graphics.Color.argb(255, 232, 240, 255))
+                                setStroke(px(3), android.graphics.Color.rgb(51, 102, 230))
+                            }
+                    },
+                    android.widget.LinearLayout.LayoutParams(px(38), px(38)),
+                )
+                addView(
+                    android.widget.LinearLayout(previewContext).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        addView(label("04:30", 15f, 1f))
+                        addView(label(previewContext.getString(R.string.cocoon_timer), 12f, 0.7f))
+                    },
+                    android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                        .apply { marginStart = px(10) },
+                )
+                addView(label("❚❚", 14f, 1f).apply { setTextColor(android.graphics.Color.rgb(77, 182, 255)) })
             }
         keyguardRootView.addView(pill, ConstraintLayout.LayoutParams(0, (56 * density).toInt()))
         val cs = ConstraintSet()
