@@ -770,7 +770,7 @@ private fun Modifier.swipeToRemove(onRemove: () -> Unit): Modifier {
         }
 }
 
-private val CurveGap = 10.dp
+private val CurveGap = 6.dp
 
 /** The vibration for a tap on something inside a card. */
 private val LocalCocoonTap = staticCompositionLocalOf<() -> Unit> { {} }
@@ -781,14 +781,14 @@ private fun SideCurves(left: Boolean, right: Boolean, pillWidth: Dp, modifier: M
     // Drawn straight on the wallpaper, so in the accent color.
     val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f)
     Canvas(modifier) {
-        val stroke = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
+        val stroke = Stroke(width = 3.3.dp.toPx(), cap = StrokeCap.Round)
         // The circle of the pill's end, a little larger.
         val radius = PillHeight.toPx() / 2f + CurveGap.toPx()
         val arc = Size(radius * 2f, radius * 2f)
         val edge = (size.width - pillWidth.toPx()) / 2f
         val half = PillHeight.toPx() / 2f
-        // The angle at which the arc is 40% as high as the pill
-        val sweep = Math.toDegrees(2.0 * asin(half * 0.4 / radius)).toFloat()
+        // The angle at which the arc is 44% as high as the pill
+        val sweep = Math.toDegrees(2.0 * asin(half * 0.44 / radius)).toFloat()
         val top = size.height / 2f - radius
         if (left) {
             drawArc(color, 180f - sweep / 2f, sweep, false, Offset(edge + half - radius, top), arc, style = stroke)
