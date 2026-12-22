@@ -58,7 +58,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +72,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -112,6 +112,7 @@ import com.android.systemui.cocoon.domain.CocoonInteractor
 import com.android.systemui.cocoon.events.model.CocoonEvent
 import com.android.systemui.res.R
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.math.asin
 import kotlin.math.ceil
 import kotlinx.coroutines.coroutineScope
@@ -142,10 +143,6 @@ private val CardGap = 3.dp
 private const val STACK_HEIGHT = 0.8f
 /** How far a finger has to move for the stack to open or close. */
 private val SnapDistance = 60.dp
-/** The part of the screen, from the bottom, that cards may fill before the clock moves. */
-private const val CLOCK_FREE = 0.35f
-/** How much more of the screen they fill until the clock is at its smallest. */
-private const val CLOCK_RANGE = 0.25f
 /** How far a finger moves up to draw the only item's card out of the pill. */
 private val PullDistance = 220.dp
 
@@ -247,7 +244,7 @@ fun CocoonLockscreen(
         }
     }
     LaunchedEffect(open.value, card == null, visible) {
-        if (!visible) state.openProgress.value = 0f
+        if (!visible) state.cardsTop.value = Float.MAX_VALUE
         state.cardsOpen.value = visible && (card != null || open.value > 0f)
     }
     if (!visible) return
@@ -315,27 +312,9 @@ fun CocoonLockscreen(
     val own = Modifier.ownTouches(interactor)
 
     CompositionLocalProvider(LocalCocoonTap provides ::tick) {
-        // The fingerprint sensor stays free: the cards have a round hole over it, with the icon
-        // showing through.
-        val sensor by state.sensorBounds.collectAsStateWithLifecycle()
-        val cardsOpen by state.cardsOpen.collectAsStateWithLifecycle()
-        val holeMargin = with(LocalDensity.current) { 8.dp.toPx() }
         BoxWithConstraints(
             modifier
                 .fillMaxSize()
-                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                .drawWithContent {
-                    drawContent()
-                    val hole = sensor
-                    if (cardsOpen && hole != null && !hole.isEmpty) {
-                        drawCircle(
-                            color = Color.Black,
-                            radius = hole.width() / 2f + holeMargin,
-                            center = Offset(hole.exactCenterX(), hole.exactCenterY()),
-                            blendMode = BlendMode.Clear,
-                        )
-                    }
-                }
         ) {
             val pillWidth = minOf(PillMaxWidth, maxWidth - ShortcutSpace * 2)
             val pillPixels = with(density) { pillWidth.toPx() }
@@ -360,8 +339,9 @@ fun CocoonLockscreen(
                     out > 0f -> pillBottom + PillHeight + CardGap + (CardHeight + CardGap) * out
                     else -> 0.dp
                 }
-            val needed = ((reach / maxHeight - CLOCK_FREE) / CLOCK_RANGE).coerceIn(0f, 1f)
-            SideEffect { state.openProgress.value = needed }
+            // The clock is told where the top card is, and shrinks only as far as that needs.
+            val cardsTop = with(density) { (maxHeight - reach).toPx() }
+            SideEffect { state.cardsTop.value = if (reach > 0.dp) cardsTop else Float.MAX_VALUE }
 
             val cardsOut = ceil(out).toInt()
             var cardsBefore by remember { mutableIntStateOf(0) }
@@ -961,9 +941,11 @@ private fun FullCard(item: CocoonItem, interactor: CocoonInteractor, now: Long) 
             }
         }
         if (event is CocoonEvent.Media && event.duration > 0L) {
-            LinearProgressIndicator(
-                progress = { event.progress.coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            WaveSeekBar(
+                progress = event.progress.coerceIn(0f, 1f),
+                playing = event.isPlaying,
+                onSeek = { interactor.seekTo((it * event.duration).toLong()) },
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
         }
         if (event is CocoonEvent.Torch && event.supportsLevel) {
@@ -1068,5 +1050,68 @@ private fun NotificationRow(
                 }
             }
         }
+    }
+}
+
+/**
+ * The song's position as a wave: the played part waves while the music plays, the rest is a flat
+ * line. Tap or drag to seek.
+ */
+@Composable
+private fun WaveSeekBar(
+    progress: Float,
+    playing: Boolean,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val color = MaterialTheme.colorScheme.primary
+    val track = TextColor.copy(alpha = 0.25f)
+    var dragging by remember { mutableStateOf<Float?>(null) }
+    var phase by remember { mutableStateOf(0f) }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = withFrameNanos { it }
+        while (true) {
+            val now = withFrameNanos { it }
+            phase = (phase + (now - last) / 1_000_000_000f * 6f) % (2f * Math.PI.toFloat())
+            last = now
+        }
+    }
+    val shown = dragging ?: progress
+    Canvas(
+        modifier
+            .height(28.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = (it.x / size.width).coerceIn(0f, 1f) },
+                    onDragEnd = {
+                        dragging?.let(onSeek)
+                        dragging = null
+                    },
+                    onDragCancel = { dragging = null },
+                ) { change, _ ->
+                    change.consume()
+                    dragging = (change.position.x / size.width).coerceIn(0f, 1f)
+                }
+            }
+    ) {
+        val stroke = 4.dp.toPx()
+        val mid = size.height / 2f
+        val x = size.width * shown
+        val amplitude = if (playing || dragging != null) 4.dp.toPx() else 0f
+        val length = 24.dp.toPx()
+        val path = androidx.compose.ui.graphics.Path()
+        var at = 0f
+        path.moveTo(0f, mid)
+        while (at <= x) {
+            path.lineTo(at, mid + amplitude * sin(at / length * 2f * Math.PI.toFloat() - phase))
+            at += 2.dp.toPx()
+        }
+        drawLine(track, Offset(x, mid), Offset(size.width, mid), stroke, StrokeCap.Round)
+        drawPath(path, color, style = Stroke(stroke, cap = StrokeCap.Round))
+        drawCircle(color, 7.dp.toPx(), Offset(x, mid))
     }
 }

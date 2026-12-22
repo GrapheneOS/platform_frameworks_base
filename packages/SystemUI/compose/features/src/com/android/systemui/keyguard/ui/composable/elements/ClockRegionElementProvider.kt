@@ -171,13 +171,6 @@ constructor(
             val depthMask by depthWallpaperRepository.mask.collectAsStateWithLifecycle()
             // The clock makes room for Cocoon's cards. The depth effect would not line up with a
             // clock that has moved, so it pauses meanwhile.
-            val room = cocoonState?.openProgress?.collectAsStateWithLifecycle()?.value ?: 0f
-            // Eased, so that the clock glides back when cards are taken away.
-            val cardsProgress by
-                animateFloatAsState(room, spring(stiffness = Spring.StiffnessMediumLow))
-            val depthCutout = Modifier.depthCutout(depthMask.takeIf { cardsProgress == 0f })
-            // With cards in its way the clock shrinks to 30% and goes where the small clock
-            // rests, and the date moves beside it.
             var clockAt by remember { mutableStateOf(Offset.Zero) }
             var clockSize by remember { mutableStateOf(IntSize.Zero) }
             var dateAt by remember { mutableStateOf(Offset.Zero) }
@@ -190,6 +183,25 @@ constructor(
             val smallClockTop =
                 SystemBarUtils.getStatusBarHeight(LocalContext.current) +
                     with(density) { dimensionResource(R.dimen.keyguard_clock_top_margin).toPx() }
+            // Where the top card is. The clock shrinks just far enough that its bottom stays above
+            // it, and not at all while there is room.
+            val cardsTop = cocoonState?.cardsTop?.collectAsStateWithLifecycle()?.value ?: Float.MAX_VALUE
+            val room =
+                run {
+                    val gap = with(density) { 12.dp.toPx() }
+                    val fullBottom = clockAt.y + clockSize.height
+                    val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
+                    val target = cardsTop - gap
+                    if (clockSize.height == 0 || target >= fullBottom) 0f
+                    else ((fullBottom - target) / (fullBottom - smallBottom).coerceAtLeast(1f))
+                        .coerceIn(0f, 1f)
+                }
+            // Eased, so that the clock glides back when cards are taken away.
+            val cardsProgress by
+                animateFloatAsState(room, spring(stiffness = Spring.StiffnessMediumLow))
+            val depthCutout = Modifier.depthCutout(depthMask.takeIf { cardsProgress == 0f })
+            // With cards in its way the clock shrinks to 30% and goes where the small clock
+            // rests, and the date moves beside it.
             val dateGap =
                 with(density) { dimensionResource(R.dimen.smartspace_padding_horizontal).toPx() }
             val shrink =

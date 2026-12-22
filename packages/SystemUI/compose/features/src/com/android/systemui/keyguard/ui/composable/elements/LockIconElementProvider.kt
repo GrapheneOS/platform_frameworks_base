@@ -131,27 +131,8 @@ constructor(
                 .collect { alpha -> deviceEntryIconViewModel.get().currentAlpha.value = alpha }
         }
 
-        // Cocoon can hide the icon, so that nothing sits over the pill and the cards. An
-        // under-display sensor stays where it is.
-        val enabled = cocoonState?.enabled?.collectAsStateWithLifecycle()?.value == true
-        val showing = cocoonState?.showing?.collectAsStateWithLifecycle()?.value == true
-        val iconSetting = cocoonState?.options?.collectAsStateWithLifecycle()?.value?.fingerprintIcon
-        // With cards out the icon is shown, so that the way to unlock stays in sight.
-        val cardsOpen = cocoonState?.cardsOpen?.collectAsStateWithLifecycle()?.value == true
-        SideEffect {
-            cocoonState?.sensorBounds?.value =
-                android.graphics.Rect(
-                    lockIconBounds.left,
-                    lockIconBounds.top,
-                    lockIconBounds.right,
-                    lockIconBounds.bottom,
-                )
-        }
-        val hideIcon =
-            enabled &&
-                !cardsOpen &&
-                (iconSetting == CocoonLockscreenState.ICON_ALWAYS_HIDE ||
-                    (iconSetting == CocoonLockscreenState.ICON_HIDE_WHILE_SHOWING && showing))
+        // With Cocoon on the lock icon is never shown: the fingerprint sensor still unlocks.
+        val hideIcon = cocoonState?.enabled?.collectAsStateWithLifecycle()?.value == true
 
         AndroidView(
             factory = { context ->

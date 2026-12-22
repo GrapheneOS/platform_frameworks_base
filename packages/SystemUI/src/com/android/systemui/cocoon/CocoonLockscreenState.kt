@@ -88,11 +88,8 @@ constructor(
     /** Whether the pill is on the lock screen. */
     val showing = MutableStateFlow(false)
 
-    /** 0 while the cards are closed, 1 when they are fully open. */
-    val openProgress = MutableStateFlow(0f)
-
-    /** Where the fingerprint sensor or lock icon is, in window pixels, once the lock screen knows. */
-    val sensorBounds = MutableStateFlow<android.graphics.Rect?>(null)
+    /** Where the top card is, in pixels from the top of the screen; very large with no cards. */
+    val cardsTop = MutableStateFlow(Float.MAX_VALUE)
 
     /** Whether cards are showing, over which the fingerprint sensor must not react. */
     val cardsOpen = MutableStateFlow(false)

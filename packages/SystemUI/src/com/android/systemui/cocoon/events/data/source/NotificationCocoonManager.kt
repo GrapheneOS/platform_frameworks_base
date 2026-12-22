@@ -424,6 +424,11 @@ constructor(
                 if ("notification" in disabledTypes) return
                 val category = sbn.notification?.category
                 if (category == Notification.CATEGORY_TRANSPORT) return
+                // The music card is the media player; its notification is not shown a second time.
+                if (
+                    extras.containsKey(Notification.EXTRA_MEDIA_SESSION) ||
+                        extras.getString(Notification.EXTRA_TEMPLATE)?.endsWith("MediaStyle") == true
+                ) return
                 if (category == Notification.CATEGORY_SERVICE && !hasProgress) return
                 if (sbn.packageName == activeMediaPackageProvider?.invoke()) return
 
