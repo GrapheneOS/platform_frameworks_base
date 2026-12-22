@@ -714,13 +714,21 @@ public class KeyguardIndicationController {
             }
 
             mKeyguardLogger.logUpdateBatteryIndication(powerIndication, mPowerPluggedIn);
-            mRotateTextViewController.updateIndication(
-                    INDICATION_TYPE_BATTERY,
-                    new KeyguardIndication.Builder()
-                            .setMessage(powerIndication)
-                            .setTextColor(getInitialTextColorState())
-                            .build(),
-                    animate);
+            // With Cocoon on, the charging text is in the pill and not here a second time.
+            boolean cocoon = android.provider.Settings.Secure.getIntForUser(
+                    mContext.getContentResolver(), "cocoon_lockscreen_enabled", 1,
+                    android.os.UserHandle.USER_CURRENT) == 1;
+            if (cocoon) {
+                mRotateTextViewController.hideIndication(INDICATION_TYPE_BATTERY);
+            } else {
+                mRotateTextViewController.updateIndication(
+                        INDICATION_TYPE_BATTERY,
+                        new KeyguardIndication.Builder()
+                                .setMessage(powerIndication)
+                                .setTextColor(getInitialTextColorState())
+                                .build(),
+                        animate);
+            }
             notifyIndicationListeners(LISTENER_TYPE_BATTERY, powerIndication);
         } else {
             mKeyguardLogger.log(TAG, LogLevel.DEBUG, "hide battery indication");

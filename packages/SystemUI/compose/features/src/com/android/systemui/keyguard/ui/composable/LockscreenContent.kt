@@ -171,7 +171,14 @@ class LockscreenContent(
                 LockscreenElementKeys.Root,
                 modifier
                     .sysuiResTag("keyguard_root_view")
-                    .graphicsLayer { alpha = min(viewModel.alpha, contentAlphaAnimatable.value) }
+                    .graphicsLayer {
+                        val shown = min(viewModel.alpha, contentAlphaAnimatable.value)
+                        alpha = shown
+                        // On waking the lock screen settles in from slightly smaller.
+                        val settle = 0.96f + 0.04f * shown.coerceIn(0f, 1f)
+                        scaleX = settle
+                        scaleY = settle
+                    }
                     .motionTestValues {
                         LockscreenElementKeys.Root.currentAlpha()?.let { alpha ->
                             alpha exportAs LockscreenContentMotionTestKeys.Alpha

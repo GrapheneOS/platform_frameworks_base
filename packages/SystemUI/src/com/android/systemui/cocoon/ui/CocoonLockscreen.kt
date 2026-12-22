@@ -986,7 +986,7 @@ private fun NotificationRow(
     val rowColor = TextColor.copy(alpha = 0.08f)
     Column(
         Modifier.fillMaxWidth()
-            .padding(top = 8.dp)
+            .padding(top = dimensionResource(R.dimen.graphium_ls_gap))
             .swipeToRemove {
                 tap()
                 interactor.dismissEvent(notification)

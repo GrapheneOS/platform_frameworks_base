@@ -28,6 +28,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -153,7 +157,15 @@ constructor(
 
             LookaheadAndroidView(
                 factory = { view },
-                modifier = Modifier.burnInAware(isClock = false).nonAuthUI(),
+                modifier =
+                    Modifier.burnInAware(isClock = false)
+                        .nonAuthUI()
+                        // The date and weather sit in a soft chip, like Cocoon's cards.
+                        .clip(RoundedCornerShape(dimensionResource(R.dimen.graphium_ls_radius_small)))
+                        .background(
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
                 update = { view -> updateDWA(view as LinearLayout, isWeatherEnabled, isLargeClock) },
             )
         }
