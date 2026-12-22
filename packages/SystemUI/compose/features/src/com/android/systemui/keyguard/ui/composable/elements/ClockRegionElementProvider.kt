@@ -226,9 +226,10 @@ constructor(
             val clockAlpha =
                 run {
                     val smallBottom = smallClockTop + clockSize.height * SHRUNK_CLOCK
-                    val over = smallBottom + with(density) { 12.dp.toPx() } - cardsTop
+                    // Gone as soon as the cards come within reach of the small clock
+                    val over = smallBottom + with(density) { 24.dp.toPx() } - cardsTop
                     if (clockSize.height == 0) 1f
-                    else (1f - over / with(density) { 40.dp.toPx() }).coerceIn(0f, 1f)
+                    else (1f - over / with(density) { 16.dp.toPx() }).coerceIn(0f, 1f)
                 }
             val shownAlpha by animateFloatAsState(clockAlpha, spring(stiffness = Spring.StiffnessMedium))
             // Eased, so that the clock glides back when cards are taken away.
