@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +69,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -580,6 +582,18 @@ fun CocoonLockscreen(
                 )
             }
 
+            // Pulling through a stack that has more cards than fit
+            var scrollAcc by remember { mutableFloatStateOf(0f) }
+            var pullAtStart by remember { mutableFloatStateOf(0f) }
+            fun moveBy(step: Int) {
+                val target = (currentIndex + step).coerceIn(0, latest.lastIndex)
+                if (target != currentIndex && latest.getOrNull(target) != null) {
+                    tick()
+                    lastIndex = target
+                    currentId = latest[target].id
+                }
+            }
+
             if (out > 0f) {
                 // Drawn after the pill, so that a card starts out as the pill and rises from it.
                 var below = 0.dp
@@ -611,8 +625,9 @@ fun CocoonLockscreen(
                     key(item.id) {
                         StackCard(
                             content = cocoonContent(item, interactor, now),
-                            // The cards lying behind another show their shape only
-                            contentAlpha = if (tucked && row > firstTucked) 0f else part,
+                            contentAlpha = part,
+                            // The ones lying behind another show their lower part, which is out
+                            behind = tucked && row > firstTucked,
                             modifier =
                                 Modifier.align(Alignment.BottomCenter)
                                     .zIndex((shown.size - row).toFloat())
@@ -634,13 +649,35 @@ fun CocoonLockscreen(
                                     .then(own),
                             onRemove = { remove(item) },
                             onPull = { down ->
-                                scope.launch {
-                                    open.snapTo((open.value - down / latestTravel).coerceIn(0f, 1f))
+                                if (hidden.isNotEmpty()) {
+                                    // More cards than fit: dragging goes through them. Up shows
+                                    // the next, down the one before; down at the start closes.
+                                    val stepPixels = with(density) { 56.dp.toPx() }
+                                    scrollAcc += down
+                                    if (currentIndex == 0 && down > 0f) pullAtStart += down
+                                    if (scrollAcc <= -stepPixels) {
+                                        scrollAcc = 0f
+                                        pullAtStart = 0f
+                                        moveBy(1)
+                                    } else if (scrollAcc >= stepPixels) {
+                                        scrollAcc = 0f
+                                        if (currentIndex > 0) moveBy(-1)
+                                    }
+                                } else {
+                                    scope.launch {
+                                        open.snapTo((open.value - down / latestTravel).coerceIn(0f, 1f))
+                                    }
                                 }
                             },
                             onPullEnd = { down ->
                                 val far = with(density) { SnapDistance.toPx() }
-                                scope.launch { settle(open, if (down > far) 0f else 1f) }
+                                if (hidden.isNotEmpty()) {
+                                    if (pullAtStart > far * 2f) scope.launch { settle(open, 0f) }
+                                    scrollAcc = 0f
+                                    pullAtStart = 0f
+                                } else {
+                                    scope.launch { settle(open, if (down > far) 0f else 1f) }
+                                }
                             },
                             onClick = {
                                 tick()
@@ -892,6 +929,7 @@ private fun PillContent(content: CocoonContent, width: Dp, modifier: Modifier) {
 private fun StackCard(
     content: CocoonContent,
     contentAlpha: Float,
+    behind: Boolean,
     modifier: Modifier,
     onRemove: () -> Unit,
     onPull: (Float) -> Unit,
@@ -954,7 +992,12 @@ private fun StackCard(
                 .clickable { click() }
                 .padding(horizontal = 12.dp),
     ) {
-        Row(Modifier.weight(1f).alpha(contentAlpha), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.weight(1f)
+                .alpha(contentAlpha)
+                .then(if (behind) Modifier.fillMaxHeight().padding(bottom = 4.dp) else Modifier),
+            verticalAlignment = if (behind) Alignment.Bottom else Alignment.CenterVertically,
+        ) {
             EventIcon(content.icon, 36.dp)
             Spacer(Modifier.width(10.dp))
             Titles(content, Modifier.weight(1f), showTime = true)
