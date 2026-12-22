@@ -115,6 +115,10 @@ public class AutomaticBrightnessController {
     private static final int MSG_UPDATE_FOREGROUND_APP_SYNC = 5;
     private static final int MSG_RUN_UPDATE = 6;
     private static final int MSG_INVALIDATE_PAUSED_SHORT_TERM_MODEL = 7;
+    private static final int MSG_LIGHT_SENSOR_TIMEOUT = 8;
+
+    // How long to wait for the first value of the other one of two light sensors.
+    private static final int LIGHT_SENSOR_TIMEOUT_MILLIS = 1000;
 
     // Callbacks for requesting updates to the display's power state
     private final Callbacks mCallbacks;
@@ -124,6 +128,21 @@ public class AutomaticBrightnessController {
 
     // The light sensor, or null if not available or needed.
     private final Sensor mLightSensor;
+
+    // The light sensor on the back, or null. Its values are used along with the ones of
+    // mLightSensor, see config_autoBrightnessRearLightSensorType.
+    @Nullable
+    private final Sensor mRearLightSensor;
+    private final float mRearLightSensorScale;
+    private final float mRearLightSensorMaxLux;
+
+    // The latest values of the two sensors and the higher one of them, NaN if there is none yet.
+    // Only used if there is a rear sensor.
+    private float mFrontLux = Float.NaN;
+    private float mRearLux = Float.NaN;
+    private float mCombinedLux = Float.NaN;
+    // The time of the latest event of the two sensors.
+    private long mLastLightSensorsEventTime;
 
     // The mapper to translate ambient lux to screen brightness in the range [0, 1.0].
     @NonNull
@@ -358,6 +377,14 @@ public class AutomaticBrightnessController {
         if (!DEBUG_PRETEND_LIGHT_SENSOR_ABSENT) {
             mLightSensor = lightSensor;
         }
+        final int rearLightSensorType = mContext.getResources().getInteger(
+                com.android.internal.R.integer.config_autoBrightnessRearLightSensorType);
+        mRearLightSensor = rearLightSensorType > 0
+                ? mSensorManager.getDefaultSensor(rearLightSensorType) : null;
+        mRearLightSensorScale = mContext.getResources().getFloat(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorScale);
+        mRearLightSensorMaxLux = mContext.getResources().getFloat(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorMaxLux);
 
         mActivityTaskManager = ActivityTaskManager.getService();
         mPackageManager = mContext.getPackageManager();
@@ -644,6 +671,13 @@ public class AutomaticBrightnessController {
         pw.println("Automatic Brightness Controller State:");
         pw.println("--------------------------------------");
         ipw.println("mLightSensor=" + mLightSensor);
+        if (mRearLightSensor != null) {
+            ipw.println("mRearLightSensor=" + mRearLightSensor);
+            ipw.println("mRearLightSensorScale=" + mRearLightSensorScale);
+            ipw.println("mRearLightSensorMaxLux=" + mRearLightSensorMaxLux);
+            ipw.println("mFrontLux=" + mFrontLux);
+            ipw.println("mRearLux=" + mRearLux);
+        }
         ipw.println("mLightSensorEnabled=" + mLightSensorEnabled);
         ipw.println("mLightSensorEnableTime=" + TimeUtils.formatUptime(mLightSensorEnableTime));
         ipw.println("mCurrentLightSensorRate=" + mCurrentLightSensorRate);
@@ -722,8 +756,7 @@ public class AutomaticBrightnessController {
                 mLightSensorEnableTime = mClock.uptimeMillis();
                 mCurrentLightSensorRate = mInitialLightSensorRate;
                 registerForegroundAppUpdater();
-                mSensorManager.registerListener(mLightSensorListener, mLightSensor,
-                        mCurrentLightSensorRate * 1000, mHandler);
+                registerLightSensorListeners();
                 return true;
             }
         } else if (mLightSensorEnabled) {
@@ -739,10 +772,61 @@ public class AutomaticBrightnessController {
             mAmbientLightRingBuffer.clear();
             mCurrentLightSensorRate = -1;
             mHandler.removeMessages(MSG_UPDATE_AMBIENT_LUX);
+            mHandler.removeMessages(MSG_LIGHT_SENSOR_TIMEOUT);
+            mFrontLux = Float.NaN;
+            mRearLux = Float.NaN;
+            mCombinedLux = Float.NaN;
+            mLastLightSensorsEventTime = 0;
             unregisterForegroundAppUpdater();
-            mSensorManager.unregisterListener(mLightSensorListener);
+            unregisterLightSensorListeners();
         }
         return false;
+    }
+
+    private void registerLightSensorListeners() {
+        mSensorManager.registerListener(mLightSensorListener, mLightSensor,
+                mCurrentLightSensorRate * 1000, mHandler);
+        if (mRearLightSensor != null) {
+            mSensorManager.registerListener(mRearLightSensorListener, mRearLightSensor,
+                    mCurrentLightSensorRate * 1000, mHandler);
+        }
+    }
+
+    private void unregisterLightSensorListeners() {
+        mSensorManager.unregisterListener(mLightSensorListener);
+        if (mRearLightSensor != null) {
+            mSensorManager.unregisterListener(mRearLightSensorListener);
+        }
+    }
+
+    // Handles a new value of one of the two light sensors.
+    private void updateCombinedLux(long time) {
+        mHandler.removeMessages(MSG_LIGHT_SENSOR_TIMEOUT);
+        if (!mLightSensorEnabled || (Float.isNaN(mFrontLux) && Float.isNaN(mRearLux))) {
+            // The timeout can come while the sensors are being turned off.
+            return;
+        }
+        // The events of the two sensors can come out of order.
+        mLastLightSensorsEventTime = Math.max(time, mLastLightSensorsEventTime);
+        if (Float.isNaN(mFrontLux) || Float.isNaN(mRearLux)) {
+            final long timeoutTime = mLightSensorEnableTime + LIGHT_SENSOR_TIMEOUT_MILLIS;
+            if (mClock.uptimeMillis() < timeoutTime) {
+                mHandler.sendEmptyMessageAtTime(MSG_LIGHT_SENSOR_TIMEOUT, timeoutTime);
+                return;
+            }
+        }
+        final float lux;
+        if (Float.isNaN(mFrontLux)) {
+            lux = mRearLux;
+        } else if (Float.isNaN(mRearLux)) {
+            lux = mFrontLux;
+        } else {
+            lux = Math.max(mFrontLux, mRearLux);
+        }
+        if (lux != mCombinedLux) {
+            mCombinedLux = lux;
+            handleLightSensorEvent(mLastLightSensorsEventTime, lux);
+        }
     }
 
     private void handleLightSensorEvent(long time, float lux) {
@@ -775,9 +859,8 @@ public class AutomaticBrightnessController {
                         "currentRate=" + lightSensorRate);
             }
             mCurrentLightSensorRate = lightSensorRate;
-            mSensorManager.unregisterListener(mLightSensorListener);
-            mSensorManager.registerListener(mLightSensorListener, mLightSensor,
-                    lightSensorRate * 1000, mHandler);
+            unregisterLightSensorListeners();
+            registerLightSensorListeners();
         }
     }
 
@@ -1437,6 +1520,10 @@ public class AutomaticBrightnessController {
                     mPausedShortTermModel.invalidate();
                     mPausedShortTermModelTimeoutTimeMillis = SHORT_TERM_MODEL_TIMEOUT_TIME_NOT_SET;
                     break;
+
+                case MSG_LIGHT_SENSOR_TIMEOUT:
+                    updateCombinedLux(mClock.getSensorEventScaleTime());
+                    break;
             }
         }
     }
@@ -1459,8 +1546,33 @@ public class AutomaticBrightnessController {
                     Slog.e(TAG, "Light sensor reported NaN lux value, ignoring.");
                     return;
                 }
-                handleLightSensorEvent(time, lux);
+                if (mRearLightSensor != null) {
+                    mFrontLux = lux;
+                    updateCombinedLux(time);
+                } else {
+                    handleLightSensorEvent(time, lux);
+                }
             }
+        }
+
+        @Override
+        public void onAccuracyChanged(Sensor sensor, int accuracy) {
+            // Not used.
+        }
+    };
+
+    private final SensorEventListener mRearLightSensorListener = new SensorEventListener() {
+        @Override
+        public void onSensorChanged(SensorEvent event) {
+            final float lux = event.values[0];
+            if (!mLightSensorEnabled || Float.isNaN(lux)) {
+                return;
+            }
+            mRearLux = lux * mRearLightSensorScale;
+            if (mRearLightSensorMaxLux > 0) {
+                mRearLux = Math.min(mRearLux, mRearLightSensorMaxLux);
+            }
+            updateCombinedLux(TimeUnit.NANOSECONDS.toMillis(event.timestamp));
         }
 
         @Override

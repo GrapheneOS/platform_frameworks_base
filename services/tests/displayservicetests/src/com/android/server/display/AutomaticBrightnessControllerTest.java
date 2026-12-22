@@ -40,6 +40,7 @@ import static org.mockito.Mockito.when;
 
 import android.content.pm.ApplicationInfo;
 import android.hardware.Sensor;
+import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.display.DisplayManagerInternal.DisplayPowerRequest;
@@ -72,6 +73,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.MockitoAnnotations;
+
+import java.util.concurrent.TimeUnit;
 
 @SmallTest
 @RunWith(AndroidJUnit4.class)
@@ -124,6 +127,12 @@ public class AutomaticBrightnessControllerTest {
         MockitoAnnotations.initMocks(this);
 
         mLightSensor = createSensor(Sensor.TYPE_LIGHT, "Light Sensor");
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.integer.config_autoBrightnessRearLightSensorType, 0);
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorScale, 1f);
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorMaxLux, 0f);
         setupController(INVALID_LUX,
                 BrightnessMappingStrategy.INVALID_NITS, /* applyDebounce= */ false,
                 /* useHorizon= */ true);
@@ -1619,5 +1628,128 @@ public class AutomaticBrightnessControllerTest {
 
         // Verify that the short term model was NOT reset
         verify(mBrightnessMappingStrategy, never()).clearUserDataPoints();
+    }
+
+    private static final int REAR_LIGHT_SENSOR_TYPE = 65578;
+    private Sensor mRearLightSensor;
+
+    /** Returns the listeners of the front and the rear light sensor. */
+    private SensorEventListener[] setupControllerWithRearLightSensor() throws Exception {
+        mController.stop();
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.integer.config_autoBrightnessRearLightSensorType,
+                REAR_LIGHT_SENSOR_TYPE);
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorScale, 0.5f);
+        mContext.getOrCreateTestableResources().addOverride(
+                com.android.internal.R.dimen.config_autoBrightnessRearLightSensorMaxLux, 5000f);
+        mRearLightSensor = createSensor(REAR_LIGHT_SENSOR_TYPE, "Rear Light Sensor");
+        when(mSensorManager.getDefaultSensor(REAR_LIGHT_SENSOR_TYPE))
+                .thenReturn(mRearLightSensor);
+        clearInvocations(mSensorManager);
+        // the horizon of 1 ms makes the latest sample the ambient lux
+        setupController(INVALID_LUX, BrightnessMappingStrategy.INVALID_NITS,
+                /* applyDebounce= */ false, /* useHorizon= */ false);
+
+        SensorEventListener[] listeners = new SensorEventListener[2];
+        Sensor[] sensors = {mLightSensor, mRearLightSensor};
+        for (int i = 0; i < 2; i++) {
+            ArgumentCaptor<SensorEventListener> captor =
+                    ArgumentCaptor.forClass(SensorEventListener.class);
+            verify(mSensorManager).registerListener(captor.capture(), eq(sensors[i]),
+                    eq(INITIAL_LIGHT_SENSOR_RATE * 1000), any(Handler.class));
+            listeners[i] = captor.getValue();
+        }
+        return listeners;
+    }
+
+    private SensorEvent createLuxEvent(Sensor sensor, int lux) throws Exception {
+        return createLuxEvent(sensor, lux, /* ageMillis= */ 0);
+    }
+
+    private SensorEvent createLuxEvent(Sensor sensor, int lux, long ageMillis) throws Exception {
+        return createSensorEvent(sensor, lux,
+                TimeUnit.MILLISECONDS.toNanos(mClock.now() + mClockSleepOffset - ageMillis));
+    }
+
+    @Test
+    public void testRearLightSensor_higherValueUsed() throws Exception {
+        SensorEventListener[] listeners = setupControllerWithRearLightSensor();
+
+        // the value of the front sensor isn't used before the one of the rear sensor is known
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 1));
+        assertEquals(INVALID_LUX, mController.getAmbientLux(), EPSILON);
+        mClock.fastForward(10);
+        listeners[1].onSensorChanged(createLuxEvent(mRearLightSensor, 100));
+        assertEquals(50f, mController.getAmbientLux(), EPSILON);
+
+        mClock.fastForward(2000);
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 200));
+        mClock.fastForward(2000);
+        mTestLooper.dispatchAll();
+        assertEquals(200f, mController.getAmbientLux(), EPSILON);
+
+        // no lower than the rear sensor
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 0));
+        mClock.fastForward(2000);
+        mTestLooper.dispatchAll();
+        assertEquals(50f, mController.getAmbientLux(), EPSILON);
+    }
+
+    @Test
+    public void testRearLightSensor_frontOnlyAfterTimeout() throws Exception {
+        SensorEventListener[] listeners = setupControllerWithRearLightSensor();
+
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 30));
+        mClock.fastForward(999);
+        mTestLooper.dispatchAll();
+        assertEquals(INVALID_LUX, mController.getAmbientLux(), EPSILON);
+
+        mClock.fastForward(1);
+        mTestLooper.dispatchAll();
+        assertEquals(30f, mController.getAmbientLux(), EPSILON);
+    }
+
+    @Test
+    public void testRearLightSensor_maxLuxOnlyForRearSensor() throws Exception {
+        SensorEventListener[] listeners = setupControllerWithRearLightSensor();
+
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 10));
+        listeners[1].onSensorChanged(createLuxEvent(mRearLightSensor, 50000));
+        assertEquals(5000f, mController.getAmbientLux(), EPSILON);
+
+        mClock.fastForward(2000);
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 20000));
+        mClock.fastForward(2000);
+        mTestLooper.dispatchAll();
+        // a weighted average, which is rounded
+        assertEquals(20000f, mController.getAmbientLux(), /* delta= */ 0.1f);
+    }
+
+    @Test
+    public void testRearLightSensor_eventsOutOfOrder() throws Exception {
+        SensorEventListener[] listeners = setupControllerWithRearLightSensor();
+
+        mClock.fastForward(800);
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 1000));
+        listeners[1].onSensorChanged(createLuxEvent(mRearLightSensor, 2, /* ageMillis= */ 700));
+        // the value has the time of the later event
+        assertEquals(1000f, mController.getLastSensorValues()[0], EPSILON);
+        assertEquals(mClock.now() + mClockSleepOffset, mController.getLastSensorTimestamps()[0]);
+    }
+
+    @Test
+    public void testRearLightSensor_noUpdateAfterStop() throws Exception {
+        SensorEventListener[] listeners = setupControllerWithRearLightSensor();
+
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 30));
+        mController.stop();
+        clearInvocations(mSensorManager);
+        listeners[0].onSensorChanged(createLuxEvent(mLightSensor, 40));
+        listeners[1].onSensorChanged(createLuxEvent(mRearLightSensor, 40));
+        mClock.fastForward(2000);
+        mTestLooper.dispatchAll();
+        verify(mSensorManager, never()).registerListener(any(), any(Sensor.class), anyInt(),
+                any(Handler.class));
     }
 }
