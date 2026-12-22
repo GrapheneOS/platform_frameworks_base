@@ -22,6 +22,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.android.compose.animation.scene.ElementContentScope
@@ -46,6 +48,7 @@ constructor(
     @param:ShadeDisplayAware private val context: Context,
     private val indicationAreaViewModel: KeyguardIndicationAreaViewModel,
     private val indicationController: KeyguardIndicationController,
+    private val cocoonState: com.android.systemui.cocoon.CocoonLockscreenState? = null,
 ) : LockscreenElementProvider {
     override val elements: List<LockscreenElement> by lazy { listOf(IndicationAreaElement()) }
 
@@ -62,6 +65,9 @@ constructor(
 
     @Composable
     fun IndicationArea(modifier: Modifier = Modifier) {
+        // With Cocoon's cards out, the text between the shortcuts would show through the pill
+        val cardsOut =
+            cocoonState?.cardsOpen?.collectAsStateWithLifecycle()?.value == true
         val (disposable, setDisposable) = remember { mutableStateOf<DisposableHandle?>(null) }
 
         AndroidView(
@@ -83,7 +89,8 @@ constructor(
             // directly applied in KeyguardIndicationAreaBinder/ViewModel since this UI has custom
             // burn-in amounts that aren't the same as the burn-in offsets used for other
             // LockscreenContent.
-            modifier = modifier.fillMaxSize(),
+            modifier =
+                modifier.fillMaxSize().graphicsLayer { alpha = if (cardsOut) 0f else 1f },
         )
     }
 }
