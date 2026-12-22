@@ -584,14 +584,12 @@ fun CocoonLockscreen(
 
             // Pulling through a stack that has more cards than fit
             var scrollAcc by remember { mutableFloatStateOf(0f) }
-            var pullAtStart by remember { mutableFloatStateOf(0f) }
             fun moveBy(step: Int) {
-                val target = (currentIndex + step).coerceIn(0, latest.lastIndex)
-                if (target != currentIndex && latest.getOrNull(target) != null) {
-                    tick()
-                    lastIndex = target
-                    currentId = latest[target].id
-                }
+                if (latest.size < 2) return
+                val target = (currentIndex + step).mod(latest.size)
+                tick()
+                lastIndex = target
+                currentId = latest[target].id
             }
 
             if (out > 0f) {
@@ -649,21 +647,16 @@ fun CocoonLockscreen(
                                     .then(own),
                             onRemove = { remove(item) },
                             onPull = { down ->
-                                if (hidden.isNotEmpty()) {
-                                    // More cards than fit: dragging goes through them. Up shows
-                                    // the next, down the one before; down at the start closes.
-                                    val stepPixels = with(density) { 56.dp.toPx() }
-                                    scrollAcc += down
-                                    if (currentIndex == 0 && down > 0f) pullAtStart += down
-                                    if (scrollAcc <= -stepPixels) {
+                                if (down < 0f && hidden.isNotEmpty()) {
+                                    // More cards than fit: dragging up goes on to the next card,
+                                    // and round to the first again after the last
+                                    scrollAcc -= down
+                                    if (scrollAcc >= with(density) { 56.dp.toPx() }) {
                                         scrollAcc = 0f
-                                        pullAtStart = 0f
                                         moveBy(1)
-                                    } else if (scrollAcc >= stepPixels) {
-                                        scrollAcc = 0f
-                                        if (currentIndex > 0) moveBy(-1)
                                     }
                                 } else {
+                                    // Dragging down puts the cards back into the pill
                                     scope.launch {
                                         open.snapTo((open.value - down / latestTravel).coerceIn(0f, 1f))
                                     }
@@ -671,13 +664,8 @@ fun CocoonLockscreen(
                             },
                             onPullEnd = { down ->
                                 val far = with(density) { SnapDistance.toPx() }
-                                if (hidden.isNotEmpty()) {
-                                    if (pullAtStart > far * 2f) scope.launch { settle(open, 0f) }
-                                    scrollAcc = 0f
-                                    pullAtStart = 0f
-                                } else {
-                                    scope.launch { settle(open, if (down > far) 0f else 1f) }
-                                }
+                                scrollAcc = 0f
+                                scope.launch { settle(open, if (down > far) 0f else 1f) }
                             },
                             onClick = {
                                 tick()
