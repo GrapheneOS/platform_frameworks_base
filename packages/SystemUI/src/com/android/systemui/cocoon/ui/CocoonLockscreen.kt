@@ -124,7 +124,8 @@ private val PillMaxWidth = 280.dp
 /** Room for the shortcut on each side of the pill. */
 private val ShortcutSpace = 98.dp
 private val BlurRoom = 14.dp
-private val CardShape = RoundedCornerShape(28.dp)
+private val CardShape: RoundedCornerShape
+    @Composable get() = RoundedCornerShape(dimensionResource(R.dimen.graphium_ls_radius_large))
 // The colors are the system theme's: light or dark, and tinted after the wallpaper.
 private val CardColor: Color
     @Composable get() = MaterialTheme.colorScheme.surfaceContainerHigh
@@ -990,7 +991,7 @@ private fun NotificationRow(
                 tap()
                 interactor.dismissEvent(notification)
             }
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(dimensionResource(R.dimen.graphium_ls_radius_small)))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

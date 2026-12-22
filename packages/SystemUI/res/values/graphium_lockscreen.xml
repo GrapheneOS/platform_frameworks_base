@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared sizes of the Graphium lock screen: Cocoon and the cards read from here. -->
+<resources>
+    <dimen name="graphium_ls_radius_large">28dp</dimen>
+    <dimen name="graphium_ls_radius_small">20dp</dimen>
+    <dimen name="graphium_ls_gap">8dp</dimen>
+    <dimen name="graphium_ls_padding">16dp</dimen>
+    <item name="graphium_ls_card_alpha" format="float" type="dimen">0.08</item>
+</resources>
