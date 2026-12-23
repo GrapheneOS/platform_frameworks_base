@@ -401,6 +401,15 @@ public final class SensorPrivacyService extends SystemService {
                             false);
                 }
             }
+            if (!prevRestrictions.getBoolean(UserManager.DISALLOW_CAMERA_PERMANENTLY)
+                    && newRestrictions.getBoolean(UserManager.DISALLOW_CAMERA_PERMANENTLY)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, CAMERA, true);
+            }
+            if (!prevRestrictions.getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)
+                    && newRestrictions.getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, MICROPHONE,
+                        true);
+            }
         }
 
         @Override
@@ -461,6 +470,11 @@ public final class SensorPrivacyService extends SystemService {
                     return;
                 }
             } else if (!isCombinedToggleSensorPrivacyEnabled(sensor)) {
+                return;
+            }
+
+            if (isPermanentlyBlocked(mCurrentUser, sensor)) {
+                // The reminder offers to unblock the sensor.
                 return;
             }
 
@@ -891,6 +905,12 @@ public final class SensorPrivacyService extends SystemService {
                         + " state=" + state
                         + ")");
             }
+            if (toggleType == TOGGLE_TYPE_SOFTWARE && state != ENABLED
+                    && isPermanentlyBlocked(userId, sensor)) {
+                Log.i(TAG, "Can't unblock sensor " + sensor + ", it's permanently blocked for user "
+                        + userId);
+                return;
+            }
             long[] lastChange = new long[1];
             mSensorPrivacyStateController.atomic(() -> {
                 SensorState sensorState = mSensorPrivacyStateController
@@ -1069,6 +1089,13 @@ public final class SensorPrivacyService extends SystemService {
                         + " enable=" + enable
                         + ")");
             }
+            if (toggleType == TOGGLE_TYPE_SOFTWARE && !enable
+                    && isPermanentlyBlocked(userId, sensor)
+                    && !isExemptForEmergencyCall(userId, sensor)) {
+                Log.i(TAG, "Can't unblock sensor " + sensor + ", it's permanently blocked for user "
+                        + userId);
+                return;
+            }
             final long[] lastChange = new long[1];
             mSensorPrivacyStateController.atomic(() -> {
                 SensorState sensorState = mSensorPrivacyStateController
@@ -1112,7 +1139,39 @@ public final class SensorPrivacyService extends SystemService {
                 Log.i(TAG, "Can't change camera toggle due to admin restriction");
                 return false;
             }
+
+            if (isPermanentlyBlocked(userId, sensor)) {
+                Log.i(TAG, "Can't change mic/cam toggle of a permanently blocked sensor");
+                return false;
+            }
             return true;
+        }
+
+        private boolean isExemptForEmergencyCall(@UserIdInt int userId, int sensor) {
+            return sensor == MICROPHONE && userId == mCurrentUser
+                    && mCallStateHelper != null && mCallStateHelper.isInEmergencyCall();
+        }
+
+        private boolean isPermanentlyBlocked(@UserIdInt int userId, int sensor) {
+            final String restriction;
+            if (sensor == CAMERA) {
+                restriction = UserManager.DISALLOW_CAMERA_PERMANENTLY;
+            } else if (sensor == MICROPHONE) {
+                restriction = UserManager.DISALLOW_MICROPHONE_PERMANENTLY;
+            } else {
+                return false;
+            }
+            return mUserManagerInternal.hasUserRestriction(restriction, userId);
+        }
+
+        private void blockPermanentlyBlockedSensors(@UserIdInt int userId) {
+            if (isPermanentlyBlocked(userId, MICROPHONE)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, MICROPHONE,
+                        true);
+            }
+            if (isPermanentlyBlocked(userId, CAMERA)) {
+                setToggleSensorPrivacyUnchecked(TOGGLE_TYPE_SOFTWARE, userId, OTHER, CAMERA, true);
+            }
         }
 
         private void logSensorPrivacyToggle(int source, int sensor, boolean enabled,
@@ -1418,11 +1477,16 @@ public final class SensorPrivacyService extends SystemService {
             if (!isCombinedToggleSensorPrivacyEnabled(sensor)) {
                 return;
             }
+            if (isPermanentlyBlocked(mCurrentUser, sensor)) {
+                return;
+            }
             enqueueSensorUseReminderDialogAsync(
                     -1, UserHandle.of(mCurrentUser), "android", sensor);
         }
 
         private void userSwitching(int from, int to) {
+            blockPermanentlyBlockedSensors(to);
+
             final boolean[] micState = new boolean[2];
             final boolean[] camState = new boolean[2];
             final boolean[] prevMicState = new boolean[2];
