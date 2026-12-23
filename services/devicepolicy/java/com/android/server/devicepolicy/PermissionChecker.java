@@ -879,6 +879,9 @@ public class PermissionChecker implements IPermissionChecker {
                 new String[] {MANAGE_DEVICE_POLICY_ACCESSIBILITY});
         // Restrictions not allowed to be set by admins.
         USER_RESTRICTION_PERMISSIONS.put(UserManager.DISALLOW_RECORD_AUDIO, null);
+        USER_RESTRICTION_PERMISSIONS.put(UserManager.DISALLOW_CAMERA_PERMANENTLY, null);
+        USER_RESTRICTION_PERMISSIONS.put(UserManager.DISALLOW_MICROPHONE_PERMANENTLY, null);
+        USER_RESTRICTION_PERMISSIONS.put(UserManager.DISALLOW_LOCATION_PERMANENTLY, null);
         USER_RESTRICTION_PERMISSIONS.put(UserManager.DISALLOW_WALLPAPER, null);
     }
 

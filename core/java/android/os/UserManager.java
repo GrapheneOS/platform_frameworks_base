@@ -2016,6 +2016,29 @@ public class UserManager {
             "disallow_camera_toggle";
 
     /**
+     * Permanently blocks the camera via sensor privacy. Can't be cleared once set.
+     *
+     * <p>Can only be set on full users other than the system user, main user and guests. Profiles
+     * inherit it from their parent.
+     */
+    @Hide
+    public static final String DISALLOW_CAMERA_PERMANENTLY = "no_camera_permanently";
+
+    /**
+     * Permanently blocks the microphone via sensor privacy, with the same rules as
+     * {@link #DISALLOW_CAMERA_PERMANENTLY}. Implies {@link #DISALLOW_RECORD_AUDIO}.
+     */
+    @Hide
+    public static final String DISALLOW_MICROPHONE_PERMANENTLY = "no_microphone_permanently";
+
+    /**
+     * Permanently turns off location, with the same rules as
+     * {@link #DISALLOW_CAMERA_PERMANENTLY}. Implies {@link #DISALLOW_SHARE_LOCATION}.
+     */
+    @Hide
+    public static final String DISALLOW_LOCATION_PERMANENTLY = "no_location_permanently";
+
+    /**
      * This is really not a user restriction in the normal sense. This can't be set to a user,
      * via UserManager nor via DevicePolicyManager. This is not even set in UserSettingsUtils.
      * This is defined here purely for convenience within the settings app.
@@ -2285,6 +2308,9 @@ public class UserManager {
             DISALLOW_BLUETOOTH,
             DISALLOW_BLUETOOTH_SHARING,
             DISALLOW_CAMERA,
+            DISALLOW_CAMERA_PERMANENTLY,
+            DISALLOW_MICROPHONE_PERMANENTLY,
+            DISALLOW_LOCATION_PERMANENTLY,
             DISALLOW_CAMERA_TOGGLE,
             DISALLOW_CELLULAR_2G,
             DISALLOW_CHANGE_NEAR_FIELD_COMMUNICATION_RADIO,

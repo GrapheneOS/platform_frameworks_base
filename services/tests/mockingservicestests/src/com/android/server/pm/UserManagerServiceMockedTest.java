@@ -197,6 +197,12 @@ public final class UserManagerServiceMockedTest {
 
     private static final String PRIVATE_PROFILE_NAME = "TestPrivateProfile";
 
+    private static final String[] PERMANENT_RESTRICTIONS = {
+            UserManager.DISALLOW_CAMERA_PERMANENTLY,
+            UserManager.DISALLOW_MICROPHONE_PERMANENTLY,
+            UserManager.DISALLOW_LOCATION_PERMANENTLY,
+    };
+
     @Rule public final Expect expect = Expect.create();
 
     @Rule
@@ -273,6 +279,7 @@ public final class UserManagerServiceMockedTest {
         mockGetLocalService(PackageManagerInternal.class, mPackageManagerInternal);
         mockGetSystemService(DevicePolicyManager.class, mDevicePolicyManager);
         doNothing().when(mSpiedContext).sendBroadcastAsUser(any(), any(), any());
+        doNothing().when(mSpiedContext).sendBroadcastAsUser(any(), any(), any(), (Bundle) any());
         mockIsLowRamDevice(false);
 
         mSpyResources = spy(mSpiedContext.getResources());
@@ -294,6 +301,9 @@ public final class UserManagerServiceMockedTest {
 
     @After
     public void tearDown() {
+        // Let pending restriction changes run while mocks are active.
+        androidx.test.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
         // LocalServices follows the "Highlander rule" - There can be only one!
         LocalServices.removeServiceForTest(UserManagerInternal.class);
 
@@ -718,6 +728,223 @@ public final class UserManagerServiceMockedTest {
             throws IOException, XmlPullParserException {
         UserInfo user = mUms.createUserWithThrow("Test", USER_TYPE_FULL_SECONDARY, 0);
         assertTrue(hasRestrictionsInUserXMLFile(user.id));
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_cannotBeCleared() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL, USER_TYPE_FULL_SECONDARY);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, USER_ID);
+            mUms.setUserRestriction(restriction, false, USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s) after clearing it", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_ID)).isTrue();
+            expect.withMessage("hasUserRestriction(%s) after clearing it", restriction)
+                    .that(mUms.hasUserRestriction(restriction, USER_ID)).isTrue();
+        }
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_clearingDoesNotSetIt() {
+        addFullUserWithProfile(PARENT_USER_ID, PROFILE_USER_ID);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, false, PARENT_USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s) on parent", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PARENT_USER_ID)).isFalse();
+            expect.withMessage("hasBaseUserRestriction(%s) on profile", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PROFILE_USER_ID)).isFalse();
+        }
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION, PARENT_USER_ID))
+                .isFalse();
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, PARENT_USER_ID))
+                .isFalse();
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_otherRestrictionsCanBeCleared() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL, USER_TYPE_FULL_SECONDARY);
+        mUms.setUserRestriction(UserManager.DISALLOW_CAMERA_PERMANENTLY, true, USER_ID);
+        mUms.setUserRestriction(UserManager.DISALLOW_FUN, true, USER_ID);
+
+        mUms.setUserRestriction(UserManager.DISALLOW_FUN, false, USER_ID);
+
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_FUN, USER_ID)).isFalse();
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_CAMERA_PERMANENTLY, USER_ID))
+                .isTrue();
+    }
+
+    @Test
+    public void testSetUserRestriction_locationPermanently_disallowsShareLocation() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL, USER_TYPE_FULL_SECONDARY);
+
+        mUms.setUserRestriction(UserManager.DISALLOW_LOCATION_PERMANENTLY, true, USER_ID);
+        mUms.setUserRestriction(UserManager.DISALLOW_SHARE_LOCATION, false, USER_ID);
+
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_SHARE_LOCATION, USER_ID))
+                .isTrue();
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_SHARE_LOCATION, USER_ID))
+                .isTrue();
+    }
+
+    @Test
+    public void testSetUserRestriction_microphonePermanently_disallowsRecordAudio() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL, USER_TYPE_FULL_SECONDARY);
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, USER_ID)).isFalse();
+
+        mUms.setUserRestriction(UserManager.DISALLOW_MICROPHONE_PERMANENTLY, true, USER_ID);
+
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, USER_ID)).isTrue();
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, USER_ID))
+                .isFalse();
+
+        // AudioService does this when switching users.
+        mUms.setUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, true, USER_ID);
+        mUms.setUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, false, USER_ID);
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, USER_ID)).isTrue();
+
+        mUms.setUserRestrictionInner(USER_ID, UserManager.DISALLOW_FUN, true);
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_FUN, USER_ID)).isTrue();
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, USER_ID)).isTrue();
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_rejectedForSystemUser() {
+        // The main user is checked separately.
+        mUsers.get(USER_SYSTEM).info.flags &= ~UserInfo.FLAG_MAIN;
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, USER_SYSTEM);
+
+            expect.withMessage("hasBaseUserRestriction(%s)", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_SYSTEM)).isFalse();
+        }
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_rejectedForMainUser() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL | UserInfo.FLAG_MAIN, USER_TYPE_FULL_SECONDARY);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s)", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_ID)).isFalse();
+        }
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_rejectedForGuest() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL | UserInfo.FLAG_GUEST,
+                UserManager.USER_TYPE_FULL_GUEST);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s)", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_ID)).isFalse();
+        }
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_rejectedForProfile() {
+        addFullUserWithProfile(PARENT_USER_ID, PROFILE_USER_ID);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, PROFILE_USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s) on profile", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PROFILE_USER_ID)).isFalse();
+            expect.withMessage("hasBaseUserRestriction(%s) on parent", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PARENT_USER_ID)).isFalse();
+        }
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_appliesToProfiles() {
+        addFullUserWithProfile(PARENT_USER_ID, PROFILE_USER_ID);
+        mUsers.get(PROFILE_USER_ID).info.flags |= UserInfo.FLAG_DISABLED;
+        addFullUser(USER_ID, UserInfo.FLAG_FULL, USER_TYPE_FULL_SECONDARY);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, PARENT_USER_ID);
+            mUms.setUserRestriction(restriction, false, PROFILE_USER_ID);
+
+            expect.withMessage("hasBaseUserRestriction(%s) on parent", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PARENT_USER_ID)).isTrue();
+            expect.withMessage("hasBaseUserRestriction(%s) on profile", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, PROFILE_USER_ID)).isTrue();
+            expect.withMessage("hasBaseUserRestriction(%s) on unrelated user", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_ID)).isFalse();
+        }
+    }
+
+    @Test
+    @EnableFlags(android.multiuser.Flags.FLAG_PRIVATE_PROFILES_FOR_ALL)
+    public void testSetUserRestriction_permanentRestriction_appliesToProfilesCreatedLater() {
+        doReturn(true).when(mSpyResources).getBoolean(
+                com.android.internal.R.bool.config_supportProfilesOnNonMainUser);
+        doReturn(true).when(mSpyResources).getBoolean(
+                com.android.internal.R.bool.config_isMainUserPermanentAdmin);
+        assumeTrue(mUms.canAddMoreUsersOfType(USER_TYPE_FULL_SECONDARY));
+        UserInfo user = mUms.createUserWithThrow(NAME, USER_TYPE_FULL_SECONDARY, 0);
+        assumeTrue(mUms.canAddMoreProfilesToUser(USER_TYPE_PROFILE_PRIVATE, user.id, false));
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            mUms.setUserRestriction(restriction, true, user.id);
+        }
+        mUms.setUserRestriction(UserManager.DISALLOW_FUN, true, user.id);
+
+        UserInfo profile = mUms.createProfileForUserWithThrow(PRIVATE_PROFILE_NAME,
+                USER_TYPE_PROFILE_PRIVATE, 0, user.id, null);
+
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            expect.withMessage("hasBaseUserRestriction(%s) on profile", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, profile.id)).isTrue();
+        }
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_SHARE_LOCATION, profile.id))
+                .isTrue();
+        expect.that(mUms.hasUserRestriction(UserManager.DISALLOW_RECORD_AUDIO, profile.id))
+                .isTrue();
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_FUN, profile.id)).isFalse();
+    }
+
+    @Test
+    public void testSetUserRestriction_permanentRestriction_isPersistedImmediately()
+            throws IOException, XmlPullParserException {
+        addFullUserWithProfile(PARENT_USER_ID, PROFILE_USER_ID);
+
+        mUms.setUserRestriction(UserManager.DISALLOW_MICROPHONE_PERMANENTLY, true,
+                PARENT_USER_ID);
+
+        expect.that(readRestrictionsFromUserXmlFile(PARENT_USER_ID)
+                .getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)).isTrue();
+        expect.that(readRestrictionsFromUserXmlFile(PROFILE_USER_ID)
+                .getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY)).isTrue();
+    }
+
+    @Test
+    public void testSetDefaultGuestRestrictions_dropsPermanentRestrictions() {
+        addFullUser(USER_ID, UserInfo.FLAG_FULL | UserInfo.FLAG_GUEST,
+                UserManager.USER_TYPE_FULL_GUEST);
+        Bundle restrictions = new Bundle();
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            restrictions.putBoolean(restriction, true);
+        }
+        restrictions.putBoolean(UserManager.DISALLOW_FUN, true);
+
+        mUms.setDefaultGuestRestrictions(restrictions);
+
+        Bundle guestRestrictions = mUms.getDefaultGuestRestrictions();
+        for (String restriction : PERMANENT_RESTRICTIONS) {
+            expect.withMessage("getDefaultGuestRestrictions() has %s", restriction)
+                    .that(guestRestrictions.getBoolean(restriction)).isFalse();
+            expect.withMessage("hasBaseUserRestriction(%s) on guest", restriction)
+                    .that(mUms.hasBaseUserRestriction(restriction, USER_ID)).isFalse();
+        }
+        expect.that(guestRestrictions.getBoolean(UserManager.DISALLOW_FUN)).isTrue();
+        expect.that(mUms.hasBaseUserRestriction(UserManager.DISALLOW_FUN, USER_ID)).isTrue();
     }
 
     @Test
@@ -2561,6 +2788,21 @@ public final class UserManagerServiceMockedTest {
         return false;
     }
 
+    private Bundle readRestrictionsFromUserXmlFile(@UserIdInt int userId)
+            throws IOException, XmlPullParserException {
+        try (FileInputStream is = new FileInputStream(getUserXmlFile(userId))) {
+            final TypedXmlPullParser parser = Xml.resolvePullParser(is);
+            int type;
+            while ((type = parser.next()) != XmlPullParser.END_DOCUMENT) {
+                if (type == XmlPullParser.START_TAG
+                        && TAG_RESTRICTIONS.equals(parser.getName())) {
+                    return UserRestrictionsUtils.readRestrictions(parser);
+                }
+            }
+        }
+        return new Bundle();
+    }
+
     private File getUserXmlFile(int userId) {
         File file = new File(mTestDir, USER_INFO_DIR);
         return new File(file, userId + XML_SUFFIX);
@@ -2847,6 +3089,22 @@ public final class UserManagerServiceMockedTest {
         TestUserData userData = new TestUserData(user);
         addUserData(userData);
         return user;
+    }
+
+    /** Unlike with addSecondaryUser(), the user isn't part of profile group 0. */
+    private void addFullUser(@UserIdInt int userId, @UserInfoFlag int flags, String userType) {
+        addUser(new UserInfo(userId, NAME, /* iconPath= */ null, flags, userType));
+    }
+
+    private void addFullUserWithProfile(@UserIdInt int userId, @UserIdInt int profileId) {
+        UserInfo user = new UserInfo(userId, NAME, /* iconPath= */ null, UserInfo.FLAG_FULL,
+                USER_TYPE_FULL_SECONDARY);
+        user.profileGroupId = userId;
+        addUser(user);
+        UserInfo profile = new UserInfo(profileId, NAME, /* iconPath= */ null,
+                UserInfo.FLAG_PROFILE, USER_TYPE_PROFILE_MANAGED);
+        profile.profileGroupId = userId;
+        addUser(profile);
     }
 
     private void addAdminUser(@UserIdInt int userId) {
