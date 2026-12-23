@@ -4160,6 +4160,7 @@ public class UserManagerService extends IUserManager.Stub {
     @Override
     public void setDefaultGuestRestrictions(Bundle restrictions) {
         checkManageUsersPermission("setDefaultGuestRestrictions");
+        restrictions = UserRestrictionsUtils.withoutPermanentRestrictions(restrictions);
         final List<UserInfo> guests = getGuestUsers();
         synchronized (mRestrictionsLock) {
             for (int i = 0; i < guests.size(); i++) {
@@ -4237,13 +4238,20 @@ public class UserManagerService extends IUserManager.Stub {
                 UserHandle.USER_ALL);
         final Bundle local = mDevicePolicyUserRestrictions.getRestrictionsNonNull(userId);
 
-        if (global.isEmpty() && local.isEmpty()) {
+        final boolean microphoneDisallowedPermanently =
+                baseRestrictions.getBoolean(UserManager.DISALLOW_MICROPHONE_PERMANENTLY);
+        if (global.isEmpty() && local.isEmpty() && !microphoneDisallowedPermanently) {
             // Common case first.
             return baseRestrictions;
         }
         final Bundle effective = BundleUtils.clone(baseRestrictions);
         UserRestrictionsUtils.merge(effective, global);
         UserRestrictionsUtils.merge(effective, local);
+        if (microphoneDisallowedPermanently) {
+            // Sensor privacy only covers the current user. This can't be a base restriction since
+            // it isn't persisted and AudioService clears it when switching to the user.
+            effective.putBoolean(UserManager.DISALLOW_RECORD_AUDIO, true);
+        }
 
         return effective;
     }
@@ -4406,6 +4414,10 @@ public class UserManagerService extends IUserManager.Stub {
                     key, userId);
             return;
         }
+        if (value && UserRestrictionsUtils.isPermanentRestriction(key)) {
+            setPermanentUserRestriction(key, userId);
+            return;
+        }
         synchronized (mRestrictionsLock) {
             // Note we can't modify Bundles stored in mBaseUserRestrictions directly, so create
             // a copy.
@@ -4413,6 +4425,49 @@ public class UserManagerService extends IUserManager.Stub {
                     mBaseUserRestrictions.getRestrictions(userId));
             newRestrictions.putBoolean(key, value);
 
+            updateUserRestrictionsInternalLR(newRestrictions, userId);
+        }
+    }
+
+    private static boolean supportsPermanentRestrictions(@Nullable UserInfo user) {
+        return user != null && user.id != UserHandle.USER_SYSTEM && !user.isMain()
+                && !user.isGuest() && !user.isProfile();
+    }
+
+    private void setPermanentUserRestriction(String key, @UserIdInt int userId) {
+        if (!supportsPermanentRestrictions(getUserInfoNoChecks(userId))) {
+            Slogf.w(LOG_TAG, "Cannot set permanent user restriction %s on user %d", key, userId);
+            return;
+        }
+        // Must be set before listing the profiles, since partial profiles aren't listed and inherit
+        // it from the parent once created.
+        addBaseUserRestriction(key, userId);
+        final int[] profileGroupUserIds;
+        synchronized (mUsersLock) {
+            profileGroupUserIds = getProfileIdsLU(userId, /* userType= */ null,
+                    /* enabledOnly= */ false, /* excludeHidden= */ false).toArray();
+        }
+        for (int profileGroupUserId : profileGroupUserIds) {
+            if (profileGroupUserId != userId) {
+                addBaseUserRestriction(key, profileGroupUserId);
+            }
+        }
+        // The write scheduled above is delayed, so a reboot could lose the restriction.
+        synchronized (mPackagesLock) {
+            for (int profileGroupUserId : profileGroupUserIds) {
+                final UserData userData = getUserDataNoChecks(profileGroupUserId);
+                if (userData != null) {
+                    writeUserLP(userData);
+                }
+            }
+        }
+    }
+
+    private void addBaseUserRestriction(String key, @UserIdInt int userId) {
+        synchronized (mRestrictionsLock) {
+            final Bundle newRestrictions = BundleUtils.clone(
+                    mBaseUserRestrictions.getRestrictions(userId));
+            newRestrictions.putBoolean(key, true);
             updateUserRestrictionsInternalLR(newRestrictions, userId);
         }
     }
@@ -4440,7 +4495,10 @@ public class UserManagerService extends IUserManager.Stub {
             Preconditions.checkState(mCachedEffectiveUserRestrictions.getRestrictions(userId)
                     != newBaseRestrictions);
 
-            if (mBaseUserRestrictions.updateRestrictions(userId, new Bundle(newBaseRestrictions))) {
+            final Bundle retainedBaseRestrictions = new Bundle(newBaseRestrictions);
+            UserRestrictionsUtils.retainPermanentRestrictions(prevBaseRestrictions,
+                    retainedBaseRestrictions);
+            if (mBaseUserRestrictions.updateRestrictions(userId, retainedBaseRestrictions)) {
                 scheduleWriteUser(userId);
             }
         }
@@ -6956,6 +7014,20 @@ public class UserManagerService extends IUserManager.Stub {
 
             userInfo.partial = false;
             UserManager.invalidateCacheOnUserListChange();
+
+            if (isProfile && parentId != UserHandle.USER_NULL) {
+                // Must be done after clearing partial, see setPermanentUserRestriction().
+                synchronized (mRestrictionsLock) {
+                    final Bundle profileRestrictions = BundleUtils.clone(
+                            mBaseUserRestrictions.getRestrictions(userId));
+                    UserRestrictionsUtils.retainPermanentRestrictions(
+                            mBaseUserRestrictions.getRestrictions(parentId), profileRestrictions);
+                    if (!UserRestrictionsUtils.areEqual(
+                            mBaseUserRestrictions.getRestrictions(userId), profileRestrictions)) {
+                        updateUserRestrictionsInternalLR(profileRestrictions, userId);
+                    }
+                }
+            }
 
             synchronized (mPackagesLock) {
                 writeUserLP(userData);
