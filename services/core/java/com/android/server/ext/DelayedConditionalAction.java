@@ -46,6 +46,12 @@ public abstract class DelayedConditionalAction {
                 return;
             }
 
+            // canceling an alarm doesn't retract a call that was already posted to the handler
+            if (!alarmScheduled || SystemClock.elapsedRealtime() < triggerAt) {
+                Slog.d(TAG, "alarm is outdated, returning");
+                return;
+            }
+
             alarmTriggered();
         };
     }
@@ -61,6 +67,7 @@ public abstract class DelayedConditionalAction {
     }
 
     private boolean alarmScheduled;
+    private long triggerAt;
 
     protected final void update() {
         final String TAG = getLogTag();
@@ -98,7 +105,7 @@ public abstract class DelayedConditionalAction {
             return;
         }
 
-        final long triggerAt = current + delayMillis;
+        triggerAt = current + delayMillis;
 
         alarmManager.setExact(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt,
                     getClass().getName(), alarmListener, handler);
