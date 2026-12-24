@@ -21,15 +21,15 @@ import com.android.compose.animation.scene.UserAction
 import com.android.compose.animation.scene.UserActionResult
 import com.android.systemui.communal.domain.interactor.CommunalInteractor
 import com.android.systemui.deviceentry.domain.interactor.DeviceEntryInteractor
+import com.android.systemui.keyguard.KeyguardViewMediator
 import com.android.systemui.scene.shared.model.Overlays
 import com.android.systemui.scene.shared.model.Scenes
+import com.android.systemui.scene.ui.viewmodel.SceneContainerArea
 import com.android.systemui.scene.ui.viewmodel.UserActionsViewModel
 import com.android.systemui.shade.domain.interactor.ShadeInteractor
 import com.android.systemui.shade.domain.interactor.ShadeModeInteractor
 import com.android.systemui.shade.shared.model.ShadeMode
-import com.android.systemui.shade.ui.viewmodel.dualShadeActions
-import com.android.systemui.shade.ui.viewmodel.singleShadeActions
-import com.android.systemui.shade.ui.viewmodel.splitShadeActions
+import com.android.systemui.shared.settings.data.repository.SecureSettingsRepository
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -46,6 +46,7 @@ constructor(
     private val communalInteractor: CommunalInteractor,
     private val shadeInteractor: ShadeInteractor,
     private val shadeModeInteractor: ShadeModeInteractor,
+    private val secureSettingsRepository: SecureSettingsRepository,
 ) : UserActionsViewModel() {
 
     override suspend fun hydrateActions(setActions: (Map<UserAction, UserActionResult>) -> Unit) {
@@ -59,7 +60,17 @@ constructor(
                     deviceEntryInteractor.isUnlocked,
                     communalInteractor.isCommunalAvailable,
                     shadeModeInteractor.shadeModeFlow,
-                ) { isDeviceUnlocked, isCommunalAvailable, _ ->
+                    shadeInteractor.isQsEnabled,
+                    secureSettingsRepository.boolSetting(
+                        KeyguardViewMediator.LOCKSCREEN_DISABLE_QS_SETTING,
+                        defaultValue = false,
+                    ),
+                ) {
+                    isDeviceUnlocked,
+                    isCommunalAvailable,
+                    shadeMode,
+                    isQsEnabled,
+                    isQsOffOnLockscreen ->
                     buildList {
                             if (isCommunalAvailable) {
                                 add(Swipe.Start to Scenes.Communal)
@@ -72,8 +83,29 @@ constructor(
                             }
 
                             // Graphium: a swipe down on the lock screen does not open the
-                            // notification centre or the quick settings. Cocoon has the
-                            // notifications, and they are seen after unlocking.
+                            // notification centre. Cocoon has the notifications, and they are
+                            // seen after unlocking. A swipe down on the end half of the screen
+                            // (the right half) opens quick settings, unless the user turned
+                            // them off on the lock screen. The split shade has both in one, so
+                            // it stays closed.
+                            val quickSettings =
+                                when (shadeMode) {
+                                    ShadeMode.Single -> UserActionResult(Scenes.QuickSettings)
+                                    ShadeMode.Dual ->
+                                        UserActionResult(Overlays.QuickSettingsShade)
+                                    ShadeMode.Split -> null
+                                }
+                            if (quickSettings != null && isQsEnabled && !isQsOffOnLockscreen) {
+                                // The top edge is a source of its own, so it is added too
+                                add(
+                                    Swipe.Down(fromSource = SceneContainerArea.EndHalf) to
+                                        quickSettings
+                                )
+                                add(
+                                    Swipe.Down(fromSource = SceneContainerArea.TopEdgeEndHalf) to
+                                        quickSettings
+                                )
+                            }
                         }
                         .associate { it }
                 }
