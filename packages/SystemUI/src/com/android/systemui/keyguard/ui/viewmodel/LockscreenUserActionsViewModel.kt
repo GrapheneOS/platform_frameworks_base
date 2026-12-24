@@ -92,7 +92,7 @@ constructor(
                                 when (shadeMode) {
                                     ShadeMode.Single -> UserActionResult(Scenes.QuickSettings)
                                     ShadeMode.Dual ->
-                                        UserActionResult(Overlays.QuickSettingsShade)
+                                        UserActionResult.ShowOverlay(Overlays.QuickSettingsShade)
                                     ShadeMode.Split -> null
                                 }
                             if (quickSettings != null && isQsEnabled && !isQsOffOnLockscreen) {
