@@ -46,6 +46,8 @@ import org.mockito.ArgumentMatchers.anyInt
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
 import org.mockito.Mock
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.MockitoAnnotations
 
@@ -218,6 +220,29 @@ class SimBouncerInteractorTest : SysuiTestCase() {
                 eq(portIndex),
                 ArgumentMatchers.any(),
             )
+    }
+
+    @Test
+    fun disableEsim_usesSubscriptionCard() = testScope.runTest {
+        val portIndex = 1
+        val cardId = 2
+        val cardEuiccManager = mock(EuiccManager::class.java)
+        whenever(euiccManager.createForCardId(cardId)).thenReturn(cardEuiccManager)
+        bouncerSimRepository.setActiveSubscriptionInfo(
+            SubscriptionInfo.Builder().setPortIndex(portIndex).setCardId(cardId).build()
+        )
+
+        underTest.disableEsim()
+        runCurrent()
+
+        verify(cardEuiccManager)
+            .switchToSubscription(
+                eq(INVALID_SUBSCRIPTION_ID),
+                eq(portIndex),
+                ArgumentMatchers.any(),
+            )
+        verify(euiccManager, never())
+            .switchToSubscription(anyInt(), anyInt(), ArgumentMatchers.any())
     }
 
     @Test
