@@ -18,6 +18,8 @@ package com.android.systemui.bouncer.ui.viewmodel
 
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
+import android.provider.Settings
+import android.telephony.SubscriptionManager.INVALID_SUBSCRIPTION_ID
 import android.view.KeyEvent.KEYCODE_0
 import android.view.KeyEvent.KEYCODE_4
 import android.view.KeyEvent.KEYCODE_A
@@ -253,6 +255,40 @@ class PinBouncerViewModelTest : SysuiTestCase() {
 
             assertThat(fakeSimBouncerRepository.simPukInputModel.enteredSimPuk).isNull()
             assertThat(fakeSimBouncerRepository.simPukInputModel.enteredSimPin).isNull()
+        }
+
+    @Test
+    fun simBouncerViewModel_subIdChanges_regeneratesScrambledLayout() =
+        kosmos.runTest {
+            Settings.Secure.putStringForUser(
+                context.contentResolver,
+                Settings.Secure.SCRAMBLE_SIM_PIN_LAYOUT,
+                "1",
+                selectedUserInteractor.getSelectedUserId(),
+            )
+            fakeSimBouncerRepository.setSubscriptionId(1)
+            val underTest =
+                pinBouncerViewModelFactory.create(
+                    isInputEnabled = { true },
+                    onIntentionalUserInput = {},
+                    authenticationMethod = AuthenticationMethodModel.Sim,
+                    bouncerHapticPlayer = bouncerHapticPlayer,
+                )
+            underTest.activateIn(testScope)
+            val firstSimDigitMap = underTest.digitMap
+
+            fakeSimBouncerRepository.setSubscriptionId(INVALID_SUBSCRIPTION_ID)
+            runCurrent()
+            fakeSimBouncerRepository.setSubscriptionId(1)
+            runCurrent()
+
+            assertThat(underTest.digitMap).isSameInstanceAs(firstSimDigitMap)
+
+            fakeSimBouncerRepository.setSubscriptionId(2)
+            runCurrent()
+
+            assertThat(underTest.digitMap.sorted()).isEqualTo((0..9).toList())
+            assertThat(underTest.digitMap).isNotEqualTo(firstSimDigitMap)
         }
 
     private fun PinBouncerViewModel.inputPin(digits: IntArray) {
