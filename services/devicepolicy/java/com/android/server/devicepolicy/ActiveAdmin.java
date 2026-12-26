@@ -70,6 +70,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 class ActiveAdmin {
@@ -122,6 +123,8 @@ class ActiveAdmin {
     private static final String TAG_PROVIDER = "provider";
     private static final String TAG_PACKAGE_LIST_ITEM = "item";
     private static final String TAG_KEEP_UNINSTALLED_PACKAGES = "keep-uninstalled-packages";
+    private static final String TAG_TRUSTED_INSTALLERS = "trusted-installers";
+    private static final String TAG_TRUSTED_INSTALLER = "trusted-installer";
     private static final String TAG_USER_RESTRICTIONS = "user-restrictions";
     private static final String TAG_DEFAULT_ENABLED_USER_RESTRICTIONS =
             "default-enabled-user-restrictions";
@@ -173,6 +176,9 @@ class ActiveAdmin {
     private static final String TAG_MTE_POLICY = "mte-policy";
     private static final String TAG_MANAGED_SUBSCRIPTIONS_POLICY = "managed_subscriptions_policy";
     private static final String ATTR_VALUE = "value";
+    private static final String ATTR_PACKAGE_NAME = "package-name";
+    private static final String ATTR_CERTIFICATE_SHA256 = "certificate-sha256";
+    private static final Pattern CERTIFICATE_SHA256_PATTERN = Pattern.compile("[0-9a-f]{64}");
     private static final String ATTR_LAST_NETWORK_LOGGING_NOTIFICATION = "last-notification";
     private static final String ATTR_NUM_NETWORK_LOGGING_NOTIFICATIONS = "num-notifications";
     private static final String ATTR_PACKAGE_POLICY_MODE = "package-policy-type";
@@ -270,6 +276,12 @@ class ActiveAdmin {
 
     // List of package names to keep cached.
     List<String> keepUninstalledPackages;
+
+    // Third-party installer packages whose PackageInstaller session installs are exempt from
+    // unknown sources restrictions in this admin's user, mapped to the lowercase hex SHA-256
+    // digest of the signing certificate that the package must have. Only set by the work profile
+    // manager while it provisions a managed profile.
+    ArrayMap<String, String> trustedInstallers;
 
     // List of packages for which the user cannot invoke "clear data" or "force stop".
     List<String> protectedPackages;
@@ -547,6 +559,7 @@ class ActiveAdmin {
         writePackageListToXml(
                 out, TAG_PERMITTED_NOTIFICATION_LISTENERS, permittedNotificationListeners);
         writePackageListToXml(out, TAG_KEEP_UNINSTALLED_PACKAGES, keepUninstalledPackages);
+        writeTrustedInstallersToXml(out);
         writePackageListToXml(out, TAG_METERED_DATA_DISABLED_PACKAGES, meteredDisabledPackages);
         writePackageListToXml(out, TAG_PROTECTED_PACKAGES, protectedPackages);
         writePackageListToXml(out, TAG_SUSPENDED_PACKAGES, suspendedPackages);
@@ -721,6 +734,20 @@ class ActiveAdmin {
         writeAttributeValuesToXml(out, outerTag, TAG_PACKAGE_LIST_ITEM, packageList);
     }
 
+    private void writeTrustedInstallersToXml(TypedXmlSerializer out) throws IOException {
+        if (trustedInstallers == null) {
+            return;
+        }
+        out.startTag(null, TAG_TRUSTED_INSTALLERS);
+        for (int i = 0; i < trustedInstallers.size(); ++i) {
+            out.startTag(null, TAG_TRUSTED_INSTALLER);
+            out.attribute(null, ATTR_PACKAGE_NAME, trustedInstallers.keyAt(i));
+            out.attribute(null, ATTR_CERTIFICATE_SHA256, trustedInstallers.valueAt(i));
+            out.endTag(null, TAG_TRUSTED_INSTALLER);
+        }
+        out.endTag(null, TAG_TRUSTED_INSTALLERS);
+    }
+
     void writeAttributeValueToXml(TypedXmlSerializer out, String tag, String value)
             throws IOException {
         out.startTag(null, tag);
@@ -855,6 +882,8 @@ class ActiveAdmin {
                 permittedNotificationListeners = readPackageList(parser, tag);
             } else if (TAG_KEEP_UNINSTALLED_PACKAGES.equals(tag)) {
                 keepUninstalledPackages = readPackageList(parser, tag);
+            } else if (TAG_TRUSTED_INSTALLERS.equals(tag)) {
+                trustedInstallers = readTrustedInstallers(parser);
             } else if (TAG_METERED_DATA_DISABLED_PACKAGES.equals(tag)) {
                 meteredDisabledPackages = readPackageList(parser, tag);
             } else if (TAG_PROTECTED_PACKAGES.equals(tag)) {
@@ -1025,6 +1054,33 @@ class ActiveAdmin {
                         .map(ssid -> WifiSsid.fromBytes(ssid.getBytes(StandardCharsets.UTF_8)))
                         .collect(Collectors.toList());
         return ssids;
+    }
+
+    private ArrayMap<String, String> readTrustedInstallers(TypedXmlPullParser parser)
+            throws XmlPullParserException, IOException {
+        ArrayMap<String, String> result = new ArrayMap<>();
+        int outerDepth = parser.getDepth();
+        int type;
+        while ((type = parser.next()) != TypedXmlPullParser.END_DOCUMENT
+                && (type != TypedXmlPullParser.END_TAG || parser.getDepth() > outerDepth)) {
+            if (type == TypedXmlPullParser.END_TAG || type == TypedXmlPullParser.TEXT) {
+                continue;
+            }
+            String tag = parser.getName();
+            if (!TAG_TRUSTED_INSTALLER.equals(tag)) {
+                Slogf.w(LOG_TAG, "Unknown tag under %s: %s", TAG_TRUSTED_INSTALLERS, tag);
+                continue;
+            }
+            String packageName = parser.getAttributeValue(null, ATTR_PACKAGE_NAME);
+            String certificateSha256 = parser.getAttributeValue(null, ATTR_CERTIFICATE_SHA256);
+            if (packageName == null || certificateSha256 == null
+                    || !CERTIFICATE_SHA256_PATTERN.matcher(certificateSha256).matches()) {
+                Slogf.w(LOG_TAG, "Invalid %s entry", TAG_TRUSTED_INSTALLER);
+                continue;
+            }
+            result.put(packageName, certificateSha256);
+        }
+        return result;
     }
 
     private List<String> readPackageList(TypedXmlPullParser parser, String tag)
@@ -1326,6 +1382,11 @@ class ActiveAdmin {
         if (keepUninstalledPackages != null) {
             pw.print("keepUninstalledPackages=");
             pw.println(keepUninstalledPackages);
+        }
+
+        if (trustedInstallers != null) {
+            pw.print("trustedInstallers=");
+            pw.println(trustedInstallers);
         }
 
         if (meteredDisabledPackages != null) {
