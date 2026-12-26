@@ -18,6 +18,7 @@ public class PackageHooksRegistry {
             case PackageId.G_EUICC_LPA_NAME -> new EuiccGoogleHooks.ParsingHooks();
             case PackageId.PIXEL_CAMERA_SERVICES_NAME -> new PixelCameraServicesHooks.ParsingHooks();
             case PackageId.PIXEL_HEALTH_NAME -> new PixelHealthHooks.ParsingHooks();
+            case PackageId.PIXEL_MODEM_SERVICE_NAME -> new PixelModemServiceParsingHooks();
             default -> PackageParsingHooks.DEFAULT;
         };
     }
