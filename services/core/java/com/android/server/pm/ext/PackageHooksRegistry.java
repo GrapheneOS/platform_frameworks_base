@@ -33,6 +33,7 @@ public class PackageHooksRegistry {
             case PackageId.G_EUICC_LPA -> new EuiccGoogleHooks();
             case PackageId.PIXEL_CAMERA_SERVICES -> new PixelCameraServicesHooks();
             case PackageId.PIXEL_HEALTH -> new PixelHealthHooks();
+            case PackageId.G_DIALER -> new GDialerHooks();
             default -> PackageHooks.DEFAULT;
         };
     }

@@ -64,4 +64,8 @@ public interface PackageId {
 
     @Hide String MOTO_CAMERA_NAME = "com.motorola.camera5";
     @Hide int MOTO_CAMERA = 18;
+
+    // "Phone by Google"
+    @Hide String G_DIALER_NAME = "com.google.android.dialer";
+    @Hide int G_DIALER = 19;
 }
