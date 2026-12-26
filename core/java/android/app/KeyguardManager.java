@@ -1416,7 +1416,7 @@ public class KeyguardManager {
             }
             try {
                 mTrustManager.registerDeviceLockedStateListener(mIDeviceLockedStateListener,
-                        mContext.getDeviceId());
+                        mContext.getUserId(), mContext.getDeviceId());
             } catch (RemoteException re) {
                 Log.d(TAG, "TrustManager service died", re);
             }

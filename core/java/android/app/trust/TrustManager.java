@@ -261,15 +261,15 @@ public class TrustManager {
     }
 
     /**
-     * Registers a listener for device lock state events.
+     * Registers a listener for device lock state events of the user.
      *
      * Requires the {@link android.Manifest.permission#SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE}
      * permission.
      */
     public void registerDeviceLockedStateListener(final IDeviceLockedStateListener listener,
-            int deviceId) {
+            int userId, int deviceId) {
         try {
-            mService.registerDeviceLockedStateListener(listener, deviceId);
+            mService.registerDeviceLockedStateListener(listener, userId, deviceId);
         } catch (RemoteException e) {
             throw e.rethrowFromSystemServer();
         }

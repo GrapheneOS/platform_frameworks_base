@@ -69,6 +69,7 @@ import android.hardware.biometrics.SensorProperties;
 import android.hardware.face.FaceManager;
 import android.hardware.face.FaceSensorProperties;
 import android.hardware.fingerprint.FingerprintManager;
+import android.os.Binder;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -97,6 +98,7 @@ import android.view.WindowManagerGlobal;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.android.internal.infra.AndroidFuture;
+import com.android.internal.policy.IDeviceLockedStateListener;
 import com.android.internal.widget.LockPatternUtils;
 import com.android.internal.widget.LockPatternUtils.StrongAuthTracker;
 import com.android.internal.widget.LockPatternUtils.StrongAuthTracker.StrongAuthFlags;
@@ -864,6 +866,54 @@ public class TrustManagerServiceTest {
         mTrustManager.reportEnabledTrustAgentsChanged(TEST_VISIBLE_BACKGROUND_USER_ID);
         mService.waitForIdle();
         assertThat(mService.isDeviceLockedInner(TEST_VISIBLE_BACKGROUND_USER_ID)).isTrue();
+    }
+
+    @Test
+    public void testDeviceLockedStateListener_notifiedOnlyForItsUser() throws RemoteException {
+        IDeviceLockedStateListener listener = registerDeviceLockedStateListener(TEST_USER_ID);
+        IDeviceLockedStateListener otherUserListener =
+                registerDeviceLockedStateListener(UserHandle.myUserId());
+        mService.onUserSwitching(null, new SystemService.TargetUser(TEST_USER));
+
+        when(mWindowManager.isKeyguardLocked()).thenReturn(false);
+        mTrustManager.reportKeyguardShowingChanged();
+        verify(listener).onDeviceLockedStateChanged(false);
+
+        when(mWindowManager.isKeyguardLocked()).thenReturn(true);
+        mTrustManager.reportKeyguardShowingChanged();
+        verify(listener).onDeviceLockedStateChanged(true);
+
+        verify(otherUserListener, never()).onDeviceLockedStateChanged(anyBoolean());
+    }
+
+    @Test
+    public void testDeviceLockedStateListener_profileWithUnifiedChallenge_notifiedWithParent()
+            throws Exception {
+        // Mocks can't be changed while the handler thread uses them.
+        mService.waitForIdle();
+        setupMocksForProfile(/* unifiedChallenge= */ true);
+        IDeviceLockedStateListener listener = registerDeviceLockedStateListener(PROFILE_USER_ID);
+
+        when(mWindowManager.isKeyguardLocked()).thenReturn(false);
+        mTrustManager.reportKeyguardShowingChanged();
+        verify(listener).onDeviceLockedStateChanged(false);
+
+        when(mWindowManager.isKeyguardLocked()).thenReturn(true);
+        mTrustManager.reportKeyguardShowingChanged();
+        verify(listener).onDeviceLockedStateChanged(true);
+    }
+
+    private IDeviceLockedStateListener registerDeviceLockedStateListener(int userId)
+            throws RemoteException {
+        mService.waitForIdle();
+        doAnswer(invocation -> invocation.getArgument(2)).when(
+                () -> ActivityManager.handleIncomingUser(anyInt(), anyInt(), anyInt(),
+                        anyBoolean(), anyBoolean(), any(), any()));
+        IDeviceLockedStateListener listener = mock(IDeviceLockedStateListener.class);
+        when(listener.asBinder()).thenReturn(new Binder());
+        mTrustManager.registerDeviceLockedStateListener(listener, userId,
+                Context.DEVICE_ID_DEFAULT);
+        return listener;
     }
 
     private void setupVisibleBackgroundUser(boolean visible, boolean unlocked) {
