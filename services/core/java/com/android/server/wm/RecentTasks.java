@@ -63,6 +63,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ParceledListSlice;
 import android.content.pm.UserInfo;
 import android.content.res.Resources;
+import android.ext.settings.ExtSettings;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Environment;
@@ -568,8 +569,9 @@ class RecentTasks {
                 return;
             }
             boolean needsClearOnBoot = false;
-            if (Flags.enableFreshStartOnReboot() && mService.mContext.getResources().getBoolean(
-                    com.android.internal.R.bool.config_freshStartOnReboot)) {
+            if ((Flags.enableFreshStartOnReboot() && mService.mContext.getResources().getBoolean(
+                    com.android.internal.R.bool.config_freshStartOnReboot))
+                    || isClearRecentsOnRebootEnabled(userId)) {
                 synchronized (mService.mGlobalLock) {
                     needsClearOnBoot = !mUsersClearedOnBoot.get(userId);
                     if (needsClearOnBoot) {
@@ -595,7 +597,21 @@ class RecentTasks {
                 restoreRecentTasks(userId, persistedTaskIds, taskFiles);
             }
             userLoaded.set(true);
+            if (needsClearOnBoot) {
+                // Task snapshots aren't cleared with the persistent storage. Run a TaskPersister
+                // cleanup pass to remove them now rather than after the next task is persisted.
+                // It only covers users with loaded recents, so this has to happen after
+                // userLoaded is set.
+                synchronized (mService.mGlobalLock) {
+                    notifyTaskPersisterLocked(null, false);
+                }
+            }
         }
+    }
+
+    @VisibleForTesting
+    boolean isClearRecentsOnRebootEnabled(int userId) {
+        return ExtSettings.CLEAR_RECENTS_ON_REBOOT.get(mService.mContext, userId);
     }
 
     /** Restores recent tasks from raw data. */
