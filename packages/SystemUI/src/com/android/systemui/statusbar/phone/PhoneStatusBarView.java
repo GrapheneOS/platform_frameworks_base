@@ -72,6 +72,7 @@ public class PhoneStatusBarView extends FrameLayout {
     private int mDensity;
     private float mFontScale;
     private StatusBarLongPressGestureDetector mStatusBarLongPressGestureDetector;
+    private final Rect mTmpBounds = new Rect();
     private final Region mTouchableRegion = Region.obtain();
 
     /**
@@ -109,6 +110,27 @@ public class PhoneStatusBarView extends FrameLayout {
     void init(StatusBarUserChipViewModel viewModel) {
         StatusBarUserSwitcherContainer container = findViewById(R.id.user_switcher_container);
         StatusBarUserChipViewBinder.bind(container, viewModel);
+    }
+
+    /** Returns whether a screen coordinate is on the background between the status bar contents. */
+    public boolean isOnEmptySpace(int x, int y) {
+        if (mIsStatusBarInteractiveSupplier != null
+                && !mIsStatusBarInteractiveSupplier.getAsBoolean()) {
+            return false;
+        }
+        getBoundsOnScreen(mTmpBounds);
+        return mTmpBounds.contains(x, y) && mTouchableRegion.contains(x, y)
+                && !containsPoint(findViewById(R.id.status_bar_start_side_content), x, y)
+                && !containsPoint(findViewById(R.id.status_bar_end_side_content), x, y)
+                && !containsPoint(mCutoutSpace, x, y);
+    }
+
+    private boolean containsPoint(View child, int x, int y) {
+        if (child == null || !child.isShown()) {
+            return false;
+        }
+        child.getBoundsOnScreen(mTmpBounds);
+        return mTmpBounds.contains(x, y);
     }
 
     /** Updates the status bar's touchable region. */

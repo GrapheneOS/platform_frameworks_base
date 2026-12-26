@@ -4540,10 +4540,8 @@
     <!-- Whether device supports double tap to wake -->
     <bool name="config_supportDoubleTapWake">false</bool>
 
-    <!-- Whether device supports double tap to sleep. This will allow the user to enable/disable
-         double tap gestures in non-action areas in the lock screen and launcher workspace to go to
-         sleep. -->
-    <bool name="config_supportDoubleTapSleep">false</bool>
+    <!-- Whether to offer double tap to sleep on the home screen, lock screen and status bar. -->
+    <bool name="config_supportDoubleTapSleep">true</bool>
 
     <!-- The RadioAccessFamilies supported by the device.
          Empty is viewed as "all".  Only used on devices which

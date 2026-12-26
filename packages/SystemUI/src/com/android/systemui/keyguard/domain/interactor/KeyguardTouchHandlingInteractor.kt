@@ -25,12 +25,16 @@ import android.graphics.Rect
 import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityManager
 import androidx.annotation.VisibleForTesting
 import com.android.app.tracing.coroutines.launchTraced as launch
 import com.android.internal.logging.UiEvent
 import com.android.internal.logging.UiEventLogger
 import com.android.systemui.Flags.doubleTapToSleep
+import com.android.systemui.accessibility.domain.interactor.AccessibilityInteractor
+import com.android.systemui.biometrics.UdfpsUtils
+import com.android.systemui.biometrics.domain.interactor.UdfpsOverlayInteractor
 import com.android.systemui.broadcast.BroadcastDispatcher
 import com.android.systemui.dagger.SysUISingleton
 import com.android.systemui.dagger.qualifiers.Application
@@ -80,6 +84,8 @@ constructor(
     private val logger: UiEventLogger,
     broadcastDispatcher: BroadcastDispatcher,
     private val accessibilityManager: AccessibilityManagerWrapper,
+    accessibilityInteractor: AccessibilityInteractor,
+    private val udfpsOverlayInteractor: UdfpsOverlayInteractor,
     private val statusBarKeyguardViewManager: StatusBarKeyguardViewManager,
     private val pulsingGestureListener: PulsingGestureListener,
     private val faceAuthInteractor: DeviceEntryFaceAuthInteractor,
@@ -92,6 +98,7 @@ constructor(
     private val wallpaperFocalAreaInteractor: WallpaperFocalAreaInteractor,
     secureLockDeviceInteractor: Lazy<SecureLockDeviceInteractor>,
 ) {
+    private val udfpsUtils = UdfpsUtils()
     private val _udfpsAccessibilityOverlayBounds: MutableStateFlow<Rect?> = MutableStateFlow(null)
 
     /** Bounds of the UDFPS accessibility overlay */
@@ -128,22 +135,33 @@ constructor(
 
     /** Whether the double tap handling handling feature should be enabled. */
     val isDoubleTapHandlingEnabled: StateFlow<Boolean> =
-        if (isDoubleTapFeatureEnabled()) {
+        if (
+                context.resources.getBoolean(
+                    com.android.internal.R.bool.config_supportDoubleTapSleep
+                )
+            ) {
                 combine(
-                    transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
-                    repository.isQuickSettingsVisible,
-                    isDoubleTapSettingEnabled(),
-                    secureLockDeviceInteractor.get().isSecureLockDeviceEnabled,
-                ) {
-                    isFullyTransitionedToLockScreen,
-                    isQuickSettingsVisible,
-                    isDoubleTapSettingEnabled,
-                    isSecureLockDeviceEnabled ->
-                    isFullyTransitionedToLockScreen == 1f &&
-                        !isQuickSettingsVisible &&
-                        isDoubleTapSettingEnabled &&
-                        !isSecureLockDeviceEnabled
-                }
+                        transitionInteractor.transitionValue(KeyguardState.LOCKSCREEN),
+                        repository.isQuickSettingsVisible,
+                        isDoubleTapSettingEnabled(),
+                        repository.isDozing,
+                        secureLockDeviceInteractor.get().isSecureLockDeviceEnabled,
+                    ) {
+                        isFullyTransitionedToLockScreen,
+                        isQuickSettingsVisible,
+                        isDoubleTapSettingEnabled,
+                        isDozing,
+                        isSecureLockDeviceEnabled ->
+                        isFullyTransitionedToLockScreen == 1f &&
+                            !isQuickSettingsVisible &&
+                            isDoubleTapSettingEnabled &&
+                            !isDozing &&
+                            !isSecureLockDeviceEnabled
+                    }
+                    .combine(accessibilityInteractor.isTouchExplorationEnabled) { enabled, exploring
+                        ->
+                        enabled && !exploring
+                    }
             } else {
                 flowOf(false)
             }
@@ -261,9 +279,17 @@ constructor(
         }
     }
 
+    fun isDoubleTapTouchAllowed(event: MotionEvent): Boolean =
+        !udfpsUtils.isWithinSensorArea(0, event, udfpsOverlayInteractor.udfpsOverlayParams.value)
+
     /** Notifies that the lockscreen has been double tapped. */
     fun onDoubleTap(x: Float? = null, y: Float? = null) {
-        if (isDoubleTapHandlingEnabled.value) {
+        if (
+            isDoubleTapHandlingEnabled.value &&
+                isDeviceAwake() &&
+                !repository.isDozing.value &&
+                !statusBarKeyguardViewManager.isBouncerShowing
+        ) {
             if (x != null && y != null) {
                 repository.setLastDoubleTapToSleepPosition(Point(x.roundToInt(), y.roundToInt()))
             }
@@ -279,7 +305,20 @@ constructor(
     }
 
     private fun isDoubleTapSettingEnabled(): Flow<Boolean> {
-        return secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP)
+        if (!doubleTapToSleep()) {
+            return secureSettingsRepository.boolSetting(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN
+            )
+        }
+        return combine(
+            secureSettingsRepository.intSetting(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN,
+                -1,
+            ),
+            secureSettingsRepository.boolSetting(Settings.Secure.DOUBLE_TAP_TO_SLEEP),
+        ) { lockScreen, legacy ->
+            if (lockScreen == -1) legacy else lockScreen == 1
+        }
     }
 
     private fun showSettings() {
@@ -288,11 +327,6 @@ constructor(
 
     private fun isLongPressFeatureEnabled(): Boolean {
         return context.resources.getBoolean(R.bool.long_press_keyguard_customize_lockscreen_enabled)
-    }
-
-    private fun isDoubleTapFeatureEnabled(): Boolean {
-        return doubleTapToSleep() &&
-            context.resources.getBoolean(com.android.internal.R.bool.config_supportDoubleTapSleep)
     }
 
     /** Updates application state to ask to show the menu. */

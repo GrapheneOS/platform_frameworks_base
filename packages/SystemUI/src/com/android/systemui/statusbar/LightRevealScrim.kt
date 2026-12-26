@@ -338,11 +338,10 @@ constructor(
     var revealEffect: LightRevealEffect = LiftReveal
         set(value) {
             if (field != value) {
-                field = value
-
-                if (doubleTapToSleep()) {
+                if (doubleTapToSleep() || field is DoubleTapReveal) {
                     startColorAlpha = 0f
                 }
+                field = value
                 revealEffect.setRevealAmountOnScrim(revealAmount, this)
                 scrimLogger?.d(TAG, "revealEffect", "$value on $logString")
                 invalidate()

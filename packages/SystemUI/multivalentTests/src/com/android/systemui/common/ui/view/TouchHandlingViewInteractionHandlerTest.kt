@@ -18,6 +18,7 @@
 package com.android.systemui.common.ui.view
 
 import android.testing.TestableLooper
+import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -171,7 +172,7 @@ class TouchHandlingViewInteractionHandlerTest : SysuiTestCase() {
         verify(onDoubleTapDetected).invoke(anyInt(), anyInt())
         assertThat(delayedRunnable).isNull()
         verify(onLongPressDetected, never()).invoke(anyInt(), anyInt())
-        verify(onSingleTapDetected, times(2)).invoke(anyInt(), anyInt())
+        verify(onSingleTapDetected).invoke(anyInt(), anyInt())
     }
 
     @Test
@@ -294,6 +295,31 @@ class TouchHandlingViewInteractionHandlerTest : SysuiTestCase() {
     }
 
     @Test
+    fun secondTapDraggedOutAndBackDoesNotSleep() = runTest {
+        val farX = 123f + ViewConfiguration.get(context).scaledTouchSlop + 1
+        dispatchTouchEvents(
+            MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(0, 10, MotionEvent.ACTION_UP, 123f, 456f, 0),
+            MotionEvent.obtain(100, 100, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(100, 110, MotionEvent.ACTION_MOVE, farX, 456f, 0),
+            MotionEvent.obtain(100, 120, MotionEvent.ACTION_UP, 123f, 456f, 0),
+        )
+        verify(onDoubleTapDetected, never()).invoke(anyInt(), anyInt())
+    }
+
+    @Test
+    fun firstTapOnExcludedAreaDoesNotStartDoubleTap() = runTest {
+        underTest.isDoubleTapTouchAllowed = { it.x > 123f }
+        dispatchTouchEvents(
+            MotionEvent.obtain(0, 0, MotionEvent.ACTION_DOWN, 123f, 456f, 0),
+            MotionEvent.obtain(0, 10, MotionEvent.ACTION_UP, 123f, 456f, 0),
+            MotionEvent.obtain(100, 100, MotionEvent.ACTION_DOWN, 124f, 456f, 0),
+            MotionEvent.obtain(100, 110, MotionEvent.ACTION_UP, 124f, 456f, 0),
+        )
+        verify(onDoubleTapDetected, never()).invoke(anyInt(), anyInt())
+    }
+
+    @Test
     fun doubleTapOutOfAllowableSlop() = runTest {
         val secondTapTime = ViewConfiguration.getDoubleTapTimeout() - 1L
         val scaledDoubleTapSlop = ViewConfiguration.get(context).scaledDoubleTapSlop
@@ -325,6 +351,9 @@ class TouchHandlingViewInteractionHandlerTest : SysuiTestCase() {
     }
 
     private fun dispatchTouchEvents(vararg events: MotionEvent) {
-        events.forEach { event -> underTest.onTouchEvent(event) }
+        events.forEach { event ->
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            underTest.onTouchEvent(event)
+        }
     }
 }

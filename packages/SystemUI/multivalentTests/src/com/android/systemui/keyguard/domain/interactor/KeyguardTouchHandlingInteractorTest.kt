@@ -31,6 +31,9 @@ import com.android.internal.logging.testing.UiEventLoggerFake
 import com.android.internal.logging.uiEventLogger
 import com.android.systemui.Flags.FLAG_DOUBLE_TAP_TO_SLEEP
 import com.android.systemui.SysuiTestCase
+import com.android.systemui.accessibility.data.repository.fakeAccessibilityRepository
+import com.android.systemui.accessibility.domain.interactor.accessibilityInteractor
+import com.android.systemui.biometrics.domain.interactor.udfpsOverlayInteractor
 import com.android.systemui.coroutines.collectLastValue
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryFaceAuthInteractor
 import com.android.systemui.deviceentry.domain.interactor.deviceEntryInteractor
@@ -382,6 +385,38 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
     }
 
     @Test
+    @DisableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
+    fun lockScreenSettingRespectsTouchExplorationAndDozing() =
+        testScope.runTest {
+            val enabled by collectLastValue(underTest.isDoubleTapHandlingEnabled)
+            secureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_HOME_SCREEN,
+                true,
+            )
+            runCurrent()
+            assertThat(enabled).isFalse()
+
+            secureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN,
+                true,
+            )
+            runCurrent()
+            assertThat(enabled).isTrue()
+
+            kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = true
+            runCurrent()
+            assertThat(enabled).isFalse()
+
+            kosmos.fakeAccessibilityRepository.isTouchExplorationEnabled.value = false
+            keyguardRepository.setIsDozing(true)
+            runCurrent()
+            underTest.onDoubleTap()
+            assertThat(enabled).isFalse()
+            verify(pulsingGestureListener).onDoubleTapEvent()
+            verify(powerManager, never()).goToSleep(anyLong(), anyInt(), anyInt())
+        }
+
+    @Test
     @EnableFlags(FLAG_DOUBLE_TAP_TO_SLEEP)
     fun onDoubleTap_doubleTapEnabled() {
         testScope.runTest {
@@ -457,6 +492,8 @@ class KeyguardTouchHandlingInteractorTest : SysuiTestCase() {
                 logger = logger,
                 broadcastDispatcher = fakeBroadcastDispatcher,
                 accessibilityManager = kosmos.accessibilityManagerWrapper,
+                accessibilityInteractor = kosmos.accessibilityInteractor,
+                udfpsOverlayInteractor = kosmos.udfpsOverlayInteractor,
                 statusBarKeyguardViewManager = statusBarKeyguardViewManager,
                 pulsingGestureListener = pulsingGestureListener,
                 faceAuthInteractor = kosmos.deviceEntryFaceAuthInteractor,
