@@ -45,7 +45,8 @@ interface ITrustManager {
     @EnforcePermission("ACCESS_FINE_LOCATION")
     boolean isInSignificantPlace();
     @EnforcePermission("SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE")
-    void registerDeviceLockedStateListener(in IDeviceLockedStateListener listener, int deviceId);
+    void registerDeviceLockedStateListener(in IDeviceLockedStateListener listener, int userId,
+            int deviceId);
     @EnforcePermission("SUBSCRIBE_TO_KEYGUARD_LOCKED_STATE")
     void unregisterDeviceLockedStateListener(in IDeviceLockedStateListener listener);
 }
