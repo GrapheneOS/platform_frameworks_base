@@ -63,6 +63,7 @@ import com.google.common.util.concurrent.FutureCallback;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -153,6 +154,9 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
      * UUIDs The value is reset if a disconnection happens.
      */
     private long mConnectAttempted = -1;
+
+    /** Whether the current connection was requested by the user. */
+    private boolean mConnectRequestedByUser;
 
     private long mBondFailureTimeMillis = -1;
     private long mConnectionFailureTimeMillis = -1;
@@ -479,6 +483,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
     }
 
     public void disconnect() {
+        mConnectRequestedByUser = false;
         synchronized (mProfileLock) {
             if (getGroupId() != BluetoothCsipSetCoordinator.GROUP_ID_INVALID) {
                 for (CachedBluetoothDevice member : getMemberDevice()) {
@@ -535,6 +540,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
             return;
         }
 
+        mConnectRequestedByUser = true;
         connectDevice();
     }
 
@@ -784,6 +790,21 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
 
     public BluetoothDevice getDevice() {
         return mDevice;
+    }
+
+    /** Returns whether this device may be connected automatically. Defaults to true. */
+    public boolean isAutoConnectAllowed() {
+        byte[] value = mDevice.getMetadata(BluetoothDevice.METADATA_AUTO_CONNECT_ALLOWED);
+        return value == null
+                || value.length == 0
+                || Boolean.parseBoolean(new String(value, StandardCharsets.UTF_8));
+    }
+
+    /** Sets whether this device may be connected automatically. */
+    public boolean setAutoConnectAllowed(boolean allowed) {
+        return mDevice.setMetadata(
+                BluetoothDevice.METADATA_AUTO_CONNECT_ALLOWED,
+                Boolean.toString(allowed).getBytes(StandardCharsets.UTF_8));
     }
 
     /**
@@ -1238,7 +1259,8 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
          * Otherwise, allow the connect on UUID change.
          */
         if (mConnectAttempted != -1
-                && (mConnectAttempted + timeout) > SystemClock.elapsedRealtime()) {
+                && (mConnectAttempted + timeout) > SystemClock.elapsedRealtime()
+                && (mConnectRequestedByUser || isAutoConnectAllowed())) {
             Log.d(TAG, "onUuidChanged: triggering connectDevice");
             connectDevice();
         }
@@ -1248,6 +1270,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
 
     void onBondingStateChanged(int bondState, int prevBondState, int pairingContext) {
         if (bondState == BluetoothDevice.BOND_NONE) {
+            mConnectRequestedByUser = false;
             synchronized (mProfileLock) {
                 mProfiles.clear();
             }
@@ -1351,6 +1374,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
             // Reset the connection time if both classic and LE are disconnected.
             if (!mIsAclConnectedLe && !mIsAclConnectedBrEdr) {
                 mConnectAttempted = -1;
+                mConnectRequestedByUser = false;
                 if (BluetoothUtils.D) {
                     Log.d(
                             TAG,
@@ -2762,6 +2786,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
         final boolean tmpJustDiscovered = mJustDiscovered;
         final HearingAidInfo tmpHearingAidInfo = mHearingAidInfo;
         final long tmpConnectAttempted = mConnectAttempted;
+        final boolean tmpConnectRequestedByUser = mConnectRequestedByUser;
         final boolean tmpIsAclConnectedBrEdr = mIsAclConnectedBrEdr;
         final boolean tmpIsAclConnectedLe = mIsAclConnectedLe;
 
@@ -2779,6 +2804,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
         mJustDiscovered = newMainDevice.mJustDiscovered;
         mHearingAidInfo = newMainDevice.mHearingAidInfo;
         mConnectAttempted = newMainDevice.mConnectAttempted;
+        mConnectRequestedByUser = newMainDevice.mConnectRequestedByUser;
         mIsAclConnectedBrEdr = newMainDevice.mIsAclConnectedBrEdr;
         mIsAclConnectedLe = newMainDevice.mIsAclConnectedLe;
         fillData();
@@ -2790,6 +2816,7 @@ public class CachedBluetoothDevice implements Comparable<CachedBluetoothDevice> 
         newMainDevice.mJustDiscovered = tmpJustDiscovered;
         newMainDevice.mHearingAidInfo = tmpHearingAidInfo;
         newMainDevice.mConnectAttempted = tmpConnectAttempted;
+        newMainDevice.mConnectRequestedByUser = tmpConnectRequestedByUser;
         newMainDevice.mIsAclConnectedBrEdr = tmpIsAclConnectedBrEdr;
         newMainDevice.mIsAclConnectedLe = tmpIsAclConnectedLe;
         newMainDevice.fillData();

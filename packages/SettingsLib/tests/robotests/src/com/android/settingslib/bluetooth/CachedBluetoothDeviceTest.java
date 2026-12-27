@@ -2361,6 +2361,42 @@ public class CachedBluetoothDeviceTest {
     }
 
     @Test
+    public void onUuidChanged_autoConnectDisabled_doesNotConnectDevice() {
+        when(mDevice.getUuids())
+                .thenReturn(new ParcelUuid[] {BluetoothUuid.HFP_AG, BluetoothUuid.A2DP_SINK});
+        when(mDevice.getBondState()).thenReturn(BluetoothDevice.BOND_BONDED);
+        when(mDevice.getMetadata(BluetoothDevice.METADATA_AUTO_CONNECT_ALLOWED))
+                .thenReturn("false".getBytes());
+        mockProfileManagerUpdateProfiles();
+
+        mCachedDevice.onAclStateChanged(
+                BluetoothAdapter.STATE_CONNECTED, BluetoothDevice.TRANSPORT_BREDR);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
+        mCachedDevice.onUuidChanged();
+
+        verify(mDevice, never()).connect();
+    }
+
+    @Test
+    public void onUuidChanged_manualConnectWithAutoConnectDisabled_shouldConnectDevice() {
+        when(mDevice.getUuids())
+                .thenReturn(new ParcelUuid[] {BluetoothUuid.HFP_AG, BluetoothUuid.A2DP_SINK});
+        when(mDevice.getBondState()).thenReturn(BluetoothDevice.BOND_BONDED);
+        when(mDevice.getMetadata(BluetoothDevice.METADATA_AUTO_CONNECT_ALLOWED))
+                .thenReturn("false".getBytes());
+
+        // The first manual connect has no profiles yet. UUID delivery must be allowed to finish it.
+        mCachedDevice.connect();
+        mockProfileManagerUpdateProfiles();
+        mCachedDevice.onAclStateChanged(
+                BluetoothAdapter.STATE_CONNECTED, BluetoothDevice.TRANSPORT_BREDR);
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(2));
+        mCachedDevice.onUuidChanged();
+
+        verify(mDevice).connect();
+    }
+
+    @Test
     public void onUuidChanged_whenBondBonding_shouldConnectDevice() {
         when(mDevice.getUuids())
                 .thenReturn(new ParcelUuid[] {BluetoothUuid.HFP_AG, BluetoothUuid.A2DP_SINK});
