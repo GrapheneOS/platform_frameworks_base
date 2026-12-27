@@ -36,6 +36,7 @@ import android.content.pm.InstallSourceInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.content.pm.PermissionInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.SharedLibraryInfo;
 import android.content.pm.VersionedPackage;
@@ -126,6 +127,21 @@ public class GmcPackageManager extends ApplicationPackageManager {
             if (shouldHideDisabledState(packageName)) {
                 ai.enabled = true;
             }
+        }
+    }
+
+    public static void maybeAdjustPermissionInfo(PermissionInfo pi) {
+        // Some apps drop FCM messages unless this permission is declared by GmsCore or GSF as a
+        // signature permission. It's declared by GmsCompat app instead, see
+        // GmsCoreHooks.ParsingHooks#shouldSkipPermissionDefinition()
+        if ("com.google.android.c2dm.permission.SEND".equals(pi.name)
+                && GmsCompat.isClientOfGmsCore()
+                // isClientOfGmsCore() remains true after GmsCore is disabled or uninstalled
+                && GmsCompat.isEnabledFor(GmsInfo.PACKAGE_GMS_CORE, UserHandle.USER_CURRENT)) {
+            pi.packageName = GmsInfo.PACKAGE_GMS_CORE;
+            // same as in GmsCore, after PermissionInfo.fixProtectionLevel()
+            pi.protectionLevel = PermissionInfo.PROTECTION_SIGNATURE
+                    | PermissionInfo.PROTECTION_FLAG_PRIVILEGED;
         }
     }
 
