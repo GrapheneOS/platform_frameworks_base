@@ -18,6 +18,7 @@
 package com.android.systemui.keyguard.ui.viewmodel
 
 import android.graphics.Rect
+import android.view.MotionEvent
 import androidx.compose.runtime.getValue
 import com.android.systemui.Flags
 import com.android.systemui.communal.domain.interactor.CommunalInteractor
@@ -114,6 +115,9 @@ constructor(
     fun onSceneClick(x: Float, y: Float) {
         interactor.onSceneClick(x, y)
     }
+
+    fun isDoubleTapTouchAllowed(event: MotionEvent): Boolean =
+        interactor.isDoubleTapTouchAllowed(event)
 
     /** Notifies that the lockscreen has been double tapped. */
     fun onDoubleTap(x: Float? = null, y: Float? = null) {

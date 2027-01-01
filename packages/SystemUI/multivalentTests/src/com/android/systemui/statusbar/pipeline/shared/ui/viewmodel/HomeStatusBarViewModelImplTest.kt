@@ -25,9 +25,12 @@ import android.app.StatusBarManager.DISABLE_SYSTEM_INFO
 import android.content.pm.UserInfo
 import android.content.testableContext
 import android.graphics.Rect
+import android.os.PowerManager
+import android.os.powerManager
 import android.platform.test.annotations.DisableFlags
 import android.platform.test.annotations.EnableFlags
 import android.platform.test.flag.junit.FlagsParameterization
+import android.provider.Settings
 import android.view.Display
 import android.view.Display.DEFAULT_DISPLAY
 import android.view.Display.TYPE_EXTERNAL
@@ -41,6 +44,7 @@ import com.android.systemui.Flags
 import com.android.systemui.Flags.FLAG_DUAL_SHADE
 import com.android.systemui.Flags.FLAG_SCENE_CONTAINER
 import com.android.systemui.SysuiTestCase
+import com.android.systemui.accessibility.data.repository.fakeAccessibilityRepository
 import com.android.systemui.agenticon.shared.StatusBarAgentIcon
 import com.android.systemui.agenticon.ui.viewmodel.fakeAgentIconSuppressionViewModel
 import com.android.systemui.desktop.domain.interactor.enableUsingDesktopStatusBar
@@ -125,6 +129,7 @@ import com.android.systemui.statusbar.quickactions.ime.domain.interactor.imeIndi
 import com.android.systemui.statusbar.window.shared.model.StatusBarWindowState
 import com.android.systemui.testKosmos
 import com.android.systemui.user.data.repository.fakeUserRepository
+import com.android.systemui.util.settings.data.repository.userAwareSecureSettingsRepository
 import com.android.systemui.wmshell.shellInterface
 import com.android.wm.shell.scrolltotop.fakeScrollToTop
 import com.google.common.truth.Truth.assertThat
@@ -134,6 +139,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.kotlin.eq
+import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import platform.test.runner.parameterized.ParameterizedAndroidJunit4
 import platform.test.runner.parameterized.Parameters
@@ -161,6 +167,54 @@ class HomeStatusBarViewModelImplTest(flags: FlagsParameterization) : SysuiTestCa
 
     @Before
     fun addDisplays() = runBlocking { kosmos.displayRepository.fake.addDisplay(DEFAULT_DISPLAY) }
+
+    @Test
+    fun doubleTapSleepsOnlyWithTheStatusBarSettingEnabled() =
+        kosmos.runTest {
+            val setting = Settings.Secure.DOUBLE_TAP_TO_SLEEP_STATUS_BAR
+            fakeKeyguardRepository.setKeyguardShowing(false)
+            userAwareSecureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_HOME_SCREEN,
+                true,
+            )
+            underTest.onDoubleTapToSleep(100, 50, 20)
+            verify(powerManager, never())
+                .goToSleep(100, PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0)
+
+            userAwareSecureSettingsRepository.setBoolean(setting, true)
+            runCurrent()
+            underTest.onDoubleTapToSleep(200, 50, 20)
+            verify(powerManager).goToSleep(200, PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0)
+
+            fakeAccessibilityRepository.isTouchExplorationEnabled.value = true
+            runCurrent()
+            underTest.onDoubleTapToSleep(300, 50, 20)
+            verify(powerManager, never())
+                .goToSleep(300, PowerManager.GO_TO_SLEEP_REASON_DOUBLE_TAP, 0)
+        }
+
+    @Test
+    fun statusBarSleepFollowsSelectedUser() =
+        kosmos.runTest {
+            val owner = fakeUserRepository.getSelectedUserInfo()
+            val secondary =
+                UserInfo(11, "FullUser", null, 0, android.os.UserManager.USER_TYPE_FULL_SECONDARY)
+            fakeUserRepository.setUserInfos(listOf(owner, secondary))
+            fakeKeyguardRepository.setKeyguardShowing(false)
+            userAwareSecureSettingsRepository.setBoolean(
+                Settings.Secure.DOUBLE_TAP_TO_SLEEP_STATUS_BAR,
+                true,
+            )
+            assertThat(underTest.isDoubleTapToSleepEnabled).isTrue()
+
+            fakeUserRepository.setSelectedUserInfo(secondary)
+            runCurrent()
+            assertThat(underTest.isDoubleTapToSleepEnabled).isFalse()
+
+            fakeUserRepository.setSelectedUserInfo(owner)
+            runCurrent()
+            assertThat(underTest.isDoubleTapToSleepEnabled).isTrue()
+        }
 
     @Test
     @EnableFlags(FLAG_SHOW_STOP_DIALOG_POST_CALL_END)

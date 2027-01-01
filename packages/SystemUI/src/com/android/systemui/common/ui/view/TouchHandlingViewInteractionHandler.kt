@@ -17,12 +17,9 @@
 
 package com.android.systemui.common.ui.view
 
-import android.companion.virtualdevice.flags.Flags
 import android.content.Context
 import android.graphics.Point
-import android.view.GestureDetector
 import android.view.MotionEvent
-import android.view.ViewConfiguration
 import com.android.systemui.log.TouchHandlingViewLogger
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -68,47 +65,30 @@ class TouchHandlingViewInteractionHandler(
     }
 
     var isLongPressHandlingEnabled: Boolean = false
+    var isDoubleTapTouchAllowed: (MotionEvent) -> Boolean = { true }
     var isDoubleTapHandlingEnabled: Boolean = false
+        set(value) {
+            if (!value) doubleTapGesture.reset()
+            field = value
+        }
     var scheduledLongPressHandle: DisposableHandle? = null
-
-    private var doubleTapAwaitingUp: Boolean = false
-    private var lastDoubleTapDownEventTime: Long? = null
 
     /** Record coordinate for last DOWN event for single tap */
     val lastEventDownCoordinate = Point(-1, -1)
 
-    private val gestureDetector =
-        GestureDetector(
-            context,
-            object : GestureDetector.SimpleOnGestureListener() {
-                override fun onDoubleTap(event: MotionEvent): Boolean {
-                    if (isDoubleTapHandlingEnabled) {
-                        doubleTapAwaitingUp = true
-                        lastDoubleTapDownEventTime = event.eventTime
-                        return true
-                    }
-                    return false
-                }
-            },
-        )
-
-    private val doubleTapTimeoutMillis =
-        if (Flags.viewconfigurationApis()) ViewConfiguration.get(context).doubleTapTimeoutMillis
-        else ViewConfiguration.getDoubleTapTimeout()
+    private val doubleTapGesture = DoubleTapToSleepGesture(context)
 
     fun onTouchEvent(event: MotionEvent): Boolean {
         if (isDoubleTapHandlingEnabled) {
-            gestureDetector.onTouchEvent(event)
-            if (event.actionMasked == MotionEvent.ACTION_UP && doubleTapAwaitingUp) {
-                lastDoubleTapDownEventTime?.let { time ->
-                    if (event.eventTime - time < doubleTapTimeoutMillis) {
-                        cancelScheduledLongPress()
-                        onDoubleTapDetected(event.x.toInt(), event.y.toInt())
-                    }
-                }
-                doubleTapAwaitingUp = false
-            } else if (event.actionMasked == MotionEvent.ACTION_CANCEL && doubleTapAwaitingUp) {
-                doubleTapAwaitingUp = false
+            if (isDoubleTapTouchAllowed(event)) {
+                doubleTapGesture.onTouchEvent(event)
+            } else {
+                doubleTapGesture.reset()
+            }
+            if (doubleTapGesture.isDoubleTapUp) {
+                cancelScheduledLongPress()
+                onDoubleTapDetected(event.x.toInt(), event.y.toInt())
+                return true
             }
         }
 
@@ -161,7 +141,7 @@ class TouchHandlingViewInteractionHandler(
             }
         }
 
-        return false
+        return isDoubleTapHandlingEnabled && event.actionMasked == MotionEvent.ACTION_DOWN
     }
 
     private fun scheduleLongPress(x: Int, y: Int) {

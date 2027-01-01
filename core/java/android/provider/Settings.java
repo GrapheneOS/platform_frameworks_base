@@ -11830,6 +11830,18 @@ public final class Settings {
         @Hide
         public static final String DOUBLE_TAP_TO_SLEEP = "double_tap_to_sleep";
 
+        @Hide
+        public static final String DOUBLE_TAP_TO_SLEEP_HOME_SCREEN =
+                "double_tap_to_sleep_home_screen";
+
+        @Hide
+        public static final String DOUBLE_TAP_TO_SLEEP_LOCK_SCREEN =
+                "double_tap_to_sleep_lock_screen";
+
+        @Hide
+        public static final String DOUBLE_TAP_TO_SLEEP_STATUS_BAR =
+                "double_tap_to_sleep_status_bar";
+
         /**
          * The current assistant component. It could be a voice interaction service,
          * or an activity that handles ACTION_ASSIST, or empty which means using the default

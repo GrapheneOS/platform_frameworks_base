@@ -17,6 +17,8 @@
 package com.android.systemui.statusbar.pipeline.shared.ui.viewmodel
 
 import android.content.res.mainResources
+import android.os.powerManager
+import com.android.systemui.accessibility.domain.interactor.accessibilityInteractor
 import com.android.systemui.agenticon.domain.interactor.agentIconInteractor
 import com.android.systemui.agenticon.ui.viewmodel.agentIconSuppressionViewModel
 import com.android.systemui.desktop.domain.interactor.desktopInteractor
@@ -60,6 +62,7 @@ import com.android.systemui.statusbar.quickactions.ui.viewmodel.quickActionChips
 import com.android.systemui.statusbar.systemstatusicons.ui.viewmodel.systemStatusIconsViewModelFactory
 import com.android.systemui.user.domain.interactor.selectedUserInteractor
 import com.android.systemui.user.domain.interactor.userLogoutInteractor
+import com.android.systemui.util.settings.data.repository.userAwareSecureSettingsRepository
 import com.android.systemui.wmshell.shellInterface
 
 var Kosmos.homeStatusBarViewBinder: HomeStatusBarViewBinder by Kosmos.Fixture {
@@ -123,6 +126,9 @@ var Kosmos.homeStatusBarViewModelFactory: (Int) -> HomeStatusBarViewModel by Kos
             shellInterface = shellInterface,
             launcherProxyService = launcherProxyService,
             notificationSettingsInteractor = notificationSettingsInteractor,
+            secureSettingsRepository = userAwareSecureSettingsRepository,
+            accessibilityInteractor = accessibilityInteractor,
+            powerManager = powerManager,
             agentIconInteractor = agentIconInteractor,
             agentIconSuppressionViewModel = agentIconSuppressionViewModel,
         )

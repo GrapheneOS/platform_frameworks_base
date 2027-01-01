@@ -67,6 +67,10 @@ class FakeHomeStatusBarViewModel(
 
     override fun onAgentIconWidthChanged(width: Dp) {}
 
+    override var isDoubleTapToSleepEnabled = false
+
+    override fun onDoubleTapToSleep(eventTime: Long, x: Int, y: Int) {}
+
     override fun onStatusBarTap(eventX: Float) {}
 
     override fun closeLauncherSystemDialogs() {}
