@@ -107,6 +107,8 @@ public class PackageExtInit implements ParsingPackageUtils.PackageExtInitIface {
                     "f7e73d4edc2b7f55eecd3f898d3cca7da9cbbf51694eba14f816e2eccf015035");
             case MOTO_CAMERA_NAME -> validate(MOTO_CAMERA, 10_01_10_42L,
                     "be8804a55e9045a580d204979f6efb15c058731aa1021b78c046feab8ae76a26");
+            case G_DIALER_NAME -> validate(G_DIALER, 20310900L,
+                    "e2d049f3a01192f620b1240615fa8c13badc553c22bc6fddfca45c84d8fc545d");
 
             default -> PackageId.UNKNOWN;
         };
