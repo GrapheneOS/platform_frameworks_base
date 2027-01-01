@@ -32,6 +32,19 @@ public class GnssSettings {
         return STANDARD_PSDS_SETTING;
     }
 
+    // keep in sync with external/curl/lib/easy.c.
+    public static final int IONO_DISABLED = 0;
+    public static final int IONO_SERVER_GRAPHENEOS = 1;
+    public static final int IONO_SERVER_STANDARD = 2;
+
+    public static final IntSysProperty IONO_SETTING = new IntSysProperty(
+            "persist.sys.gnss.iono_proxy", IONO_SERVER_GRAPHENEOS,
+            IONO_SERVER_GRAPHENEOS, IONO_SERVER_STANDARD, IONO_DISABLED);
+
+    public static boolean isIonoProxySupported(Context ctx) {
+        return ctx.getResources().getBoolean(com.android.internal.R.bool.config_gnssIonoProxySupported);
+    }
+
     public static boolean isStandardPsds(Context ctx) {
         return getPsdsSetting(ctx) == STANDARD_PSDS_SETTING;
     }
