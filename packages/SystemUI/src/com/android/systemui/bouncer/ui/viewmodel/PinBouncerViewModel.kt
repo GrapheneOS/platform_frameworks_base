@@ -18,6 +18,7 @@ package com.android.systemui.bouncer.ui.viewmodel
 
 import android.content.Context
 import android.ext.settings.PinScramblingSettings
+import android.telephony.SubscriptionManager
 import android.view.KeyEvent.KEYCODE_0
 import android.view.KeyEvent.KEYCODE_9
 import android.view.KeyEvent.KEYCODE_DEL
@@ -51,6 +52,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -124,13 +126,24 @@ constructor(
 
     private val secureRandom: Random = java.security.SecureRandom().asKotlinRandom()
 
-    val digitMap: IntArray = run {
+    private val isScramblingEnabled =
+        isPinScramblingEnabled(
+            applicationContext,
+            authenticationMethod,
+            selectedUserInteractor.getSelectedUserId(),
+        )
+
+    var digitMap: IntArray by mutableStateOf(createDigitMap())
+        private set
+
+    private var digitMapSubId = SubscriptionManager.INVALID_SUBSCRIPTION_ID
+
+    private fun createDigitMap(): IntArray {
         val map = IntArray(10) { i -> i }
-        val userId = selectedUserInteractor.getSelectedUserId()
-        if (isPinScramblingEnabled(applicationContext, authenticationMethod, userId)) {
+        if (isScramblingEnabled) {
             map.shuffle(secureRandom)
         }
-        map
+        return map
     }
 
     private val mutablePinInput = MutableStateFlow(PinInputViewModel.empty())
@@ -237,6 +250,21 @@ constructor(
                 }
             }
             launch { simBouncerInteractor.subId.collect { onResetSimFlow() } }
+            if (isSimAreaVisible) {
+                launch {
+                    simBouncerInteractor.subId
+                        .filter { SubscriptionManager.isValidSubscriptionId(it) }
+                        .collect { subId ->
+                            if (
+                                SubscriptionManager.isValidSubscriptionId(digitMapSubId) &&
+                                    subId != digitMapSubId
+                            ) {
+                                digitMap = createDigitMap()
+                            }
+                            digitMapSubId = subId
+                        }
+                }
+            }
             launch {
                 if (isSimAreaVisible) {
                         flowOf(null)
