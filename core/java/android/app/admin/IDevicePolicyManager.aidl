@@ -707,4 +707,7 @@ interface IDevicePolicyManager {
     @nullable DataLeakPreventionRules getDataLeakPreventionRules(String callerPackageName);
 
     boolean isOrganizationOwnedManagedProfileProvisioningSupported();
+
+    void addTrustedInstallerPackage(int userId, String packageName, in byte[] certificateSha256);
+    boolean isTrustedInstallerPackage(String packageName);
 }
