@@ -20,7 +20,12 @@ import android.graphics.Rect
 
 interface ImageCapture {
 
-    fun captureDisplay(displayId: Int, crop: Rect? = null, exclusionMask: Int = 0): Bitmap?
+    fun captureDisplay(
+        displayId: Int,
+        crop: Rect? = null,
+        exclusionMask: Int = 0,
+        allowSecureLayers: Boolean = false,
+    ): Bitmap?
 
     suspend fun captureTask(taskId: Int): Bitmap?
 }

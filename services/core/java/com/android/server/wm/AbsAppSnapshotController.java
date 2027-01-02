@@ -46,6 +46,7 @@ import android.view.SurfaceControl;
 import android.view.ThreadedRenderer;
 import android.view.WindowInsets;
 import android.view.WindowManager;
+import android.window.ScreenCapture.ScreenCaptureParams;
 import android.window.ScreenCaptureInternal;
 import android.window.SnapshotDrawerUtils;
 import android.window.TaskSnapshot;
@@ -228,16 +229,28 @@ abstract class AbsAppSnapshotController<TYPE extends WindowContainer<?>,
 
     @Nullable
     TaskSnapshot snapshot(TYPE source, boolean includeDecors) {
-        return snapshot(source, mHighResSnapshotScale, includeDecors);
+        return snapshot(source, mHighResSnapshotScale, includeDecors,
+                false /* captureSecureLayers */);
+    }
+
+    @Nullable
+    TaskSnapshot snapshot(TYPE source, boolean includeDecors, boolean captureSecureLayers) {
+        return snapshot(source, mHighResSnapshotScale, includeDecors, captureSecureLayers);
     }
 
     @Nullable
     TaskSnapshot snapshot(TYPE source, float scale) {
-        return snapshot(source, scale, false /* includeDecors */);
+        return snapshot(source, scale, false /* includeDecors */, false /* captureSecureLayers */);
     }
 
     @Nullable
     TaskSnapshot snapshot(TYPE source, float scale, boolean includeDecors) {
+        return snapshot(source, scale, includeDecors, false /* captureSecureLayers */);
+    }
+
+    @Nullable
+    TaskSnapshot snapshot(
+            TYPE source, float scale, boolean includeDecors, boolean captureSecureLayers) {
         TaskSnapshot.Builder builder = new TaskSnapshot.Builder();
         final Rect crop = prepareTaskSnapshot(source, builder);
         if (crop == null) {
@@ -246,7 +259,7 @@ abstract class AbsAppSnapshotController<TYPE extends WindowContainer<?>,
         }
         Trace.traceBegin(Trace.TRACE_TAG_WINDOW_MANAGER, "createSnapshot");
         final ScreenCaptureInternal.ScreenshotHardwareBuffer screenshotBuffer =
-                createSnapshot(source, scale, crop, builder, includeDecors);
+                createSnapshot(source, scale, crop, builder, includeDecors, captureSecureLayers);
         Trace.traceEnd(Trace.TRACE_TAG_WINDOW_MANAGER);
         if (screenshotBuffer == null) {
             // Failed to acquire image. Has been logged.
@@ -288,6 +301,14 @@ abstract class AbsAppSnapshotController<TYPE extends WindowContainer<?>,
     ScreenCaptureInternal.ScreenshotHardwareBuffer createSnapshot(
             @NonNull TYPE source, float scaleFraction, Rect crop, TaskSnapshot.Builder builder,
             boolean includeDecors) {
+        return createSnapshot(source, scaleFraction, crop, builder, includeDecors,
+                false /* captureSecureLayers */);
+    }
+
+    @Nullable
+    ScreenCaptureInternal.ScreenshotHardwareBuffer createSnapshot(
+            @NonNull TYPE source, float scaleFraction, Rect crop, TaskSnapshot.Builder builder,
+            boolean includeDecors, boolean captureSecureLayers) {
         if (source.getSurfaceControl() == null) {
             if (DEBUG_SCREENSHOT) {
                 Slog.w(TAG_WM, "Failed to take screenshot. No surface control for " + source);
@@ -298,13 +319,27 @@ abstract class AbsAppSnapshotController<TYPE extends WindowContainer<?>,
                 getExcludeSurfacesForSnapshot(source, builder, includeDecors);
         final SurfaceControl[] excludeLayers =
                 excludeSurfaces.toArray(new SurfaceControl[excludeSurfaces.size()]);
-        final ScreenCaptureInternal.ScreenshotHardwareBuffer screenshotBuffer =
-                ScreenCaptureInternal.captureLayersExcluding(
-                        source.getSurfaceControl(),
-                        crop,
-                        scaleFraction,
-                        builder.getPixelFormat(),
-                        excludeLayers);
+        final ScreenCaptureInternal.ScreenshotHardwareBuffer screenshotBuffer;
+        if (captureSecureLayers) {
+            final ScreenCaptureInternal.LayerCaptureArgs captureArgs =
+                    new ScreenCaptureInternal.LayerCaptureArgs.Builder(source.getSurfaceControl())
+                            .setSourceCrop(crop)
+                            .setFrameScale(scaleFraction)
+                            .setPixelFormat(builder.getPixelFormat())
+                            .setExcludeLayers(excludeLayers)
+                            .setSecureContentPolicy(
+                                    ScreenCaptureParams.SECURE_CONTENT_POLICY_CAPTURE)
+                            .build();
+            screenshotBuffer = ScreenCaptureInternal.captureLayers(captureArgs);
+        } else {
+            screenshotBuffer =
+                    ScreenCaptureInternal.captureLayersExcluding(
+                            source.getSurfaceControl(),
+                            crop,
+                            scaleFraction,
+                            builder.getPixelFormat(),
+                            excludeLayers);
+        }
         final HardwareBuffer buffer = screenshotBuffer == null ? null
                 : screenshotBuffer.getHardwareBuffer();
         if (isInvalidHardwareBuffer(buffer)) {

@@ -23,14 +23,21 @@ internal class FakeImageCapture : ImageCapture {
     var requestedDisplayId: Int? = null
     var requestedDisplayCrop: Rect? = null
     var requestedExclusionMask: Int = 0
+    var requestedAllowSecureLayers: Boolean = false
     var requestedTaskId: Int? = null
 
     var image: Bitmap? = null
 
-    override fun captureDisplay(displayId: Int, crop: Rect?, exclusionMask: Int): Bitmap? {
+    override fun captureDisplay(
+        displayId: Int,
+        crop: Rect?,
+        exclusionMask: Int,
+        allowSecureLayers: Boolean,
+    ): Bitmap? {
         requestedDisplayId = displayId
         requestedDisplayCrop = crop
         requestedExclusionMask = exclusionMask
+        requestedAllowSecureLayers = allowSecureLayers
         return image
     }
 

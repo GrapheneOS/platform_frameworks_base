@@ -79,7 +79,14 @@ constructor(
             }
         val bitmap =
             withContext(backgroundContext) {
-                requireNotNull(imageCapture.captureDisplay(displayId, regionBounds, exclusionMask))
+                requireNotNull(
+                    imageCapture.captureDisplay(
+                        displayId,
+                        regionBounds,
+                        exclusionMask,
+                        allowSecureLayers = true,
+                    )
+                )
             }
         val request =
             ScreenshotRequest.Builder(

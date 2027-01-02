@@ -116,11 +116,13 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.PackageManagerInternal;
 import android.content.pm.ParceledListSlice;
 import android.content.pm.UserInfo;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.database.ContentObserver;
+import android.ext.KnownSystemPackages;
 import android.graphics.ColorSpace;
 import android.graphics.Point;
 import android.hardware.OverlayProperties;
@@ -2129,6 +2131,27 @@ public final class DisplayManagerService extends SystemService {
         return checkCallingPermission(CAPTURE_SECURE_VIDEO_OUTPUT, func);
     }
 
+    private boolean canSystemUiProjectSecureVideo(IMediaProjection projection, int callingUid) {
+        if (projection == null) {
+            return false;
+        }
+        final PackageManagerInternal pmInternal =
+                LocalServices.getService(PackageManagerInternal.class);
+        if (pmInternal == null || !pmInternal.isSameApp(
+                KnownSystemPackages.get(mContext).systemUi,
+                callingUid,
+                UserHandle.getUserId(callingUid))) {
+            return false;
+        }
+        final long token = Binder.clearCallingIdentity();
+        try {
+            return Settings.Global.getInt(mContext.getContentResolver(),
+                    Settings.Global.FORCE_SCREEN_RECORD_SECURE_WINDOWS, 0) != 0;
+        } finally {
+            Binder.restoreCallingIdentity(token);
+        }
+    }
+
     private boolean canCreateMirrorDisplays(IVirtualDevice virtualDevice) {
         try {
             return virtualDevice != null && virtualDevice.canCreateMirrorDisplays();
@@ -2353,6 +2376,7 @@ public final class DisplayManagerService extends SystemService {
         }
         if (callingUid != Process.SYSTEM_UID && (flags & VIRTUAL_DISPLAY_FLAG_SECURE) != 0) {
             if (!canProjectSecureVideo(projection)
+                    && !canSystemUiProjectSecureVideo(projection, callingUid)
                     && !hasSecureVideoOutputPermission("createVirtualDisplayInternal")) {
                 throw new SecurityException("Requires CAPTURE_SECURE_VIDEO_OUTPUT "
                         + "or an appropriate MediaProjection token to create a "

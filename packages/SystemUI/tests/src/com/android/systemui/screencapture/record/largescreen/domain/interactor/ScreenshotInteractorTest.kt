@@ -138,7 +138,12 @@ class ScreenshotInteractorTest : SysuiTestCase() {
             val bounds = Rect(0, 0, 100, 100)
             val displayId = 3
             whenever(
-                    mockImageCapture.captureDisplay(eq(displayId), eq(bounds), eq(EXCLUSION_FLAGS))
+                    mockImageCapture.captureDisplay(
+                        eq(displayId),
+                        eq(bounds),
+                        eq(EXCLUSION_FLAGS),
+                        eq(true),
+                    )
                 )
                 .thenReturn(mockBitmap)
 
@@ -150,7 +155,8 @@ class ScreenshotInteractorTest : SysuiTestCase() {
             interactor.requestPartialScreenshot(bounds, displayId, null)
 
             val screenshotRequestCaptor = argumentCaptor<ScreenshotRequest>()
-            verify(mockImageCapture).captureDisplay(any(), eq(bounds), eq(EXCLUSION_FLAGS))
+            verify(mockImageCapture)
+                .captureDisplay(any(), eq(bounds), eq(EXCLUSION_FLAGS), eq(true))
             verify(mockScreenshotHelper)
                 .takeScreenshot(screenshotRequestCaptor.capture(), any(), isNull())
 
@@ -173,7 +179,12 @@ class ScreenshotInteractorTest : SysuiTestCase() {
             val customUri =
                 Uri.parse("content://com.android.externalstorage.documents/tree/primary%3ATest")
             whenever(
-                    mockImageCapture.captureDisplay(eq(displayId), eq(bounds), eq(EXCLUSION_FLAGS))
+                    mockImageCapture.captureDisplay(
+                        eq(displayId),
+                        eq(bounds),
+                        eq(EXCLUSION_FLAGS),
+                        eq(true),
+                    )
                 )
                 .thenReturn(mockBitmap)
 
@@ -194,7 +205,12 @@ class ScreenshotInteractorTest : SysuiTestCase() {
             val bounds = Rect(0, 0, 100, 100)
             val displayId = 3
             whenever(
-                    mockImageCapture.captureDisplay(eq(displayId), eq(bounds), eq(EXCLUSION_FLAGS))
+                    mockImageCapture.captureDisplay(
+                        eq(displayId),
+                        eq(bounds),
+                        eq(EXCLUSION_FLAGS),
+                        eq(true),
+                    )
                 )
                 .thenReturn(mockBitmap)
 

@@ -416,9 +416,14 @@ internal constructor(
         )
         val newScreenshot =
             if (screenshotExcludeLayers()) {
-                imageCapture.captureDisplay(display.displayId, null, FLAG_MOUSE_CURSOR)
+                imageCapture.captureDisplay(
+                    display.displayId,
+                    null,
+                    FLAG_MOUSE_CURSOR,
+                    allowSecureLayers = true,
+                )
             } else {
-                imageCapture.captureDisplay(display.displayId, null)
+                imageCapture.captureDisplay(display.displayId, null, allowSecureLayers = true)
             }
         if (newScreenshot == null) {
             Log.e(TAG, "Failed to capture current screenshot for scroll transition!")
