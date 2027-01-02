@@ -21,6 +21,7 @@ import android.annotation.NonNull;
 import android.annotation.Nullable;
 import android.annotation.SystemApi;
 import android.app.PendingIntent;
+import android.os.Build;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.service.carrier.CarrierIdentifier;
@@ -123,6 +124,16 @@ public final class DownloadableSubscription implements Parcelable {
         List<UiccAccessRule> accessRules;
         @Nullable private CarrierIdentifier carrierIdentifier;
 
+        private static <T> T maybeRequireNonNull(T value) {
+            if (android.app.AppGlobals.getInitialPackageId() == android.ext.PackageId.G_EUICC_LPA) {
+                // The final SIM Manager release for these devices passes null for missing values.
+                if ("oriole".equals(Build.DEVICE) || "raven".equals(Build.DEVICE)) {
+                    return value;
+                }
+            }
+            return Objects.requireNonNull(value);
+        }
+
         @SystemApi
         public Builder() {}
 
@@ -156,7 +167,7 @@ public final class DownloadableSubscription implements Parcelable {
          */
         @NonNull
         public Builder setEncodedActivationCode(@NonNull String value) {
-            encodedActivationCode = Objects.requireNonNull(value);
+            encodedActivationCode = maybeRequireNonNull(value);
             return this;
         }
 
@@ -167,7 +178,7 @@ public final class DownloadableSubscription implements Parcelable {
          */
         @NonNull
         public Builder setConfirmationCode(@NonNull String value) {
-            confirmationCode = Objects.requireNonNull(value);
+            confirmationCode = maybeRequireNonNull(value);
             return this;
         }
 
@@ -178,7 +189,7 @@ public final class DownloadableSubscription implements Parcelable {
         @NonNull
         @SystemApi
         public Builder setCarrierName(@NonNull String value) {
-            carrierName = Objects.requireNonNull(value);
+            carrierName = maybeRequireNonNull(value);
             return this;
         }
 
@@ -189,7 +200,7 @@ public final class DownloadableSubscription implements Parcelable {
         @NonNull
         @SystemApi
         public Builder setAccessRules(@NonNull List<UiccAccessRule> value) {
-            accessRules = Objects.requireNonNull(value);
+            accessRules = maybeRequireNonNull(value);
             return this;
         }
 
